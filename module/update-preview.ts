@@ -10,7 +10,7 @@ interface Plan { id: string; rows: Row[] }
 declare const game: { world: { id: string }; user: { id: string } };
 const fieldValue = (data: Data, path: string) => path.split(".").reduce<unknown>((v, k) => (v as Data | null)?.[k], data);
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-function storageKey(id: string) { return "foundry-mcp.preview." + game.world.id + "." + game.user.id + "." + id; }
+function storageKey(id: string) { return "concordium.preview." + game.world.id + "." + game.user.id + "." + id; }
 function save(plan: Plan) { sessionStorage.setItem(storageKey(plan.id), JSON.stringify(plan)); }
 
 export function previewUpdates({ updates }: Input<"preview_document_updates">) {

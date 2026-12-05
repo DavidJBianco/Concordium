@@ -6,7 +6,7 @@ import { WebSocket } from "ws";
 
 // Run against the disposable Compose instance described in the README.
 test("an MCP client can read a journal through the GM's compiled module", { timeout: 15000 }, async (t) => {
-  const client = new Client({ name: "foundry-mcp-test", version: "1" });
+  const client = new Client({ name: "concordium-test", version: "1" });
   t.after(() => client.close());
   await client.connect(new StreamableHTTPClientTransport(new URL("http://127.0.0.1:8765/mcp")));
   const { tools } = await client.listTools();
@@ -48,10 +48,10 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   await import("../dist/module/bridge.js");
   const controls = { tokens: { tools: {} } };
   registerControls(controls);
-  assert.equal(controls.tokens.tools.foundryMcp, undefined);
+  assert.equal(controls.tokens.tools.concordium, undefined);
   game.user.isGM = true;
   registerControls(controls);
-  const toggle = controls.tokens.tools.foundryMcp.onChange;
+  const toggle = controls.tokens.tools.concordium.onChange;
   toggle();
   t.after(() => moduleSocket.terminate());
   await once(moduleSocket, "open");

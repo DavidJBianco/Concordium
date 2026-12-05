@@ -39,7 +39,7 @@ async function runTool(command: BridgeCommand, markdownResult = false) {
   }
 }
 const mcpHandler = toNodeHandler(createMcpHandler(() => {
-  const server = new McpServer({ name: "foundry-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "concordium", version: "0.1.0" });
   server.registerTool("read_journal_title", {
     description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
     annotations: { readOnlyHint: true }
@@ -267,5 +267,5 @@ httpServer.on("upgrade", (request, socket, head) => {
 });
 
 httpServer.listen(8765, process.env.LISTEN_HOST ?? "127.0.0.1", () => {
-  console.log("FoundryMCP ready. Waiting for the GM tab from %s", site.origin);
+  console.log("Concordium ready. Waiting for the GM tab from %s", site.origin);
 });

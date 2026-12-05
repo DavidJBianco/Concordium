@@ -1,6 +1,6 @@
-# FoundryMCP agent guide
+# Concordium agent guide
 
-FoundryMCP helps a GM prepare and run a game through an open Foundry VTT browser tab. Use this file as the shared source of project instructions for coding agents.
+Concordium helps a GM prepare and run a game through an open Foundry VTT browser tab. Use this file as the shared source of project instructions for coding agents.
 
 ## Start of session
 

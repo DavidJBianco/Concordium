@@ -1,5 +1,7 @@
+name: concordium
+
 services:
-  foundry-mcp:
+  concordium:
     build: .
     ports:
       - "127.0.0.1:8765:8765"

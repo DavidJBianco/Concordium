@@ -1,6 +1,6 @@
-# FoundryMCP
+# Concordium
 
-FoundryMCP connects an AI client on your computer to your open Foundry VTT v14 GM tab. The MCP server runs locally in Docker. A Foundry module in the browser uses the GM session to read and edit the open world.
+Concordium connects an AI client on your computer to your open Foundry VTT v14 GM tab. The MCP server runs locally in Docker. A Foundry module in the browser uses the GM session to read and edit the open world.
 
 ## Quickstart
 
@@ -19,8 +19,8 @@ FOUNDRY_ORIGIN=http://127.0.0.1:30000
 
 ```sh
 docker compose up -d --build
-mkdir -p foundry-mcp
-docker compose cp foundry-mcp:/app/dist/module/. ./foundry-mcp/
+mkdir -p concordium
+docker compose cp concordium:/app/dist/module/. ./concordium/
 ```
 
 ### 2. Install the module where Foundry runs
@@ -32,7 +32,7 @@ case "$(uname -s)" in
   Darwin) foundry_data="$HOME/Library/Application Support/FoundryVTT" ;;
   Linux)  foundry_data="$HOME/.local/share/FoundryVTT" ;;
 esac
-test -d "$foundry_data/Data/modules" && cp -R ./foundry-mcp "$foundry_data/Data/modules/"
+test -d "$foundry_data/Data/modules" && cp -R ./concordium "$foundry_data/Data/modules/"
 ```
 
 **Hosted macOS or Linux.** With SFTP access, use your host’s login and remote `Data/modules` path. On a hosted Mac this might be `/Users/gm/Library/Application Support/FoundryVTT/Data/modules`.
@@ -43,25 +43,25 @@ sftp gm@foundry-host.example
 
 ```text
 cd "/srv/foundrydata/Data/modules"
-put -R foundry-mcp
+put -R concordium
 bye
 ```
 
-With a hosting file manager, upload the same folder so the manifest lands at `Data/modules/foundry-mcp/module.json`. Hosts that only accept manifest URLs require a published manifest and downloadable ZIP. This development build provides a manual install.
+With a hosting file manager, upload the same folder so the manifest lands at `Data/modules/concordium/module.json`. Hosts that only accept manifest URLs require a published manifest and downloadable ZIP. This development build provides a manual install.
 
 ### 3. Connect the GM tab and MCP client
 
-Restart Foundry after installing the module. Open the world as GM, enable **FoundryMCP** under **Manage Modules**, then click the **Connect or disconnect FoundryMCP** plug under **Token Controls** in an active scene. Allow local-network access if prompted and keep the tab open. [Foundry module installation](https://foundryvtt.com/article/modules/)
+Restart Foundry after installing the module. Open the world as GM, enable **Concordium** under **Manage Modules**, then click the **Connect or disconnect Concordium** plug under **Token Controls** in an active scene. Allow local-network access if prompted and keep the tab open. [Foundry module installation](https://foundryvtt.com/article/modules/)
 
 Use **Streamable HTTP** at `http://127.0.0.1:8765/mcp` in your local MCP client. For Codex, register the endpoint with this command.
 
 ```sh
-codex mcp add foundry-mcp-local --url http://127.0.0.1:8765/mcp
+codex mcp add concordium-local --url http://127.0.0.1:8765/mcp
 ```
 
 Try this in a new client session.
 
-> Use foundry-mcp-local to call `describe_capabilities` and report the connected world and game system.
+> Use concordium-local to call `describe_capabilities` and report the connected world and game system.
 
 ## Journal pages
 
@@ -141,7 +141,7 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 ## Troubleshoot the connection
 
 ```sh
-docker compose logs --tail=50 foundry-mcp
+docker compose logs --tail=50 concordium
 docker compose up -d   # Reapply an edited .env
 docker compose down    # Stop the service
 ```
@@ -157,12 +157,14 @@ npm ci
 npm run package:module
 ```
 
+The installable module archive is `dist/concordium.zip`.
+
 To test the full path locally, use a free port 8765 and a disposable Compose project. The test uses the compiled browser module with simulated Foundry globals and an official MCP client:
 
 ```sh
 export FOUNDRY_ORIGIN=https://foundry.example
-docker compose -p foundry-mcp-verify up -d --build
+docker compose -p concordium-verify up -d --build
 node --test tests/*.mjs
-docker compose -p foundry-mcp-verify down
+docker compose -p concordium-verify down
 unset FOUNDRY_ORIGIN
 ```

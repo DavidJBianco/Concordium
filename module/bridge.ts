@@ -15,7 +15,7 @@ interface Page {
   name: string;
   type: string;
   text: TextFields;
-  flags?: { "foundry-mcp"?: { plainText?: boolean } };
+  flags?: { "concordium"?: { plainText?: boolean } };
   update(changes: { "text.markdown": string } | { "text.content": string }): Promise<Page | undefined>;
 }
 interface Journal {
@@ -23,7 +23,7 @@ interface Journal {
   name: string;
   pages: { get(id: string): Page | undefined };
   createEmbeddedDocuments(type: "JournalEntryPage", data: {
-    name: string; type: "text"; text: TextFields; flags: { core?: { sheetClass: string }; "foundry-mcp"?: { plainText: boolean } }
+    name: string; type: "text"; text: TextFields; flags: { core?: { sheetClass: string }; "concordium"?: { plainText: boolean } }
   }[]): Promise<Page[]>;
 }
 declare const CONST: { JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: number; HTML: number } };
@@ -55,7 +55,7 @@ function pageSource(page: Page): { format: PageFormat; source: string } {
   }
   if (page.text.format !== CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML) throw new Error("Unsupported journal page format.");
   const html = page.text.content ?? "";
-  if (page.flags?.["foundry-mcp"]?.plainText) {
+  if (page.flags?.["concordium"]?.plainText) {
     // If a GM introduces rich content, expose the complete HTML for subsequent edits.
     const template = document.createElement("template");
     template.innerHTML = html;
@@ -81,7 +81,7 @@ async function handleRequest(request: JournalCommand): Promise<JournalResult> {
       ? { format: formats.MARKDOWN, markdown: source }
       : { format: formats.HTML, content: format === "plain" ? encodePlain(source) : source };
     const flags = format === "plain"
-      ? { "foundry-mcp": { plainText: true } }
+      ? { "concordium": { plainText: true } }
       : { core: { sheetClass: format === "markdown" ? "core.JournalEntryPageMarkdownSheet" : "core.JournalEntryPageHTMLSheet" } };
     [page] = await journal.createEmbeddedDocuments("JournalEntryPage", [{ type: "text", name: title, text, flags }]);
   } else if (request.action === "read_journal_page" || request.action === "update_journal_page") {
@@ -121,15 +121,15 @@ function toggleConnection() {
   try {
     socket = new WebSocket("ws://127.0.0.1:8765/bridge");
   } catch {
-    ui.notifications.warn("FoundryMCP: the browser blocked the local WebSocket connection.");
+    ui.notifications.warn("Concordium: the browser blocked the local WebSocket connection.");
     return;
   }
   connection = socket;
-  socket.onopen = () => ui.notifications.info("FoundryMCP connected. Click the plug again to disconnect.");
+  socket.onopen = () => ui.notifications.info("Concordium connected. Click the plug again to disconnect.");
   socket.onclose = (event) => {
     connection = undefined;
-    if (event.wasClean && event.code !== 1008) ui.notifications.info("FoundryMCP disconnected.");
-    else ui.notifications.warn("FoundryMCP disconnected. Check Compose, the allowed Foundry origin, browser permissions, and other connected GM tabs.");
+    if (event.wasClean && event.code !== 1008) ui.notifications.info("Concordium disconnected.");
+    else ui.notifications.warn("Concordium disconnected. Check Compose, the allowed Foundry origin, browser permissions, and other connected GM tabs.");
   };
   socket.onmessage = async (event) => {
     if (!game.user.isGM) return socket.close(1008);
@@ -173,9 +173,9 @@ function toggleConnection() {
 
 Hooks.on("getSceneControlButtons", ({ tokens }) => {
   if (!tokens || !game.user.isGM) return;
-  tokens.tools.foundryMcp = {
-    name: "foundryMcp",
-    title: "Connect or disconnect FoundryMCP",
+  tokens.tools.concordium = {
+    name: "concordium",
+    title: "Connect or disconnect Concordium",
     icon: "fa-solid fa-plug",
     order: Object.keys(tokens.tools).length,
     button: true,

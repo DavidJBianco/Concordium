@@ -1,11 +1,11 @@
 {
-  "name": "foundry-mcp",
+  "name": "concordium",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc && cp module/module.json dist/module/module.json",
-    "package:module": "npm run build && cd dist/module && zip -j ../foundry-mcp.zip module.json *.js",
+    "package:module": "npm run build && cd dist/module && zip -j ../concordium.zip module.json *.js",
     "start": "node dist/server/index.js"
   },
   "dependencies": {

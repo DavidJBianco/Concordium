@@ -28,7 +28,7 @@ id_ed25519
 /Config/
 /Logs/
 /Backups/
-/foundry-mcp/
+/concordium/
 
 # macOS metadata
 .DS_Store

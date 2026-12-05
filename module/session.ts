@@ -38,7 +38,7 @@ declare const foundry: {
     escapeHTML(text: string): string };
   dice: { Roll: { create(formula: string): { evaluate(options: { allowInteractive: false }): Promise<Rolled> } } };
 };
-const moduleId = "foundry-mcp";
+const moduleId = "concordium";
 const busy = new Set<string>();
 export async function exclusive<T>(key: string, action: () => Promise<T>) {
   if (busy.has(key)) throw new Error("Another operation is in progress on this target.");
