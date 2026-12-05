@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
 import { bridgeReply, type BridgeCommand, type JournalResult } from "../shared/journal.js";
@@ -7,12 +8,16 @@ export class DeliveryError extends Error {
   constructor(message: string, readonly outcome: "unknown" | "not_started") { super(message); }
 }
 
+export const targetContext = new AsyncLocalStorage<{origin: string; world?: string; campaign?: string; name?: string}>();
+
 export class FoundryBridge {
   private socket?: WebSocket;
   session = 0;
   private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
 
-  connect(socket: WebSocket) {
+  private origin?: string;
+
+  connect(socket: WebSocket, origin?: string) {
     socket.on("error", () => socket.terminate());
     if (this.socket) {
       socket.close(1008, "Another GM tab is connected.");
@@ -20,6 +25,7 @@ export class FoundryBridge {
     }
     this.session++;
     this.socket = socket;
+    this.origin = origin;
     socket.on("close", () => {
       this.socket = undefined;
       for (const call of this.pending.values()) call.reject(new DeliveryError("The GM tab disconnected before replying. Inspect the world before retrying.", "unknown"));
@@ -38,6 +44,18 @@ export class FoundryBridge {
   }
 
   async run(command: BridgeCommand, session = this.session): Promise<Result> {
+    const scope = targetContext.getStore();
+    if (scope && this.origin !== scope.origin) throw new DeliveryError("Connect the GM tab for the intended server.", "not_started");
+    if (scope?.world) {
+      const capabilities = await this.dispatch({ action: "describe_capabilities" }, session);
+      if (!("data" in capabilities) || capabilities.data.world !== scope.world)
+        throw new DeliveryError("The connected GM tab is in a different world.", "not_started");
+      if (command.action === "describe_capabilities") return capabilities;
+    }
+    return this.dispatch(command, session);
+  }
+
+  private async dispatch(command: BridgeCommand, session: number): Promise<Result> {
     const socket = this.socket;
     if (socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();

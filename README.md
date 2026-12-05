@@ -159,6 +159,8 @@ npm run package:module
 
 The installable module archive is `dist/concordium.zip`.
 
+The filesystem tests also require `rclone` on the test runner’s PATH. They use temporary directories and a loopback WebDAV server.
+
 To test the full path locally, use a free port 8765 and a disposable Compose project. The test uses the compiled browser module with simulated Foundry globals and an official MCP client:
 
 ```sh
@@ -188,3 +190,122 @@ Add `--upload` to stage missing files. The helper prints their Foundry paths, re
 - Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery recipe](skills/concordium-session/references/delivery.md) covers temporary reveals, persistent references, and private messages.
 - Preview an actor update to `prototypeToken.texture.src` for future tokens or a token update to `texture.src` for that placement. Set the actor's portrait separately with `img`.
 - Pass `import_dungeon_alchemist_map` a stable `key`, the staged `background` path and the export object as `map`. It supports the single-level, square-grid legacy Foundry export with numeric grid size, zero padding, wall segments, doors, and point lights. It creates an inactive scene with one level in one write. Inspect the resulting scene and use its UUID and level ID for a map preview. Repeating the original arguments returns the existing scene and preserves later GM edits. A different export under the same key reports a conflict. Use the native importer for other export formats.
+
+## Manage campaign files
+
+Enable the optional campaign workspace on the GM's computer with Node.js 24:
+
+```sh
+node scripts/campaign-workspace.mjs setup
+node scripts/campaign-workspace.mjs up
+```
+
+Setup prints the host config file and campaign root. On macOS they default to
+`~/Library/Application Support/Concordium/config.json` and `~/Documents/Campaigns`.
+Linux uses `$XDG_CONFIG_HOME/concordium/config.json` (normally under
+`~/.config`) and the user's XDG Documents directory plus `Campaigns`, falling
+back to `~/Documents/Campaigns`. To select a different root at initial setup,
+pass `--root ~/projects/Campaigns`. Later, edit `campaignRoot` and run `up`
+again to remount it. Changing this setting never moves files. The launcher mounts
+only the campaign root, the config file and, when configured, the rclone config
+file into the container. On Linux it uses the invoking user's filesystem identity.
+The original Compose quickstart still works for Foundry-only use.
+
+A minimal config contains `campaignRoot` and an empty `targets` object.
+To enable a hosted destination, configure a named WebDAV remote with rclone on
+the GM's computer. Supply the path reported by `rclone config file` and a target
+such as the following (example host and paths). Molten provides WebDAV access to its hosted storage. [Molten Hosting](https://moltenhosting.com/)
+
+```json
+{
+  "campaignRoot": "~/Documents/Campaigns",
+  "rcloneConfig": "~/.config/rclone/rclone.conf",
+  "targets": {
+    "harbor-live": {
+      "campaign": "Harbor",
+      "origin": "https://example.moltenhosting.com",
+      "world": "harbor",
+      "remote": "molten",
+      "dataRoot": "Data",
+      "directory": "Harbor"
+    }
+  }
+}
+```
+
+`dataRoot` is the path from the WebDAV remote root to Foundry's Data folder.
+Use an empty string when the remote already opens at Data. Verify that mapping
+with a file visible in Foundry's picker. `directory` defaults to the campaign
+name and is relative to Data. Give independent live/test targets distinct
+directories on the same storage. Keep passwords in rclone's credential
+configuration. The container needs a non-interactive rclone configuration.
+Use `up` again after editing the config or changing credentials.
+
+**Select a campaign.** As soon as the GM selects or switches campaigns, use
+`campaign_context` with its directory name. It reads the current root `AGENTS.md`
+and returns the campaign’s targets and layout defaults. A named endpoint also
+includes that campaign’s instructions in MCP discovery. Apply them from the
+first task, including questions, recaps and live play. For example, they might
+identify the source of canon or which players know a secret. Replace the
+previous campaign’s guidance on a switch. A missing `AGENTS.md` is normal.
+The GM’s current instructions take precedence.
+
+**Prepare locally.** Local prep works without a target or an open GM tab. Use the call’s `path` for a one-off location. Save a standing exception in the campaign instructions when requested.
+
+| Content kind | Directory inside the selected scope |
+|---|---|
+| note, session | `notes/`, or `notes/sessions/<subject>/` for one play date |
+| character, item, map, handout | `characters/<subject>/`, `items/<subject>/`, `maps/<subject>/`, `handouts/<subject>/` |
+| backdrop, audio, table | `backdrops/`, `audio/`, `tables/` |
+| deck, macro, export, extra | `decks/<subject>/`, `macros/`, `exports/`, `extras/` |
+| source | Add `source: true` to keep originals beside their subject. Use kind `source` for a general generator or master reference. |
+
+Keep an NPC’s portrait, token art and character notes in the same character
+folder. A map folder holds the background, scene JSON, tile art and optional
+`source/` project. Put a playlist definition beside its music or ambience in
+`audio/`, a card deck beside its faces and backs in `decks/<subject>/`, and
+journal artwork beside its handout. Use `exports/` for portable Foundry documents
+or compendium exports that span subjects, and `extras/` for unfamiliar content.
+Foundry continues to own its world databases and installed systems and modules.
+
+The scope is `adventures/<adventure>/` when an adventure is supplied and
+`campaign/` otherwise. Variants stay together. A new adventure starts with its
+first file. A returning character keeps the same token path.
+For example, `locate_campaign_file` with
+`{"campaign":"Harbor","adventure":"first-job","kind":"character","subject":"bricks","filename":"token.webp"}`
+returns `adventures/first-job/characters/bricks/token.webp`.
+Use that same placement with `write_campaign_text` for text, or use `path` to
+select a campaign-relative file directly. New text files are create-only. To revise one, pass the exact `expectedText` from `read_campaign_text`.
+`list_campaign_files` inventories one campaign, with optional directory and name
+filters. Binary authoring tools can save to the host path returned by the locator.
+
+**Stage files on a named target.** `campaign_transfer` accepts a target, a
+direction (`upload` or `download`), and an explicit list of campaign-relative
+paths. Preview is the default. Set `apply: true` for the reviewed selection.
+`list_target_files` inventories that target's managed remote directory. Staging
+preserves relative paths, compares bytes, copies missing files and reports
+conflicts at occupied paths. A download can use `downloadDirectory` to receive
+a separate local copy. Use one uploader at a time for a given remote path when
+working alongside FileBrowser or another rclone client. For changed art, stage a new filename and review the
+document reference in Foundry. No per-asset manifests, directory mirroring,
+automatic deletion, or implicit publication. A failed remote listing is an error.
+After an unknown transfer outcome, preview again before retrying.
+
+**Publish and rehearse.** Register `http://127.0.0.1:8765/mcp/harbor-live`
+as the client endpoint for live document operations on that target. Named endpoints
+verify the GM tab's server origin and world before dispatch. One GM tab can
+connect at a time. Disconnect it before connecting a different server or world. The original
+`/mcp` endpoint remains available for the configured `FOUNDRY_ORIGIN`.
+Stage a selected image, then use its returned Foundry path to prepare a private
+journal or map. Verify the destination's effective permissions before writing,
+including inherited journal access. File placement and upload confer no
+document permissions. Treat uploaded media URLs as separate from document access.
+
+Use the adventure prep and tonight's roster to identify required NPCs, scenes,
+documents and files. Report **content ready**, **permissions checked** and
+**player view rehearsed** independently. Inspect each intended player's effective
+access, including negative checks on unrevealed clues. For a visual rehearsal
+use a designated ordinary test account in a separate client. Create one only at
+the GM's request. Record the account, scene and observations. A permissions
+inspection alone leaves player view untested. A rehearsal on one target never
+authorizes a reveal or activation on another.

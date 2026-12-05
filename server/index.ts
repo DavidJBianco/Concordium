@@ -1,3 +1,4 @@
+import { registerCampaignTools, configuredWorkspace, campaignInstructions } from "./campaign-tools.js";
 import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
 import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
@@ -5,7 +6,7 @@ import { createServer } from "node:http";
 import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { WebSocketServer } from "ws";
-import { FoundryBridge, DeliveryError } from "./foundry-bridge.js";
+import { FoundryBridge, DeliveryError, targetContext } from "./foundry-bridge.js";
 import { createJournalPage, createPageInput, readPageInput, updateJournalPage, updatePageInput, type BridgeCommand } from "../shared/journal.js";
 
 import { typeInput, findInput, documentInput, actionInput, tableInput, fogInput, ownershipInput, editOwnershipInput, batchInput, recipientsInput, showHandoutInput } from "../shared/world.js";
@@ -19,6 +20,8 @@ const localHttp = site.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]
 if ((!localHttp && site.protocol !== "https:") || site.origin !== configuredOrigin) {
   throw new Error("FOUNDRY_ORIGIN must be an HTTPS or local loopback HTTP origin with no path or trailing slash.");
 }
+const workspace = configuredWorkspace();
+const allowedOrigins = new Set([site.origin, ...Object.values(workspace?.config.targets ?? {}).map(target => target.origin)]);
 const bridge = new FoundryBridge();
 async function runTool(command: BridgeCommand, markdownResult = false) {
   try {
@@ -42,8 +45,11 @@ async function runTool(command: BridgeCommand, markdownResult = false) {
 }
 // Allow one 16 MiB asset after base64 encoding plus its JSON envelope.
 const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
-const mcpHandler = toNodeHandler(createMcpHandler(() => {
-  const server = new McpServer({ name: "concordium", version: "0.1.0" });
+const mcpHandler = toNodeHandler(createMcpHandler(async () => {
+  const server = new McpServer({ name: "concordium", version: "0.1.0" }, {
+    instructions: await campaignInstructions(workspace, targetContext.getStore()?.campaign)
+  });
+  registerCampaignTools(server, workspace);
   server.registerTool("read_journal_title", {
     description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
     annotations: { readOnlyHint: true }
@@ -266,20 +272,23 @@ const validateHost = localhostHostValidation();
 const validateOrigin = localhostOriginValidation();
 const httpServer = createServer((request, response) => {
   if (!validateHost(request, response) || !validateOrigin(request, response)) return;
-  if (request.url !== "/mcp") {
+  const name = /^\/mcp\/([A-Za-z0-9_-]+)$/.exec(request.url ?? "")?.[1];
+  const target = name ? workspace?.config.targets[name] : undefined;
+  if (request.url !== "/mcp" && !target) {
     response.writeHead(404).end();
     return;
   }
-  void mcpHandler(request, response);
+  targetContext.run(target ? { origin: target.origin, world: target.world, campaign: target.campaign, name } : { origin: site.origin },
+    () => void mcpHandler(request, response));
 });
 
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
 httpServer.on("upgrade", (request, socket, head) => {
-  if (request.url !== "/bridge" || request.headers.origin !== site.origin || request.headers.host !== "127.0.0.1:8765") {
+  if (request.url !== "/bridge" || !allowedOrigins.has(request.headers.origin ?? "") || request.headers.host !== "127.0.0.1:8765") {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     return;
   }
-  sockets.handleUpgrade(request, socket, head, (client) => bridge.connect(client));
+  sockets.handleUpgrade(request, socket, head, (client) => bridge.connect(client, request.headers.origin));
 });
 
 httpServer.listen(8765, process.env.LISTEN_HOST ?? "127.0.0.1", () => {

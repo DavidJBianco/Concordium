@@ -1,0 +1,23 @@
+services:
+  concordium:
+    build:
+      target: campaigns
+    user: "${CONCORDIUM_UID}:${CONCORDIUM_GID}"
+    environment:
+      HOME: /tmp
+      CONCORDIUM_CONFIG: /run/concordium/config.json
+      CONCORDIUM_HOST_ROOT: ${CONCORDIUM_HOST_ROOT}
+      CONCORDIUM_CAMPAIGN_ROOT: /data/campaigns
+      CONCORDIUM_RCLONE_CONFIG: /run/concordium/rclone.conf
+    volumes:
+      - type: bind
+        source: ${CONCORDIUM_HOST_ROOT}
+        target: /data/campaigns
+      - type: bind
+        source: ${CONCORDIUM_HOST_CONFIG}
+        target: /run/concordium/config.json
+        read_only: true
+      - type: bind
+        source: ${CONCORDIUM_HOST_RCLONE}
+        target: /run/concordium/rclone.conf
+        read_only: true

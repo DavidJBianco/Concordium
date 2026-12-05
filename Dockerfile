@@ -8,7 +8,7 @@ COPY shared ./shared
 COPY server ./server
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
-FROM node:24-alpine
+FROM node:24-alpine AS runtime
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
@@ -20,3 +20,10 @@ ENV NODE_ENV=production \
 USER node
 EXPOSE 8765
 CMD ["node", "dist/server/index.js"]
+
+FROM runtime AS campaigns
+USER root
+RUN apk add --no-cache rclone
+USER node
+
+FROM runtime AS foundry
