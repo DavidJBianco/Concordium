@@ -235,7 +235,9 @@ such as the following (example host and paths). Molten provides WebDAV access to
 
 `dataRoot` is the path from the WebDAV remote root to Foundry's Data folder.
 Use an empty string when the remote already opens at Data. Verify that mapping
-with a file visible in Foundry's picker. `directory` defaults to the campaign
+with a file visible in Foundry's picker. For a Molten remote rooted above Data,
+`rclone lsf <remote>:Data/ --dirs-only` lists the Data directory over HTTPS.
+Keep the trailing slash when addressing a WebDAV collection. `directory` defaults to the campaign
 name and is relative to Data. Give independent live/test targets distinct
 directories on the same storage. Keep passwords in rclone's credential
 configuration. The container needs a non-interactive rclone configuration.

@@ -97,7 +97,7 @@ export class CampaignWorkspace {
     return (await execute("rclone", this.args(args), {maxBuffer: 16 * 1024 * 1024})).stdout;
   }
   private async checkRoot(t: Target) {
-    const data = JSON.parse(await this.run(["lsjson","--stat",this.remote(t,"")]));
+    const data = JSON.parse(await this.run(["lsjson","--stat",this.remote(t, "") + (t.dataRoot ? "/" : "")]));
     if (!data?.IsDir) throw new Error("Remote dataRoot must be a directory.");
   }
   private async info(remote: string) {
@@ -110,7 +110,7 @@ export class CampaignWorkspace {
   async remoteFiles({target, directory}: {target:string; directory?:string}) {
     const t = this.target(target);
     await this.checkRoot(t);
-    const remote = this.remote(t, path.posix.join(t.directory, directory ? relative(directory) : ""));
+    const remote = this.remote(t, path.posix.join(t.directory, directory ? relative(directory) : "")) + "/";
     if (!await this.info(remote)) return {target, files: []};
     const rows: {Path:string}[] = JSON.parse(await this.run(["lsjson","--recursive","--files-only",remote]));
     return {target, files: rows.map(row=>path.posix.join(directory ?? "",row.Path)).sort()};

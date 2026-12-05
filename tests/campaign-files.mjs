@@ -127,6 +127,23 @@ test("WebDAV staging verifies remote bytes, distinguishes a missing Data root, a
   await assert.rejects(ws.remoteFiles({ target: "live" }));
 });
 
+test("hosted collection listings address the Data root and nested directories as directories", async t => {
+  const { ws } = await fixture(t);
+  ws.target("live").dataRoot = "Data";
+  const commands = [];
+  // Model a WebDAV host that rejects file-style metadata requests for collections.
+  ws.run = async args => {
+    const remote = args.at(-1);
+    if (!remote.endsWith("/")) throw new Error("Expected a WebDAV collection URL");
+    commands.push(remote);
+    return args.includes("--stat") ? '{"IsDir":true}' : '[{"Path":"seal.webp"}]';
+  };
+  const listed = await ws.remoteFiles({target: "live", directory: "maps"});
+  assert.deepEqual(listed.files, ["maps/seal.webp"]);
+  assert.ok(commands.includes("test:Data/"));
+  assert.ok(commands.includes("test:Data/Harbor/maps/"));
+});
+
 test("campaign selection loads current table guidance before any file or Foundry task and isolates switches", async t => {
   const { ws, root } = await fixture(t);
   const { campaignInstructions } = await import("../dist/server/campaign-tools.js");
