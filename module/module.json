@@ -1,0 +1,8 @@
+{
+  "id": "foundry-mcp",
+  "title": "FoundryMCP",
+  "description": "Prepare journals, build scenes, and run encounters in Foundry through a local MCP server.",
+  "version": "0.1.0",
+  "compatibility": { "minimum": "14", "maximum": "14" },
+  "esmodules": ["bridge.js"]
+}

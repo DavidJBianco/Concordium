@@ -1,0 +1,271 @@
+import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
+import { sheetInput, hpInput, giveItemInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
+import { createServer } from "node:http";
+import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { WebSocketServer } from "ws";
+import { FoundryBridge, DeliveryError } from "./foundry-bridge.js";
+import { createJournalPage, createPageInput, readPageInput, updateJournalPage, updatePageInput, type BridgeCommand } from "../shared/journal.js";
+
+import { typeInput, findInput, documentInput, actionInput, tableInput, fogInput, ownershipInput, editOwnershipInput, batchInput, recipientsInput, showHandoutInput } from "../shared/world.js";
+
+import { browseAssetsInput, assetFolderInput, uploadAssetInput, listPacksInput, searchPackInput, importEntryInput } from "../shared/library.js";
+
+const configuredOrigin = process.env.FOUNDRY_ORIGIN;
+if (!configuredOrigin) throw new Error("Set FOUNDRY_ORIGIN to your Foundry game tab's origin.");
+const site = new URL(configuredOrigin);
+const localHttp = site.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(site.hostname);
+if ((!localHttp && site.protocol !== "https:") || site.origin !== configuredOrigin) {
+  throw new Error("FOUNDRY_ORIGIN must be an HTTPS or local loopback HTTP origin with no path or trailing slash.");
+}
+const bridge = new FoundryBridge();
+async function runTool(command: BridgeCommand, markdownResult = false) {
+  try {
+    const reply = await bridge.run(command);
+    let result: Record<string, unknown> = "data" in reply ? reply.data : reply;
+    if (command.action === "preview_scene_map") {
+      const { image, ...metadata } = result;
+      if (typeof image !== "string") throw new Error("The GM tab did not return a map image.");
+      return { content: [{ type: "image" as const, mimeType: "image/png", data: image },
+        { type: "text" as const, text: JSON.stringify(metadata) }], structuredContent: metadata };
+    }
+    if (markdownResult) {
+      if (result.format !== "markdown") throw new Error("Expected a native Markdown text page.");
+      result = { pageUuid: result.pageUuid, title: result.title, markdown: result.source };
+    }
+    return { content: [{ type: "text" as const, text: JSON.stringify(result) }], structuredContent: result };
+  } catch (error) {
+    return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Journal request failed." }] };
+  }
+}
+const mcpHandler = toNodeHandler(createMcpHandler(() => {
+  const server = new McpServer({ name: "foundry-mcp", version: "0.1.0" });
+  server.registerTool("read_journal_title", {
+    description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
+    annotations: { readOnlyHint: true }
+  }, () => runTool({ action: "read_journal_title" }));
+  server.registerTool("create_markdown_page", {
+    description: "Add a native Markdown text page to an existing world journal. Returns the new page UUID and saved source.",
+    inputSchema: createPageInput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }
+  }, ({ journalUuid, title, markdown }) => runTool({ journalUuid, title, format: "markdown", source: markdown, action: "create_journal_page" }, true));
+  server.registerTool("read_markdown_page", {
+    description: "Read the current saved Markdown source of a world journal page by its UUID.",
+    inputSchema: readPageInput,
+    annotations: { readOnlyHint: true }
+  }, (input) => runTool({ ...input, action: "read_journal_page" }, true));
+  server.registerTool("update_markdown_page", {
+    description: "Update an existing Markdown page in place. Read the page first, then supply its exact prior source and the complete revised source.",
+    inputSchema: updatePageInput,
+    annotations: { readOnlyHint: false, destructiveHint: true }
+  }, ({ pageUuid, expectedMarkdown, markdown }) => runTool({ pageUuid, format: "markdown", expectedSource: expectedMarkdown, source: markdown, action: "update_journal_page" }, true));
+  server.registerTool("create_journal_page", {
+    description: "Append a text page to a world journal. Choose markdown, plain (literal text), or html.",
+    inputSchema: createJournalPage,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }
+  }, (input) => runTool({ ...input, action: "create_journal_page" }));
+  server.registerTool("read_journal_page", {
+    description: "Read a world text page by UUID and return its saved format and authoring source.",
+    inputSchema: readPageInput,
+    annotations: { readOnlyHint: true }
+  }, (input) => runTool({ ...input, action: "read_journal_page" }));
+  server.registerTool("update_journal_page", {
+    description: "Edit a text page in its current format. Supply the format and exact expectedSource from a fresh read plus the revised source.",
+    inputSchema: updateJournalPage,
+    annotations: { readOnlyHint: false, destructiveHint: true }
+  }, (input) => runTool({ ...input, action: "update_journal_page" }));
+  server.registerTool("describe_capabilities", {
+    description: "Describe the connected world, game system, supported document types, and native actions.",
+    annotations: { readOnlyHint: true }
+  }, () => runTool({ action: "describe_capabilities" }));
+  server.registerTool("describe_document_type", {
+    description: "Describe supported field paths, their live Foundry types, and the required parent type.",
+    inputSchema: typeInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "describe_document_type", ...input }));
+  server.registerTool("find_documents", {
+    description: "Find world or embedded documents by case-insensitive name. Supply parentUuid for embedded types. Returns UUIDs and optional selected fields.",
+    inputSchema: findInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "find_documents", ...input }));
+  server.registerTool("read_document", {
+    description: "Read a world or embedded document by UUID. Use describe_document_type to select field paths.",
+    inputSchema: documentInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "read_document", ...input }));
+  server.registerTool("invoke_action", {
+    description: "Perform a native combat action on the specified encounter. Initiative defaults to all unrolled combatants; combatantIds selects specific rolls.",
+    inputSchema: actionInput, annotations: { readOnlyHint: false, idempotentHint: false }
+  }, input => runTool({ action: "invoke_action", ...input }));
+  server.registerTool("use_roll_table", {
+    description: "Normalize weights into ranges and a dice formula, draw privately, or reset drawn results on a world RollTable. Draws use Foundry replacement rules and return direct results, including linked UUIDs.",
+    inputSchema: tableInput, annotations: { readOnlyHint: false, idempotentHint: false }
+  }, input => runTool({ action: "use_roll_table", ...input }));
+  server.registerTool("reset_scene_fog", {
+    description: "Request that Foundry erase all players' explored fog for one scene. The GM must currently be viewing that exact scene. Returns dispatch status.",
+    inputSchema: fogInput, annotations: { readOnlyHint: false, destructiveHint: true }
+  }, input => runTool({ action: "reset_scene_fog", ...input }));
+  server.registerTool("get_document_ownership", {
+    description: "Read the default ownership, individual overrides and effective levels for world players, including offline players.",
+    inputSchema: ownershipInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "get_document_ownership", ...input }));
+  server.registerTool("set_document_ownership", {
+    description: "Change one player’s persistent ownership or the document default. Use level default to remove a player override, or inherit to follow a journal page’s parent.",
+    inputSchema: editOwnershipInput, annotations: { readOnlyHint: false, idempotentHint: true }
+  }, input => runTool({ action: "set_document_ownership", ...input }));
+  server.registerTool("list_handout_recipients", {
+    description: "List connected players and their IDs. Supply a journal entry or page UUID to check who can already observe it.",
+    inputSchema: recipientsInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "list_handout_recipients", ...input }));
+  server.registerTool("show_handout", {
+    description: "Show one world journal entry or page to the specified connected players. Set temporaryReveal explicitly to show it to players without Observer access. Returns Foundry's request acknowledgement.",
+    inputSchema: showHandoutInput, annotations: { readOnlyHint: false, destructiveHint: false }
+  }, input => runTool({ action: "show_handout", ...input }));
+  server.registerTool("browse_assets", {
+    description: "Browse files and subdirectories from the Foundry public or data source. Supply a Foundry-relative directory or leave empty for its root.",
+    inputSchema: browseAssetsInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "browse_assets", ...input }));
+  server.registerTool("create_asset_folder", {
+    description: "Create a folder in the current world’s campaign asset directory. Create the root first with an empty directory, then each child relative to it.",
+    inputSchema: assetFolderInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "create_asset_folder", ...input }));
+  server.registerTool("upload_asset", {
+    description: "Upload base64 media (up to 2 MiB) into an existing campaign asset folder. Returns a unique Foundry path suitable for a map, image, or sound. Supports PNG, JPEG, GIF, WebP, MP3, OGG, WAV, WebM and MP4.",
+    inputSchema: uploadAssetInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "upload_asset", ...input }));
+  server.registerTool("list_compendiums", {
+    description: "List visible compendium packs and which support importing world copies. Filter by document type.",
+    inputSchema: listPacksInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "list_compendiums", ...input }));
+  server.registerTool("search_compendium", {
+    description: "Search a pack index by case-insensitive name and return entry IDs and UUIDs.",
+    inputSchema: searchPackInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "search_compendium", ...input }));
+  server.registerTool("import_compendium_entry", {
+    description: "Create a world copy of one compendium entry, optionally in a world folder of its document type. Each call creates a new copy.",
+    inputSchema: importEntryInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "import_compendium_entry", ...input }));
+  server.registerTool("inspect_actor", {
+    description: "Read an actor or token’s effective sheet, carried items, and D&D5e HP, AC, ability and skill keys.",
+    inputSchema: sheetInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "inspect_actor", ...input }));
+  server.registerTool("set_actor_hp", {
+    description: "Set current D&D5e HP on a world actor or the effective actor of a token. Supply the last observed HP.",
+    inputSchema: hpInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "set_actor_hp", ...input }));
+  server.registerTool("give_actor_item", {
+    description: "Copy a world or compendium item into a world actor inventory. Optionally set D&D5e quantity and equipped state.",
+    inputSchema: giveItemInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "give_actor_item", ...input }));
+  server.registerTool("stage_encounter", {
+    description: "Place tokens from actor prototypes and register them in an unstarted encounter. Reuse the same key and arguments to resume. Coordinates are scene pixels.",
+    inputSchema: stageInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "stage_encounter", ...input }));
+  server.registerTool("check_scene_readiness", {
+    description: "Inspect scene journal pins, selected readers’ access, teleport destinations, and encounter token/actor links. Returns findings with document UUIDs.",
+    inputSchema: readinessInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "check_scene_readiness", ...input }));
+  server.registerTool("list_chat_recipients", {
+    description: "List world users and their IDs, roles and connection status for chat.",
+    annotations: { readOnlyHint: true }
+  }, () => runTool({ action: "list_chat_recipients" }));
+  server.registerTool("post_chat", {
+    description: "Post plain text to an explicit public, GM or selected-user whisper audience. Whispers can be addressed to offline users.",
+    inputSchema: chatInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "post_chat", ...input }));
+  server.registerTool("roll_dice", {
+    description: "Roll a Foundry dice formula privately. Supply an audience only when you want a chat roll.",
+    inputSchema: diceInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "roll_dice", ...input }));
+  server.registerTool("roll_actor_check", {
+    description: "Make a D&D5e ability check, saving throw or skill check using the selected actor or token. Omit audience to keep the result in MCP.",
+    inputSchema: checkInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "roll_actor_check", ...input }));
+  server.registerTool("search_campaign", {
+    description: "Search world journal titles and body text for query words. Returns excerpts, linked scene pins, UUID references and optional player access.",
+    inputSchema: searchInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "search_campaign", ...input }));
+  server.registerTool("preview_scene_map", {
+    description: "Return a GM map image for one level with grid, coordinate labels, pins and tokens. Optional proposed locations are scene pixel coordinates and leave the world unchanged.",
+    inputSchema: mapInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "preview_scene_map", ...input }));
+  server.registerTool("preview_document_updates", {
+    description: "Preview field updates to existing documents. Returns a preview ID and before/after values. No world documents change.",
+    inputSchema: previewInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "preview_document_updates", ...input }));
+  server.registerTool("use_update_preview", {
+    description: "Apply a preview or undo all or selected fields previously applied. Changed fields return conflicts. Inspect the field results.",
+    inputSchema: usePreviewInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "use_update_preview", ...input }));
+  server.registerTool("inspect_encounter", {
+    description: "Read initiative order, current combatant, HP, status, concentration and changes observed this round by the GM tab.",
+    inputSchema: overviewInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "inspect_encounter", ...input }));
+  server.registerTool("set_initiative", {
+    description: "Correct a participant’s initiative using Foundry’s combat ordering.",
+    inputSchema: initiativeInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "set_initiative", ...input }));
+  server.registerTool("set_condition", {
+    description: "Set a configured Foundry condition on a token’s effective actor or a world actor. Discover IDs in inspect_encounter.",
+    inputSchema: conditionInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "set_condition", ...input }));
+  server.registerTool("apply_actor_damage", {
+    description: "Apply typed D&D5e damage or healing to a token or world actor using system rules. Returns before and after hit points.",
+    inputSchema: damageInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "apply_actor_damage", ...input }));
+  server.registerTool("switch_scene", {
+    description: "View a scene or level in the GM tab, or explicitly activate it for the game and pull players there.",
+    inputSchema: sceneCueInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "switch_scene", ...input }));
+  server.registerTool("control_playlist", {
+    description: "Start or stop a world playlist or an individual sound using Foundry playback modes.",
+    inputSchema: audioInput, annotations: { readOnlyHint: false }
+  }, input => runTool({ action: "control_playlist", ...input }));
+  server.registerTool("apply_document_batch", {
+    description: "Create, update or delete supported documents in order. Use exact field paths from describe_document_type. Stops on the first failure and reports confirmed results and unattempted operations.",
+    inputSchema: batchInput, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }
+  }, async ({ operations }, ctx) => {
+    const session = bridge.session;
+    const results: Record<string, unknown>[] = [];
+    let stopped = false;
+    for (const [index, operation] of operations.entries()) {
+      if (stopped || ctx.mcpReq.signal.aborted) {
+        stopped = true;
+        results.push({ index, status: "not_started" });
+        continue;
+      }
+      try {
+        const reply = await bridge.run({ action: "mutate_document", operation }, session);
+        if (!("data" in reply)) throw new DeliveryError("Unexpected mutation response.", "unknown");
+        results.push({ index, status: "completed", document: reply.data });
+      } catch (error) {
+        stopped = true;
+        results.push({ index, status: error instanceof DeliveryError ? error.outcome : "failed",
+          error: error instanceof Error ? error.message : "Document operation failed." });
+      }
+    }
+    return { isError: stopped, content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { results } };
+  });
+  return server;
+}));
+
+const validateHost = localhostHostValidation();
+const validateOrigin = localhostOriginValidation();
+const httpServer = createServer((request, response) => {
+  if (!validateHost(request, response) || !validateOrigin(request, response)) return;
+  if (request.url !== "/mcp") {
+    response.writeHead(404).end();
+    return;
+  }
+  void mcpHandler(request, response);
+});
+
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
+httpServer.on("upgrade", (request, socket, head) => {
+  if (request.url !== "/bridge" || request.headers.origin !== site.origin || request.headers.host !== "127.0.0.1:8765") {
+    socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    return;
+  }
+  sockets.handleUpgrade(request, socket, head, (client) => bridge.connect(client));
+});
+
+httpServer.listen(8765, process.env.LISTEN_HOST ?? "127.0.0.1", () => {
+  console.log("FoundryMCP ready. Waiting for the GM tab from %s", site.origin);
+});

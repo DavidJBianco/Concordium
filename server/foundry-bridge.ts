@@ -1,0 +1,58 @@
+import { randomUUID } from "node:crypto";
+import { WebSocket } from "ws";
+import { bridgeReply, type BridgeCommand, type JournalResult } from "../shared/journal.js";
+
+type Result = JournalResult | { data: Record<string, unknown> };
+export class DeliveryError extends Error {
+  constructor(message: string, readonly outcome: "unknown" | "not_started") { super(message); }
+}
+
+export class FoundryBridge {
+  private socket?: WebSocket;
+  session = 0;
+  private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
+
+  connect(socket: WebSocket) {
+    socket.on("error", () => socket.terminate());
+    if (this.socket) {
+      socket.close(1008, "Another GM tab is connected.");
+      return;
+    }
+    this.session++;
+    this.socket = socket;
+    socket.on("close", () => {
+      this.socket = undefined;
+      for (const call of this.pending.values()) call.reject(new DeliveryError("The GM tab disconnected before replying. Inspect the world before retrying.", "unknown"));
+      this.pending.clear();
+    });
+    socket.on("message", (data) => {
+      try {
+        const reply = bridgeReply.parse(JSON.parse(data.toString()));
+        const call = this.pending.get(reply.id);
+        if ("error" in reply) call?.reject(new Error(reply.error));
+        else call?.resolve(reply.result);
+      } catch {
+        socket.close(1002, "Invalid journal response.");
+      }
+    });
+  }
+
+  async run(command: BridgeCommand, session = this.session): Promise<Result> {
+    const socket = this.socket;
+    if (socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
+    const id = randomUUID();
+    const request = { ...command, id };
+    const timeoutMs = ["stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
+    let timeout: NodeJS.Timeout | undefined;
+    try {
+      return await new Promise<Result>((resolve, reject) => {
+        this.pending.set(id, { resolve, reject });
+        timeout = setTimeout(() => reject(new DeliveryError("The GM tab did not reply in time. Inspect the world before retrying.", "unknown")), timeoutMs);
+        socket.send(JSON.stringify(request), (error) => { if (error) reject(new DeliveryError(error.message, "unknown")); });
+      });
+    } finally {
+      clearTimeout(timeout);
+      this.pending.delete(id);
+    }
+  }
+}

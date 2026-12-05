@@ -1,0 +1,385 @@
+import type { DocumentType, WorldCommand } from "../shared/world.js";
+
+type Data = Record<string, unknown>;
+export interface Doc {
+  id: string;
+  uuid: string;
+  documentName: DocumentType;
+  name?: string;
+  toObject(): Data;
+  getEmbeddedCollection(type: string): Collection;
+  update(data: Data): Promise<Doc | undefined>;
+  delete(): Promise<Doc | undefined>;
+}
+interface Collection { contents: Doc[]; get(id: string): Doc | undefined }
+interface Player { id: string; name: string; active: boolean; isGM: boolean }
+interface Handout extends Doc {
+  parent?: Handout;
+  testUserPermission(user: Player, level: "OBSERVER"): boolean;
+}
+declare function _replace(value: Data): unknown; // Foundry v14 whole-field replacement operator.
+declare const canvas: { ready: boolean; scene?: Doc; fog: { reset(): Promise<void> } };
+declare const CONST: { FOG_EXPLORATION_MODES: Record<string, number> };
+interface ShapeClass { schema: { getField(path: string, options?: { source: Data }): Field | undefined } }
+declare const foundry: { data: { BaseShapeData: { TYPES: Record<string, ShapeClass> } }; documents: { collections: { Journal: {
+  show(doc: Handout, options: { force: boolean; users: string[] }): Promise<Handout | void>;
+} } } };
+interface Encounter extends Doc {
+  round: number; turn: number | null; started: boolean;
+  turns: (Doc & { initiative: number | null })[];
+  combatant?: Doc;
+  rollInitiative(ids: string[]): Promise<Doc>;
+  startCombat(): Promise<Doc>;
+  nextTurn(): Promise<Doc>;
+  previousTurn(): Promise<Doc>;
+}
+interface Table extends Doc {
+  formula: string;
+  results: Collection;
+  normalize(): Promise<unknown>;
+  resetResults(): Promise<unknown>;
+  draw(options: { recursive: false; displayChat: false }): Promise<TableDraw>;
+  drawMany(count: number, options: { recursive: false; displayChat: false }): Promise<TableDraw>;
+}
+interface TableDraw { results: Doc[]; roll: { total: number | null } | null }
+const busyDocuments = new Set<string>();
+interface Field { constructor: { name: string }; required: boolean; nullable: boolean }
+declare const CONFIG: Record<DocumentType, { documentClass: {
+  schema: { getField(path: string, options?: { source: Data }): Field | undefined };
+  create(data: Data, options: { parent?: Doc; renderSheet: false }): Promise<Doc | undefined>;
+} }> & { Canvas: { detectionModes: Data; visionModes: Data } };
+declare const game: {
+  world: { id: string }; system: { id: string; version: string }; version: string; user: { isGM: boolean };
+  collections: Map<string, Collection>;
+  users: { contents: Player[]; get(id: string): Player | undefined };
+};
+
+// Only these data fields cross the bridge. Dotted updates leave sibling settings intact.
+interface Scope { optionalParent?: DocumentType; parent?: DocumentType; write: string[]; read?: string[]; readOnly?: boolean }
+const lightFields = ["dim", "bright", "color", "alpha", "angle", "attenuation", "luminosity", "saturation", "contrast",
+  "shadows", "animation.type", "animation.speed", "animation.intensity", "animation.reverse", "darkness.min", "darkness.max"];
+const scopes: Record<DocumentType, Scope> = {
+  Scene: { write: ["name", "width", "height", "padding", "navigation", "grid.size", "grid.distance", "grid.units", "tokenVision", "fog.mode",
+    "folder", "sort", "fog.colors.explored", "fog.colors.unexplored", "weather", "environment.darknessLevel", "environment.darknessLock",
+    "environment.cycle", "environment.globalLight.enabled", "environment.globalLight.bright", "environment.globalLight.color",
+    "environment.globalLight.darkness.min", "environment.globalLight.darkness.max", "initialLevel"], read: ["active", "fog.reset"] },
+  Playlist: { write: ["name", "mode", "fade", "folder", "sort"], read: ["playing"] },
+  PlaylistSound: { parent: "Playlist", write: ["name", "path", "repeat", "volume", "fade", "sort"], read: ["playing"] },
+  Note: { parent: "Scene", write: ["entryId", "pageId", "x", "y", "levels", "elevation", "text", "iconSize",
+    "texture.src", "global", "locked", "textColor", "fontSize"] },
+  Level: { parent: "Scene", write: ["name", "sort", "elevation.bottom", "elevation.top", "background.src",
+    "background.color", "foreground.src", "fog.src", "visibility.levels"] },
+  Token: { parent: "Scene", write: ["name", "actorId", "actorLink", "x", "y", "width", "height", "level", "elevation", "hidden", "disposition", "sight.enabled", "sight.range", "sight.angle", "sight.visionMode", "sight.color", "sight.brightness", "sight.saturation", "sight.contrast", "sight.attenuation", ...lightFields.map(f => "light." + f)] },
+  Wall: { parent: "Scene", write: ["c", "levels", "door", "ds", "move", "sight", "light", "sound"] },
+  AmbientLight: { parent: "Scene", write: ["name", "x", "y", "levels", "hidden", "rotation", "walls", "vision", "elevation", ...lightFields.map(f => "config." + f)] },
+  Region: { parent: "Scene", write: ["name", "color", "levels", "shapes", "elevation.bottom", "elevation.top",
+    "elevation.topInclusive", "visibility", "highlightMode", "displayMeasurements", "hidden", "locked"] },
+  RegionBehavior: { parent: "Region", write: ["name", "type", "disabled", "system.destinations", "system.snap", "system.placement", "system.choice", "system.revealed"] },
+  RollTable: { write: ["name", "img", "description", "formula", "replacement", "displayRoll", "folder", "sort"] },
+  TableResult: { parent: "RollTable", write: ["name", "type", "description", "img", "documentUuid", "weight", "range", "drawn"] },
+  Actor: { write: ["name", "type", "folder", "sort", "img"] },
+  Item: { optionalParent: "Actor", write: ["name", "type", "folder", "sort", "img"] },
+  Combat: { write: ["name", "scene"], read: ["active", "round", "turn"] },
+  Combatant: { parent: "Combat", write: ["name", "sceneId", "tokenId", "actorId", "hidden", "defeated"], read: ["initiative"] },
+  JournalEntry: { write: ["name", "folder", "sort"], read: ["ownership"] },
+  JournalEntryPage: { parent: "JournalEntry", write: [], read: ["name", "type", "sort", "ownership"], readOnly: true },
+  Folder: { write: ["name", "type", "folder", "sort", "color"] }
+};
+export function resolve(uuid: string): Doc {
+  const [root, id, ...children] = uuid.split(".");
+  if (!Object.hasOwn(scopes, root) || scopes[root as DocumentType].parent || !id || children.length % 2) throw new Error("Expected a supported world document UUID.");
+  let doc = game.collections.get(root)?.get(id);
+  for (let i = 0; doc && i < children.length; i += 2) {
+    const type = children[i] as DocumentType;
+    if (!Object.hasOwn(scopes, type) || (scopes[type].parent ?? scopes[type].optionalParent) !== doc.documentName) throw new Error("Invalid embedded document path.");
+    doc = doc.getEmbeddedCollection(type).get(children[i + 1]);
+  }
+  if (!doc || doc.uuid !== uuid) throw new Error("World document not found: " + uuid);
+  return doc;
+}
+function parentFor(type: DocumentType, uuid?: string) {
+  const required = scopes[type].parent ?? (uuid ? scopes[type].optionalParent : undefined);
+  if (!uuid && !required) return undefined;
+  if (!uuid || !required) throw new Error(required ? type + " requires a " + required + " parent." : type + " is world-level.");
+  const parent = resolve(uuid);
+  if (parent.documentName !== required) throw new Error(type + " requires a " + required + " parent.");
+  return parent;
+}
+const ownershipLevels = { none: 0, limited: 1, observer: 2, owner: 3, inherit: -1 };
+interface OwnedDocument extends Doc {
+  ownership: Record<string, number>;
+  getUserLevel(user: Player): number;
+}
+function ownedDocument(uuid: string) {
+  const doc = resolve(uuid);
+  if (!["Actor", "Item", "RollTable", "JournalEntry", "JournalEntryPage", "Scene"].includes(doc.documentName)) {
+    throw new Error("Select a scene, actor, item, roll table, journal or journal page.");
+  }
+  if (doc.documentName === "Item" && !uuid.startsWith("Item.")) throw new Error("Manage inventory access on its owning actor.");
+  return doc as OwnedDocument;
+}
+function ownershipSummary(doc: OwnedDocument) {
+  return { uuid: doc.uuid, levels: ownershipLevels, default: doc.ownership.default ?? null,
+    players: game.users.contents.filter(u => !u.isGM).map(u => ({
+      id: u.id, name: u.name, active: u.active, override: doc.ownership[u.id] ?? null, effective: doc.getUserLevel(u)
+    })) };
+}
+function resolveHandout(uuid: string): Handout {
+  const doc = resolve(uuid);
+  if (doc.documentName !== "JournalEntry" && doc.documentName !== "JournalEntryPage") {
+    throw new Error("Select a world journal entry or page.");
+  }
+  return doc as Handout;
+}
+function canObserve(handout: Handout, user: Player) {
+  return handout.testUserPermission(user, "OBSERVER") && (!handout.parent || handout.parent.testUserPermission(user, "OBSERVER"));
+}
+function isWritable(type: DocumentType, path: string) {
+  if (scopes[type].write.includes(path)) return true;
+  if (type === "Item" && game.system.id === "dnd5e" && ["system.equipped", "system.quantity"].includes(path)) return true;
+  if (type !== "Token" || !path.startsWith("detectionModes.")) return false;
+  const [, mode, field, ...rest] = path.split(".");
+  return !rest.length && Object.hasOwn(CONFIG.Canvas.detectionModes, mode) && ["enabled", "range"].includes(field);
+}
+function describe(type: DocumentType) {
+  const scope = scopes[type];
+  const schema = CONFIG[type].documentClass.schema;
+  const modePaths = type === "Token" ? Object.keys(CONFIG.Canvas.detectionModes).flatMap(mode =>
+    ["enabled", "range"].map(key => "detectionModes." + mode + "." + key)) : [];
+  const itemPaths = type === "Item" && game.system.id === "dnd5e" ? ["system.quantity", "system.equipped"] : [];
+  const fields = [...scope.write, ...modePaths, ...itemPaths, ...scope.read ?? []].map(path => {
+    const field = schema.getField(path, { source: type === "RegionBehavior" ? { type: "teleportToken" } : {} });
+    return { path, writable: isWritable(type, path), fieldType: field?.constructor.name, required: field?.required };
+  });
+  return { type, parent: scope.parent ?? null, optionalParent: scope.optionalParent, readOnly: !!scope.readOnly, fields };
+}
+function documentLabel(doc: Doc) {
+  return doc.documentName === "Note" ? (doc as Doc & { label: string }).label : doc.name ?? null;
+}
+function summary(doc: Doc, fields: string[] = []) {
+  const result: Data = { uuid: doc.uuid, id: doc.id, type: doc.documentName, name: documentLabel(doc) };
+  if (!fields.length) return result;
+  const scope = scopes[doc.documentName];
+  const data = doc.toObject();
+  const selected: Data = {};
+  for (const path of fields) {
+    if (!isWritable(doc.documentName, path) && !scope.read?.includes(path)) throw new Error("Unsupported read field: " + path);
+    selected[path] = path.split(".").reduce<unknown>((v, key) => (v as Data | null)?.[key], data) ?? null;
+  }
+  result.fields = selected;
+  return result;
+}
+const regionShapeTypes = ["rectangle", "circle", "ellipse", "emanation", "cone", "ring", "line", "polygon"];
+function checkShapes(value: unknown) {
+  if (!Array.isArray(value)) throw new Error("Region shapes must be an array.");
+  for (const shape of value) {
+    if (!shape || typeof shape !== "object" || typeof shape.type !== "string" || !regionShapeTypes.includes(shape.type)) {
+      throw new Error("Unknown region shape type.");
+    }
+    const schema = foundry.data.BaseShapeData.TYPES[shape.type].schema;
+    for (const [key, v] of Object.entries(shape)) {
+      if (key === "origin" && shape.type === "polygon" && v && typeof v === "object" &&
+          Object.keys(v).length === 2 && Number.isFinite((v as Data).x) && Number.isFinite((v as Data).y)) continue;
+      if (!/^[a-zA-Z]+$/.test(key) || !schema.getField(key) ||
+          (v !== null && typeof v === "object" && !(Array.isArray(v) && v.every(Number.isFinite)))) {
+        throw new Error("Unsupported region shape field: " + key);
+      }
+    }
+  }
+}
+export function checkWrite(type: DocumentType, data: Data, existing?: Doc) {
+  if (type === "RegionBehavior" && ((existing && existing.toObject().type !== "teleportToken") ||
+      (data.type ?? existing?.toObject().type) !== "teleportToken")) throw new Error("Only teleportToken behaviors can be authored.");
+
+  if (type === "Note" && ("entryId" in data || "pageId" in data)) {
+    const fields = { ...existing?.toObject(), ...data };
+    const entry = typeof fields.entryId === "string" && game.collections.get("JournalEntry")?.get(fields.entryId);
+    if ((fields.entryId && !entry) || (fields.pageId && (!entry || !entry.getEmbeddedCollection("JournalEntryPage").get(String(fields.pageId))))) {
+      throw new Error("Select an existing journal and a page belonging to it.");
+    }
+  }
+  if (!Object.keys(data).length) throw new Error("Provide one or more document fields.");
+  for (const [key, value] of Object.entries(data)) {
+    if (!isWritable(type, key)) throw new Error("Unsupported write field on " + type + ": " + key);
+    if (type === "Item" && key.startsWith("system.")) {
+      const itemType = data.type ?? existing?.toObject().type;
+      if (!CONFIG.Item.documentClass.schema.getField(key, { source: { type: itemType } })) throw new Error("Field unavailable on this item type: " + key);
+      if (key === "system.quantity" && (typeof value !== "number" || !Number.isInteger(value) || value < 0)) throw new Error("Expected a nonnegative integer quantity.");
+      if (key === "system.equipped" && typeof value !== "boolean") throw new Error("Expected equipped to be a boolean.");
+    }
+    if (type === "Region" && key === "shapes") {
+      checkShapes(value);
+      continue;
+    }
+    if (value !== null && typeof value === "object" && !(Array.isArray(value) && value.every(v => typeof v === "string" || typeof v === "number"))) {
+      throw new Error("Use scalar values, scalar arrays, and the documented dotted paths.");
+    }
+  }
+}
+export async function handleWorldCommand(command: WorldCommand): Promise<{ data: Data }> {
+  // Weight-only creation, normalization and draws all derive writes from the current results.
+  let uuid: string | undefined;
+  if (command.action === "use_roll_table") uuid = command.tableUuid;
+  if (command.action === "mutate_document") {
+    const op = command.operation;
+    uuid = op.op === "create" ? op.parentUuid : op.uuid;
+  }
+  const lockedUuid = command.action === "set_document_ownership" ? command.uuid :
+    uuid?.startsWith("RollTable.") ? uuid.split(".").slice(0, 2).join(".") : undefined;
+  if (!lockedUuid) return dispatchWorld(command);
+  if (busyDocuments.has(lockedUuid)) throw new Error("Another action is running on this document.");
+  busyDocuments.add(lockedUuid);
+  try {
+    return await dispatchWorld(command);
+  } finally {
+    busyDocuments.delete(lockedUuid);
+  }
+}
+async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
+  switch (command.action) {
+    case "describe_capabilities":
+      return { data: { world: game.world.id, foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
+        regionShapeTypes, regionBehaviorTypes: ["teleportToken"],
+        actions: ["inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
+          "post_chat", "roll_dice", ...(game.system.id === "dnd5e" ? ["roll_actor_check", "set_actor_hp"] : []), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", ...(game.system.id === "dnd5e" ? ["apply_actor_damage"] : []), "switch_scene", "control_playlist"] } };
+    case "describe_document_type":
+      return { data: describe(command.type) };
+    case "get_document_ownership":
+      return { data: ownershipSummary(ownedDocument(command.uuid)) };
+    case "set_document_ownership": {
+      const doc = ownedDocument(command.uuid);
+      const { userId, level } = command;
+      const player = game.users.get(userId);
+      if (userId !== "default" && (!player || player.isGM)) throw new Error("Select a player ID or the document default.");
+      if (level === "default" && userId === "default") throw new Error("Choose an explicit document default level.");
+      if (level === "inherit" && doc.documentName !== "JournalEntryPage") throw new Error("Only journal pages support inheriting from their parent.");
+      if (level === "default") {
+        if (Object.hasOwn(doc.ownership, userId)) {
+          // Use the same whole-field operation as Foundry’s document ownership sheet.
+          const next = { ...doc.ownership };
+          delete next[userId];
+          await doc.update({ ownership: _replace(next) });
+        }
+      } else {
+        await doc.update({ ["ownership." + userId]: ownershipLevels[level] });
+      }
+      const saved = ownedDocument(doc.uuid);
+      if (saved.ownership[userId] !== (level === "default" ? undefined : ownershipLevels[level])) {
+        throw new Error("Foundry did not confirm the requested ownership change.");
+      }
+      return { data: ownershipSummary(saved) };
+    }
+    case "reset_scene_fog": {
+      const scene = resolve(command.sceneUuid);
+      if (!canvas.ready || scene.documentName !== "Scene" || canvas.scene?.uuid !== scene.uuid) {
+        throw new Error("View the specified scene on the GM canvas before resetting its fog.");
+      }
+      await canvas.fog.reset();
+      return { data: { status: "requested", sceneUuid: scene.uuid } };
+    }
+    case "use_roll_table": {
+      const doc = resolve(command.tableUuid);
+      if (doc.documentName !== "RollTable") throw new Error("Select a world RollTable UUID.");
+      if (command.operation !== "draw" && command.count !== undefined) throw new Error("count applies only to draw.");
+      const table = doc as Table;
+      if (!table.results.contents.length) throw new Error("Add table results first.");
+      if (command.operation === "draw") {
+        const count = command.count ?? 1;
+        const options = { displayChat: false, recursive: false } as const;
+        const { results, roll } = count === 1 ? await table.draw(options) : await table.drawMany(count, options);
+        return { data: { tableUuid: table.uuid, total: roll?.total ?? null,
+          results: results.map(result => summary(result, ["type", "description", "documentUuid"])) } };
+      }
+      if (command.operation === "normalize") await table.normalize();
+      else await table.resetResults();
+      return { data: { tableUuid: table.uuid, formula: table.formula, resultCount: table.results.contents.length } };
+    }
+    case "list_handout_recipients": {
+      const handout = command.handoutUuid ? resolveHandout(command.handoutUuid) : undefined;
+      const recipients = game.users.contents.filter(u => u.active && !u.isGM).map(u => ({
+        id: u.id, name: u.name, ...(handout && { canObserve: canObserve(handout, u) })
+      }));
+      return { data: { recipients } };
+    }
+    case "show_handout": {
+      const handout = resolveHandout(command.handoutUuid);
+      // Foundry treats an empty users array as a broadcast.
+      if (!Array.isArray(command.userIds) || !command.userIds.length) throw new Error("Select at least one connected player.");
+      const userIds = [...new Set(command.userIds)];
+      const force = command.temporaryReveal === true;
+      for (const id of userIds) {
+        const user = game.users.get(id);
+        if (!user?.active || user.isGM) throw new Error("Selected user is not a connected player: " + id);
+        if (!force && !canObserve(handout, user)) throw new Error(user.name + " needs Observer access. Set temporaryReveal to reveal the handout without changing ownership.");
+      }
+      if (!await foundry.documents.collections.Journal.show(handout, { force, users: userIds })) throw new Error("Foundry did not accept the handout.");
+      return { data: { status: "requested", handoutUuid: handout.uuid, userIds, temporaryReveal: force } };
+    }
+    case "read_document":
+      return { data: summary(resolve(command.uuid), command.fields) };
+    case "find_documents": {
+      const parent = parentFor(command.type, command.parentUuid);
+      const collection = parent ? parent.getEmbeddedCollection(command.type) : game.collections.get(command.type);
+      if (!collection) throw new Error("Document collection unavailable.");
+      const query = command.query.toLowerCase();
+      const matches = collection.contents.filter(d => !query || documentLabel(d)?.toLowerCase().includes(query));
+      const end = command.offset + command.limit;
+      return { data: { total: matches.length, nextOffset: end < matches.length ? end : null, documents: matches.slice(command.offset, end).map(d => summary(d, command.fields)) } };
+    }
+    case "mutate_document": {
+      const op = command.operation;
+      if (op.op === "create") {
+        const parent = parentFor(op.type, op.parentUuid);
+        checkWrite(op.type, op.data);
+        let data = op.data;
+        if (op.type === "TableResult" && data.range === undefined && parent) {
+          const weight = data.weight ?? 1;
+          if (typeof weight !== "number" || !Number.isSafeInteger(weight) || weight <= 0) throw new Error("Expected a positive integer weight.");
+          const last = (parent as Table).results.contents.reduce((max, result) => {
+            const range = result.toObject().range as number[];
+            return Math.max(max, range[1]);
+          }, 0);
+          data = { ...data, range: [last + 1, last + weight] };
+        }
+        const doc = await CONFIG[op.type].documentClass.create(data, { parent, renderSheet: false });
+        if (!doc) throw new Error("Foundry cancelled creation.");
+        return { data: summary(doc) };
+      }
+      const doc = resolve(op.uuid);
+      if (scopes[doc.documentName].readOnly) throw new Error("Document type is read-only in this tool.");
+      if (op.op === "delete") {
+        if (doc.documentName === "RegionBehavior" && doc.toObject().type !== "teleportToken") throw new Error("Only teleportToken behaviors can be removed.");
+        const deleted = summary(doc);
+        if (!await doc.delete()) throw new Error("Foundry cancelled deletion.");
+        return { data: deleted };
+      }
+      checkWrite(doc.documentName, op.data, doc);
+      // Foundry adds _id and may expand dotted paths on the input object.
+      const updated = await doc.update(structuredClone(op.data));
+      const saved = summary(resolve(doc.uuid), Object.keys(op.data));
+      if (!updated) {
+        // Foundry can omit the document for a no-op. Check the live fields.
+        const fields = saved.fields as Data;
+        if (!Object.entries(op.data).every(([key, value]) => JSON.stringify(fields[key]) === JSON.stringify(value))) {
+          throw new Error("Foundry did not confirm the requested update.");
+        }
+      }
+      return { data: saved };
+    }
+    case "invoke_action": {
+      const doc = resolve(command.combatUuid);
+      if (doc.documentName !== "Combat") throw new Error("Select a Combat UUID.");
+      const combat = doc as Encounter;
+      if (!combat.turns.length) throw new Error("Add combatants first.");
+      if (command.name === "combat.roll_initiative") {
+        const ids = command.combatantIds ?? combat.turns.filter(t => t.initiative === null).map(t => t.id);
+        if (ids.some(id => !combat.turns.some(t => t.id === id))) throw new Error("Unknown combatant ID.");
+        if (ids.length) await combat.rollInitiative(ids);
+      } else if (command.name === "combat.start" && !combat.started) await combat.startCombat();
+      else if (command.name === "combat.next_turn" && combat.started) await combat.nextTurn();
+      else if (command.name === "combat.previous_turn" && combat.started) await combat.previousTurn();
+      else throw new Error("Action unavailable in the current combat state.");
+      return { data: { uuid: combat.uuid, round: combat.round, turn: combat.turn, current: combat.combatant?.uuid ?? null, turns: combat.turns.map(t => ({ uuid: t.uuid, name: t.name, initiative: t.initiative })) } };
+    }
+  }
+}

@@ -1,0 +1,276 @@
+import { resolve, type Doc } from "./documents.js";
+import type { Audience, SessionCommand } from "../shared/session.js";
+
+type Data = Record<string, unknown>;
+interface List<T> { contents: T[]; get(id: string): T | undefined }
+interface User { id: string; name: string; active: boolean; isGM: boolean; isBanned: boolean }
+interface Item extends Doc { type: string; system: { quantity?: number; equipped?: boolean } }
+interface Rolled { formula: string; total: number }
+type CheckMethod = (config: Data, dialog: { configure: false }, message: { create: false }) => Promise<Rolled[] | null>;
+interface Actor extends Doc {
+  type: string; items: List<Item>;
+  system: { attributes?: { hp?: { value: number; max: number; temp?: number; tempmax?: number }; ac?: { value: number } };
+    abilities?: Data; skills?: Data };
+  rollSkill: CheckMethod; rollAbilityCheck: CheckMethod; rollSavingThrow: CheckMethod;
+  getTokenDocument(data: Data, options: { parent: Scene }): Promise<Doc>;
+  createEmbeddedDocuments(type: "Item", data: Data[], options: Data): Promise<Item[]>;
+}
+interface Token extends Doc { actor: Actor | null; actorId: string | null; actorLink: boolean; hidden: boolean; getFlag(scope: string, key: string): unknown }
+interface Note extends Doc {
+  entryId: string | null; pageId: string | null; entry?: Journal; page?: Journal; label: string;
+}
+interface Journal extends Doc { type?: string; testUserPermission(user: User, permission: string): boolean }
+interface Behavior extends Doc { type: string; disabled: boolean; system: { destinations: Set<string> } }
+interface Region extends Doc { behaviors: List<Behavior> }
+interface Scene extends Doc { tokens: List<Token>; levels: List<Doc>; notes: List<Note>; regions: List<Region>;
+  createEmbeddedDocuments(type: "Token", data: Data[]): Promise<Token[]> }
+interface Combatant extends Doc { tokenId: string | null; actorId: string | null; sceneId: string | null }
+interface Combat extends Doc { scene: Scene | null; started: boolean; combatants: List<Combatant>;
+  getFlag(scope: string, key: string): unknown; createEmbeddedDocuments(type: "Combatant", data: Data[]): Promise<Combatant[]> }
+interface Message extends Doc { whisper: string[] }
+declare const game: { system: { id: string }; users: List<User>; combats: List<Combat>; scenes: List<Scene>; actors: List<Actor> };
+declare const CONFIG: {
+  Combat: { documentClass: { create(data: Data, options: Data): Promise<Combat | undefined> } };
+  ChatMessage: { documentClass: { create(data: Data): Promise<Message | undefined> } };
+};
+declare const foundry: {
+  utils: { fromUuid(uuid: string): Promise<Doc | null>; fromUuidSync(uuid: string, options: { relative: Doc }): Doc | null;
+    escapeHTML(text: string): string };
+  dice: { Roll: { create(formula: string): { evaluate(options: { allowInteractive: false }): Promise<Rolled> } } };
+};
+const moduleId = "foundry-mcp";
+const busy = new Set<string>();
+export async function exclusive<T>(key: string, action: () => Promise<T>) {
+  if (busy.has(key)) throw new Error("Another operation is in progress on this target.");
+  busy.add(key);
+  try { return await action(); } finally { busy.delete(key); }
+}
+function sceneFor(uuid: string) {
+  const doc = resolve(uuid);
+  if (doc.documentName !== "Scene") throw new Error("Select a world scene.");
+  return doc as Scene;
+}
+export function actorFor(uuid: string) {
+  const doc = resolve(uuid);
+  if (doc.documentName === "Actor") return doc as Actor;
+  if (doc.documentName === "Token") {
+    const actor = (doc as Token).actor;
+    if (actor) return actor;
+  }
+  throw new Error("Select a world actor or a token with an actor.");
+}
+function dnd5e() {
+  if (game.system.id !== "dnd5e") throw new Error("This operation requires the D&D5e game system.");
+}
+function inventoryItem(item: Item) {
+  return { uuid: item.uuid, name: item.name, type: item.type, quantity: item.system.quantity ?? null, equipped: item.system.equipped ?? null };
+}
+function sheet(subjectUuid: string) {
+  const actor = actorFor(subjectUuid);
+  const attributes = actor.system.attributes;
+  const hp = attributes?.hp;
+  return { subjectUuid, actorUuid: actor.uuid, name: actor.name, type: actor.type, inventory: actor.items.contents.map(inventoryItem),
+    ...(game.system.id === "dnd5e" && { hp: hp ? { value: hp.value, max: hp.max, temp: hp.temp ?? 0 } : null,
+      ac: attributes?.ac?.value ?? null, abilities: Object.keys(actor.system.abilities ?? {}), skills: Object.keys(actor.system.skills ?? {}) }) };
+}
+type Stage = Extract<SessionCommand, { action: "stage_encounter" }>;
+async function stage(command: Stage) {
+  const scene = sceneFor(command.sceneUuid);
+  const { key, name, placements } = command;
+  const actors = placements.map(p => {
+    const doc = resolve(p.actorUuid);
+    if (doc.documentName !== "Actor") throw new Error("Each placement requires a world actor.");
+    if (p.levelId && !scene.levels.get(p.levelId)) throw new Error("Unknown scene level: " + p.levelId);
+    return doc as Actor;
+  });
+  const signature = JSON.stringify([name, placements.map(p => [p.actorUuid, p.x, p.y, p.levelId, p.name, p.hidden, p.actorLink])]);
+  return exclusive(scene.uuid + "/" + key, async () => {
+    let combat = game.combats.contents.find(c => c.scene?.id === scene.id && c.getFlag(moduleId, "stageKey") === key);
+    if (combat && combat.getFlag(moduleId, "stagePlan") !== signature) throw new Error("This key already identifies a different encounter plan.");
+    if (!combat) combat = await CONFIG.Combat.documentClass.create({
+      name, scene: scene.id, active: false, flags: { [moduleId]: { stageKey: key, stagePlan: signature } }
+    }, { renderSheet: false });
+    if (!combat) throw new Error("Foundry cancelled encounter creation.");
+    const combatUuid = combat.uuid;
+    const slots = () => {
+      const result = new Map<number, Token>();
+      for (const token of scene.tokens.contents) {
+        if (token.getFlag(moduleId, "stageCombat") !== combatUuid) continue;
+        const slot = token.getFlag(moduleId, "stageSlot");
+        if (typeof slot !== "number" || result.has(slot)) throw new Error("Ambiguous staged tokens. Inspect " + scene.uuid);
+        result.set(slot, token);
+      }
+      return result;
+    };
+    const existing = slots();
+    for (const [i, p] of placements.entries()) {
+      if (existing.has(i)) continue;
+      if (combat.started) throw new Error("The encounter has started and its staged tokens have changed.");
+      const overrides: Data = { x: p.x, y: p.y };
+      if (p.levelId) overrides.level = p.levelId;
+      if (p.name) overrides.name = p.name;
+      if (p.hidden !== undefined) overrides.hidden = p.hidden;
+      if (p.actorLink !== undefined) overrides.actorLink = p.actorLink;
+      const token = await actors[i].getTokenDocument(overrides, { parent: scene });
+      const data = token.toObject();
+      const flags = data.flags as Data | undefined;
+      data.flags = { ...flags, [moduleId]: { ...(flags?.[moduleId] as Data), stageCombat: combatUuid, stageSlot: i } };
+      // Foundry numbers prototype tokens using the tokens already present on the scene.
+      const [created] = await scene.createEmbeddedDocuments("Token", [data]);
+      if (!created) throw new Error("Foundry cancelled token creation. Retry with the same encounter key.");
+    }
+    const saved = slots();
+    const tokens = placements.map((_, i) => {
+      const token = saved.get(i);
+      if (!token || token.actorId !== actors[i].id) throw new Error("Missing or changed staged token at placement " + i + ". Inspect " + combatUuid);
+      return token;
+    });
+    const member = (t: Token) => combat.combatants.contents.find(c => c.tokenId === t.id && c.sceneId === scene.id);
+    const missing = tokens.filter(t => !member(t));
+    if (missing.length) {
+      if (combat.started) throw new Error("The encounter has started and its roster has changed.");
+      await combat.createEmbeddedDocuments("Combatant", missing.map(t => ({
+        tokenId: t.id, actorId: t.actorId, sceneId: scene.id, hidden: t.hidden
+      })));
+    }
+    return { combatUuid, started: combat.started, placements: tokens.map(t => {
+      const combatant = member(t);
+      if (!combatant) throw new Error("Foundry did not confirm the roster. Retry with the same encounter key.");
+      return { tokenUuid: t.uuid, combatantUuid: combatant.uuid, actorId: t.actorId, actorLink: t.actorLink, hidden: t.hidden };
+    }) };
+  });
+}
+type Readiness = Extract<SessionCommand, { action: "check_scene_readiness" }>;
+function checkScene(command: Readiness) {
+  const scene = sceneFor(command.sceneUuid);
+  const findings: { code: string; uuid: string; evidence: string }[] = [];
+  const report = (code: string, uuid: string, evidence: string) => findings.push({ code, uuid, evidence });
+  const audiences = new Map<string, Set<User>>();
+  for (const { noteUuid, userIds } of command.readers) {
+    if (!scene.notes.contents.some(n => n.uuid === noteUuid)) throw new Error("Expected a pin in the selected scene: " + noteUuid);
+    const users = audiences.get(noteUuid) ?? new Set<User>();
+    for (const id of userIds) {
+      const user = game.users.get(id);
+      if (!user || user.isGM) throw new Error("Unknown player ID: " + id);
+      users.add(user);
+    }
+    audiences.set(noteUuid, users);
+  }
+  for (const note of scene.notes.contents) {
+    if (!note.entry) {
+      if (note.entryId || note.pageId || audiences.has(note.uuid)) report("missing_journal", note.uuid, "Journal ID: " + (note.entryId ?? "(none)"));
+      continue;
+    }
+    if (note.pageId && !note.page) { report("missing_page", note.uuid, note.entry.uuid + " has no page " + note.pageId); continue; }
+    const target = note.page ?? note.entry;
+    const permission = note.page?.type === "image" ? "LIMITED" : "OBSERVER";
+    for (const player of audiences.get(note.uuid) ?? []) {
+      if (player.isBanned) report("reader_disabled", note.uuid, player.name + " (" + player.id + ") has a disabled Foundry account.");
+      else if (!target.testUserPermission(player, permission)) report("reader_access", note.uuid,
+        player.name + " (" + player.id + ") needs " + permission + " on " + target.uuid);
+    }
+  }
+  for (const region of scene.regions.contents) for (const behavior of region.behaviors.contents) {
+    if (behavior.type !== "teleportToken" || behavior.disabled) continue;
+    if (!behavior.system.destinations.size) report("missing_destination", behavior.uuid, "No destinations configured.");
+    for (const uuid of behavior.system.destinations) {
+      let destination: Doc | null;
+      try { destination = foundry.utils.fromUuidSync(uuid, { relative: behavior }); }
+      catch { destination = null; } // A stale or malformed UUID must not hide the remaining findings.
+      if (destination?.documentName !== "Region") report("missing_destination", behavior.uuid, uuid);
+    }
+  }
+  let combatantsChecked = 0;
+  for (const combat of game.combats.contents) for (const c of combat.combatants.contents) {
+    if ((c.sceneId ?? combat.scene?.id) !== scene.id) continue;
+    combatantsChecked++;
+    const token = c.tokenId ? scene.tokens.get(c.tokenId) : undefined;
+    if (c.tokenId && !token) report("missing_combat_token", c.uuid, "Token ID: " + c.tokenId);
+    else if (token && (!token.actorId || !game.actors.get(token.actorId))) report("missing_token_actor", token.uuid, "Combatant: " + c.uuid);
+    else if (token && c.actorId && c.actorId !== token.actorId) report("combat_actor_mismatch", c.uuid,
+      "Combatant actor " + c.actorId + " differs from " + token.uuid + " actor " + token.actorId);
+    else if (!token && (!c.actorId || !game.actors.get(c.actorId))) report("missing_combat_actor", c.uuid, "Actor ID: " + (c.actorId ?? "(none)"));
+  }
+  return { sceneUuid: scene.uuid, notesChecked: scene.notes.contents.length, regionsChecked: scene.regions.contents.length,
+    combatantsChecked, findings };
+}
+function recipients(audience: Audience) {
+  if (audience.kind === "public") return [];
+  const ids = audience.kind === "gm" ? game.users.contents.filter(u => u.isGM).map(u => u.id) : [...new Set(audience.userIds)];
+  if (!ids.length || ids.some(id => !game.users.get(id))) throw new Error("Select an existing nonempty chat audience.");
+  return ids;
+}
+async function chat(whisper: string[], text: string, rolls?: Rolled[]) {
+  const content = foundry.utils.escapeHTML(text).replaceAll("\n", "<br>");
+  const message = await CONFIG.ChatMessage.documentClass.create({ content, whisper, ...(rolls && { rolls }) });
+  if (!message) throw new Error("Foundry cancelled chat creation.");
+  return { messageUuid: message.uuid, recipientIds: message.whisper };
+}
+export async function handleSession(command: SessionCommand): Promise<{ data: Data }> {
+  switch (command.action) {
+    case "inspect_actor": return { data: sheet(command.subjectUuid) };
+    case "set_actor_hp": {
+      dnd5e();
+      const actor = actorFor(command.subjectUuid);
+      return exclusive(actor.uuid, async () => {
+        const hp = actor.system.attributes?.hp;
+        if (!hp || hp.value !== command.expectedHP) throw new Error("HP unavailable or changed. Inspect the subject first.");
+        if (command.hp > hp.max) throw new Error("HP exceeds the subject’s current maximum.");
+        if (hp.value !== command.hp) await actor.update({ "system.attributes.hp.value": command.hp });
+        const saved = sheet(command.subjectUuid);
+        if (saved.hp?.value !== command.hp) throw new Error("Foundry did not confirm the requested HP.");
+        return { data: saved };
+      });
+    }
+    case "give_actor_item": {
+      const doc = resolve(command.actorUuid);
+      if (doc.documentName !== "Actor") throw new Error("Select a world actor.");
+      const actor = doc as Actor;
+      const source = command.itemUuid.startsWith("Compendium.") ? await foundry.utils.fromUuid(command.itemUuid) : resolve(command.itemUuid);
+      if (source?.documentName !== "Item" || source.uuid !== command.itemUuid) throw new Error("Select an existing item UUID.");
+      const data = source.toObject();
+      delete data._id;
+      delete data.folder;
+      delete data.ownership;
+      const system = data.system as Data;
+      if (command.quantity !== undefined || command.equipped !== undefined) {
+        dnd5e();
+        if (command.quantity !== undefined) {
+          if (!("quantity" in system)) throw new Error("This item has no quantity.");
+          system.quantity = command.quantity;
+        }
+        if (command.equipped !== undefined) {
+          if (!("equipped" in system)) throw new Error("This item cannot be equipped.");
+          system.equipped = command.equipped;
+        }
+      }
+      const [item] = await actor.createEmbeddedDocuments("Item", [data], { renderSheet: false });
+      if (!item) throw new Error("Foundry cancelled item creation.");
+      return { data: inventoryItem(item) };
+    }
+    case "stage_encounter": return { data: await stage(command) };
+    case "check_scene_readiness": return { data: checkScene(command) };
+    case "list_chat_recipients": return { data: { users: game.users.contents.map(u => ({ id: u.id, name: u.name, isGM: u.isGM, active: u.active, disabled: u.isBanned })) } };
+    case "post_chat": return { data: await chat(recipients(command.audience), command.text) };
+    case "roll_dice": case "roll_actor_check": {
+      const whisper = command.audience ? recipients(command.audience) : undefined;
+      let rolls: Rolled[];
+      let label: string;
+      if (command.action === "roll_dice") {
+        rolls = [await foundry.dice.Roll.create(command.formula).evaluate({ allowInteractive: false })];
+        label = command.formula;
+      } else {
+        dnd5e();
+        const actor = actorFor(command.subjectUuid);
+        const skill = command.kind === "skill";
+        if (!Object.hasOwn((skill ? actor.system.skills : actor.system.abilities) ?? {}, command.key)) throw new Error("Unknown check key for this actor.");
+        const method = skill ? actor.rollSkill : command.kind === "save" ? actor.rollSavingThrow : actor.rollAbilityCheck;
+        rolls = await method.call(actor, { [skill ? "skill" : "ability"]: command.key }, { configure: false }, { create: false }) ?? [];
+        if (!rolls.length) throw new Error("The game system cancelled the roll.");
+        label = actor.name + " — " + command.kind + " (" + command.key + ")";
+      }
+      return { data: { rolls: rolls.map(r => ({ formula: r.formula, total: r.total })),
+        ...(whisper && await chat(whisper, label, rolls)) } };
+    }
+  }
+}

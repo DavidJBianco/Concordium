@@ -1,0 +1,23 @@
+{
+  "name": "foundry-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && cp module/module.json dist/module/module.json",
+    "package:module": "npm run build && cd dist/module && zip -j ../foundry-mcp.zip module.json *.js",
+    "start": "node dist/server/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "ws": "^8.18.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.5.0",
+    "typescript": "~5.9.0"
+  }
+}
