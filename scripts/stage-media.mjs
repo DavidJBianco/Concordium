@@ -1,0 +1,61 @@
+// Run on the GM's computer. Only files named on the command line are inspected.
+import { readFile, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+
+const limit = 16 * 1024 * 1024;
+export async function stageMedia({ files, world, directory, upload, call, report }) {
+  const connected = await call("describe_capabilities", {});
+  if (connected.world !== world) throw new Error("Expected " + world + ", connected to " + connected.world);
+  const target = ["campaign-assets-" + world, directory].filter(Boolean).join("/");
+  const stored = [];
+  let offset = 0;
+  do {
+    const page = await call("browse_assets", { source: "data", directory: target, offset, limit: 100 });
+    stored.push(...page.entries.filter(entry => entry.type === "file").map(entry => entry.path));
+    offset = page.nextOffset;
+  } while (offset !== null);
+
+  for (const filename of files) {
+    const ext = path.extname(filename).slice(1).toLowerCase();
+    const info = await stat(filename);
+    if (!info.isFile() || !/^(png|webp|jpg|jpeg|gif|mp3|ogg|wav|webm|mp4)$/.test(ext) || !info.size || info.size > limit) {
+      report({ filename, bytes: info.size, status: "needs_manual_staging" });
+      continue;
+    }
+    const bytes = await readFile(filename);
+    if (!bytes.length || bytes.length > limit) throw new Error("File size changed. Check " + filename);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const stem = "media-" + digest;
+    const existing = stored.find(p => path.posix.basename(p).startsWith(stem + "-") && p.toLowerCase().endsWith("." + ext));
+    if (existing || !upload) {
+      report({ filename, status: existing ? "reuse" : "would_upload", path: existing, target, bytes: bytes.length });
+      continue;
+    }
+    // Bind the write to the intended world even if the GM reconnects after the inventory.
+    const result = await call("upload_asset", { expectedWorld: world, directory, filename: stem + "." + ext, base64: bytes.toString("base64") });
+    stored.push(result.path);
+    report({ filename, status: "uploaded", path: result.path, bytes: result.bytes });
+  }
+}
+async function main() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    world: { type: "string" }, directory: { type: "string", default: "" }, upload: { type: "boolean", default: false }
+  } });
+  if (!values.world || !positionals.length) throw new Error("Usage: node scripts/stage-media.mjs --world WORLD [--directory SUBFOLDER] [--upload] FILE...");
+  const client = new Client({ name: "concordium-media", version: "1" });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL("http://127.0.0.1:8765/mcp")));
+    await stageMedia({ ...values, files: positionals, report: row => console.log(JSON.stringify(row)), call: async (name, args) => {
+      const result = await client.callTool({ name, arguments: args });
+      if (result.isError) throw new Error(result.content[0].text);
+      return result.structuredContent;
+    } });
+  } finally { await client.close(); }
+}
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}

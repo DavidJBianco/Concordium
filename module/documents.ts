@@ -69,7 +69,7 @@ const scopes: Record<DocumentType, Scope> = {
     "texture.src", "global", "locked", "textColor", "fontSize"] },
   Level: { parent: "Scene", write: ["name", "sort", "elevation.bottom", "elevation.top", "background.src",
     "background.color", "foreground.src", "fog.src", "visibility.levels"] },
-  Token: { parent: "Scene", write: ["name", "actorId", "actorLink", "x", "y", "width", "height", "level", "elevation", "hidden", "disposition", "sight.enabled", "sight.range", "sight.angle", "sight.visionMode", "sight.color", "sight.brightness", "sight.saturation", "sight.contrast", "sight.attenuation", ...lightFields.map(f => "light." + f)] },
+  Token: { parent: "Scene", write: ["name", "actorId", "actorLink", "texture.src", "x", "y", "width", "height", "level", "elevation", "hidden", "disposition", "sight.enabled", "sight.range", "sight.angle", "sight.visionMode", "sight.color", "sight.brightness", "sight.saturation", "sight.contrast", "sight.attenuation", ...lightFields.map(f => "light." + f)] },
   Wall: { parent: "Scene", write: ["c", "levels", "door", "ds", "move", "sight", "light", "sound"] },
   AmbientLight: { parent: "Scene", write: ["name", "x", "y", "levels", "hidden", "rotation", "walls", "vision", "elevation", ...lightFields.map(f => "config." + f)] },
   Region: { parent: "Scene", write: ["name", "color", "levels", "shapes", "elevation.bottom", "elevation.top",
@@ -77,12 +77,12 @@ const scopes: Record<DocumentType, Scope> = {
   RegionBehavior: { parent: "Region", write: ["name", "type", "disabled", "system.destinations", "system.snap", "system.placement", "system.choice", "system.revealed"] },
   RollTable: { write: ["name", "img", "description", "formula", "replacement", "displayRoll", "folder", "sort"] },
   TableResult: { parent: "RollTable", write: ["name", "type", "description", "img", "documentUuid", "weight", "range", "drawn"] },
-  Actor: { write: ["name", "type", "folder", "sort", "img"] },
+  Actor: { write: ["name", "type", "folder", "sort", "img", "prototypeToken.texture.src"] },
   Item: { optionalParent: "Actor", write: ["name", "type", "folder", "sort", "img"] },
   Combat: { write: ["name", "scene"], read: ["active", "round", "turn"] },
   Combatant: { parent: "Combat", write: ["name", "sceneId", "tokenId", "actorId", "hidden", "defeated"], read: ["initiative"] },
   JournalEntry: { write: ["name", "folder", "sort"], read: ["ownership"] },
-  JournalEntryPage: { parent: "JournalEntry", write: [], read: ["name", "type", "sort", "ownership"], readOnly: true },
+  JournalEntryPage: { parent: "JournalEntry", write: [], read: ["name", "type", "sort", "ownership", "src", "image.caption"], readOnly: true },
   Folder: { write: ["name", "type", "folder", "sort", "color"] }
 };
 export function resolve(uuid: string): Doc {
@@ -240,7 +240,7 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
     case "describe_capabilities":
       return { data: { world: game.world.id, foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
         regionShapeTypes, regionBehaviorTypes: ["teleportToken"],
-        actions: ["inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
+        actions: ["create_image_page", "import_dungeon_alchemist_map", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
           "post_chat", "roll_dice", ...(game.system.id === "dnd5e" ? ["roll_actor_check", "set_actor_hp"] : []), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", ...(game.system.id === "dnd5e" ? ["apply_actor_damage"] : []), "switch_scene", "control_playlist"] } };
     case "describe_document_type":
       return { data: describe(command.type) };

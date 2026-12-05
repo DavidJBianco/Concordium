@@ -1,3 +1,4 @@
+import type { PrepCommand } from "./prep.js";
 import type { CampaignCommand } from "./campaign.js";
 import type { SessionCommand } from "./session.js";
 import type { LibraryCommand } from "./library.js";
@@ -29,7 +30,7 @@ export type JournalCommand =
   | ({ action: "create_journal_page" } & z.infer<typeof createJournalPage>)
   | ({ action: "read_journal_page" } & z.infer<typeof readPageInput>)
   | ({ action: "update_journal_page" } & z.infer<typeof updateJournalPage>);
-export type BridgeCommand = WorldCommand | LibraryCommand | JournalCommand | SessionCommand | CampaignCommand;
+export type BridgeCommand = PrepCommand | WorldCommand | LibraryCommand | JournalCommand | SessionCommand | CampaignCommand;
 export type BridgeRequest = BridgeCommand & { id: string };
 
 const journalResult = z.union([

@@ -1,3 +1,4 @@
+import { handlePrep } from "./prep.js";
 import { handleCampaign } from "./campaign.js";
 import { handleSession } from "./session.js";
 import { handleLibrary } from "./library.js";
@@ -147,11 +148,14 @@ function toggleConnection() {
         case "read_journal_title": case "create_journal_page": case "read_journal_page": case "update_journal_page":
           result = await handleRequest(request);
           break;
+        case "create_image_page": case "import_dungeon_alchemist_map":
+          result = await handlePrep(request);
+          break;
         case "browse_assets": case "create_asset_folder": case "upload_asset":
         case "list_compendiums": case "search_compendium": case "import_compendium_entry":
           result = await handleLibrary(request);
           break;
-        case "inspect_actor": case "set_actor_hp": case "give_actor_item": case "stage_encounter":
+        case "inspect_actor": case "set_actor_hp": case "give_actor_item": case "place_actor_token": case "stage_encounter":
         case "check_scene_readiness": case "list_chat_recipients": case "post_chat": case "roll_dice": case "roll_actor_check":
           result = await handleSession(request);
           break;

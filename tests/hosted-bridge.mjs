@@ -12,11 +12,11 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
     "apply_actor_damage", "apply_document_batch", "browse_assets", "check_scene_readiness",
-    "control_playlist", "create_asset_folder", "create_journal_page", "create_markdown_page",
+    "control_playlist", "create_asset_folder", "create_image_page", "create_journal_page", "create_markdown_page",
     "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership",
-    "give_actor_item", "import_compendium_entry", "inspect_actor", "inspect_encounter",
+    "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "inspect_actor", "inspect_encounter",
     "invoke_action", "list_chat_recipients", "list_compendiums", "list_handout_recipients",
-    "post_chat", "preview_document_updates", "preview_scene_map", "read_document",
+    "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "read_document",
     "read_journal_page", "read_journal_title", "read_markdown_page", "reset_scene_fog",
     "roll_actor_check", "roll_dice", "search_campaign", "search_compendium",
     "set_actor_hp", "set_condition", "set_document_ownership", "set_initiative",
@@ -188,4 +188,22 @@ test("compendium import requests a new ID and preserves the selected destination
   const result = await handleLibrary({ action: "import_compendium_entry", pack: "test.actors", entryId: "frog", folderUuid: folder.uuid });
   assert.equal(result.data.uuid, "Actor.new");
   assert.equal(result.data.sourceUuid, pack.getUuid("frog"));
+});
+
+test("large media traverses MCP HTTP and the GM WebSocket intact", async t => {
+  const client = new Client({ name: "media-test", version: "1" });
+  t.after(() => client.close());
+  await client.connect(new StreamableHTTPClientTransport(new URL("http://127.0.0.1:8765/mcp")));
+  const socket = new WebSocket("ws://127.0.0.1:8765/bridge", { origin: process.env.FOUNDRY_ORIGIN ?? "https://foundry.example",
+    maxPayload: 24 * 1024 * 1024 });
+  t.after(() => socket.terminate());
+  const base64 = Buffer.alloc(14 * 1024 * 1024, 0xab).toString("base64");
+  socket.once("message", raw => {
+    const cmd = JSON.parse(raw);
+    socket.send(JSON.stringify({ id: cmd.id, result: { data: { intact: cmd.base64 === base64, world: cmd.expectedWorld } } }));
+  });
+  await once(socket, "open");
+  const result = await client.callTool({ name: "upload_asset",
+    arguments: { expectedWorld: "test", directory: "music", filename: "ambient.mp3", base64 } });
+  assert.deepEqual(result.structuredContent, { intact: true, world: "test" });
 });

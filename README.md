@@ -107,7 +107,7 @@ Call `use_roll_table` with the table UUID and operation `normalize` to rebuild a
 ## Use assets and compendium content
 
 - `browse_assets` lists a Foundry `public` or `data` directory with pagination. Use its returned paths directly in document fields.
-- `create_asset_folder` with an empty directory creates `campaign-assets-<world-id>` under the data source. Create child directories with paths relative to that root. `upload_asset` accepts base64 image, audio, or video data up to 2 MiB. It returns the stored path with a unique filename. Larger existing files can still be selected through browsing.
+- `create_asset_folder` with an empty directory creates `campaign-assets-<world-id>` under the data source. Create child directories with paths relative to that root. `upload_asset` accepts base64 image, audio, or video data up to 16 MiB. It returns the stored path with a unique filename. Larger existing files can still be selected through browsing.
 - `list_compendiums` lists visible packs and the types available for single-document import. `search_compendium` returns matching entry IDs and UUIDs. Pass a pack ID, entry ID and optional matching world folder UUID to `import_compendium_entry` to create a new world copy. Repeated imports produce additional copies.
 - Use `get_document_ownership` to inspect a scene, actor, item, roll table, journal or journal page. It lists players, including offline users, with their overrides and effective levels. `set_document_ownership` changes one player or the default. Set a player’s level to `default` to remove that override. A journal page can also `inherit` from its journal.
 
@@ -168,3 +168,23 @@ node --test tests/*.mjs
 docker compose -p concordium-verify down
 unset FOUNDRY_ORIGIN
 ```
+
+## Prepare or resume a session
+
+The [Concordium session skill](skills/concordium-session/SKILL.md) includes recipes for a private pickup note, a returning player's recap, party-specific prep, roster checks, and timed reveals. Read it directly or copy its folder to your client's skills directory. Give it the notes you use at your table. For example, “Use these notes and tonight's roster to get the inn ready. Draft a private opening for me and a catch-up for the returning player.”
+
+`check_scene_readiness` accepts an optional `levelId` and `roster`. Each entry pairs a `userId` with a `subjectUuid` for a PC or companion. An actor UUID considers all copies in the scene. A token UUID checks exactly that copy. Set `needsControl` or `needsVision` to false for an NPC or prop when appropriate. Inspect each candidate's issues and the player's connection state. Place a missing PC or familiar with `place_actor_token` using the scene UUID, actor UUID, coordinates, optional level and a stable key. A retry with the original arguments returns that same token, including any later GM movement. A ready candidate meets the requested document checks. Confirm actual lighting and sight on a player canvas. In D&D5e, `inspect_actor` also reports effective passive scores, senses and spells with the system's preparation value and casting method.
+
+## Stage art, handouts and maps
+
+Preview the media inventory from the repository root after `npm ci`. Create the destination in the world's campaign asset root first. Supply the world ID from `describe_capabilities`.
+
+```sh
+node scripts/stage-media.mjs --world my-world --directory props seal.png "Inn at Night.mp3"
+```
+
+Add `--upload` to stage missing files. The helper prints their Foundry paths, reuses files previously staged by content in that directory, and flags unsupported files or files above 16 MiB. Inspect the destination after an interrupted upload. For media already on the host, use its path from `browse_assets`.
+
+- Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery recipe](skills/concordium-session/references/delivery.md) covers temporary reveals, persistent references, and private messages.
+- Preview an actor update to `prototypeToken.texture.src` for future tokens or a token update to `texture.src` for that placement. Set the actor's portrait separately with `img`.
+- Pass `import_dungeon_alchemist_map` a stable `key`, the staged `background` path and the export object as `map`. It supports the single-level, square-grid legacy Foundry export with numeric grid size, zero padding, wall segments, doors, and point lights. It creates an inactive scene with one level in one write. Inspect the resulting scene and use its UUID and level ID for a map preview. Repeating the original arguments returns the existing scene and preserves later GM edits. A different export under the same key reports a conflict. Use the native importer for other export formats.

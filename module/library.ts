@@ -34,6 +34,12 @@ function assetDirectory(path: string, forWrite: boolean) {
       /[\\%?#:\u0000-\u001f]/.test(segment))) throw new Error("Supply a relative Foundry directory with ordinary path segments.");
   return forWrite ? ["campaign-assets-" + game.world.id, path].filter(Boolean).join("/") : path;
 }
+function decodeBase64(encoded: string) {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
 function visiblePack(id: string) {
   const pack = game.packs.get(id);
   if (!pack?.visible) throw new Error("Compendium unavailable: " + id);
@@ -53,12 +59,13 @@ export async function handleLibrary(command: LibraryCommand) {
       return { data: { directory: path, source: "data" } };
     }
     case "upload_asset": {
+      if (command.expectedWorld && command.expectedWorld !== game.world.id) throw new Error("The connected world changed. Inspect before uploading.");
       const directory = assetDirectory(command.directory, true);
       const match = /^([\w -]+)\.([a-z0-9]+)$/i.exec(command.filename);
       const ext = match?.[2].toLowerCase();
       if (!match || !ext || !Object.hasOwn(mimeTypes, ext)) throw new Error("Use a supported media filename.");
-      const bytes = Uint8Array.from(atob(command.base64), c => c.charCodeAt(0));
-      if (!bytes.length || bytes.length > 2 * 1024 * 1024) throw new Error("Asset size must be between 1 byte and 2 MiB.");
+      const bytes = decodeBase64(command.base64);
+      if (!bytes.length || bytes.length > 16 * 1024 * 1024) throw new Error("Asset size must be between 1 byte and 16 MiB.");
       const filename = match[1] + "-" + crypto.randomUUID() + "." + ext;
       const file = new File([bytes], filename, { type: mimeTypes[ext] });
       const result = await CONFIG.ux.FilePicker.upload("data", directory, file, {}, { notify: false });

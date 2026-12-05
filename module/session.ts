@@ -4,25 +4,26 @@ import type { Audience, SessionCommand } from "../shared/session.js";
 type Data = Record<string, unknown>;
 interface List<T> { contents: T[]; get(id: string): T | undefined }
 interface User { id: string; name: string; active: boolean; isGM: boolean; isBanned: boolean }
-interface Item extends Doc { type: string; system: { quantity?: number; equipped?: boolean } }
+interface Item extends Doc { type: string; system: { quantity?: number; equipped?: boolean; prepared?: number; method?: string; level?: number } }
 interface Rolled { formula: string; total: number }
 type CheckMethod = (config: Data, dialog: { configure: false }, message: { create: false }) => Promise<Rolled[] | null>;
 interface Actor extends Doc {
   type: string; items: List<Item>;
-  system: { attributes?: { hp?: { value: number; max: number; temp?: number; tempmax?: number }; ac?: { value: number } };
-    abilities?: Data; skills?: Data };
+  system: { attributes?: { hp?: { value: number; max: number; temp?: number; tempmax?: number }; ac?: { value: number }; senses?: { ranges?: Data; units?: string; special?: string } };
+    abilities?: Data; skills?: Record<string, { passive?: number }> };
+  testUserPermission(user: User, permission: "OWNER" | "OBSERVER"): boolean;
   rollSkill: CheckMethod; rollAbilityCheck: CheckMethod; rollSavingThrow: CheckMethod;
   getTokenDocument(data: Data, options: { parent: Scene }): Promise<Doc>;
   createEmbeddedDocuments(type: "Item", data: Data[], options: Data): Promise<Item[]>;
 }
-interface Token extends Doc { actor: Actor | null; actorId: string | null; actorLink: boolean; hidden: boolean; getFlag(scope: string, key: string): unknown }
+interface Token extends Doc { level: string; sight: { enabled: boolean }; actor: Actor | null; actorId: string | null; actorLink: boolean; hidden: boolean; getFlag(scope: string, key: string): unknown }
 interface Note extends Doc {
   entryId: string | null; pageId: string | null; entry?: Journal; page?: Journal; label: string;
 }
 interface Journal extends Doc { type?: string; testUserPermission(user: User, permission: string): boolean }
 interface Behavior extends Doc { type: string; disabled: boolean; system: { destinations: Set<string> } }
 interface Region extends Doc { behaviors: List<Behavior> }
-interface Scene extends Doc { tokens: List<Token>; levels: List<Doc>; notes: List<Note>; regions: List<Region>;
+interface Scene extends Doc { tokenVision: boolean; initialLevel?: Doc; tokens: List<Token>; levels: List<Doc>; notes: List<Note>; regions: List<Region>;
   createEmbeddedDocuments(type: "Token", data: Data[]): Promise<Token[]> }
 interface Combatant extends Doc { tokenId: string | null; actorId: string | null; sceneId: string | null }
 interface Combat extends Doc { scene: Scene | null; started: boolean; combatants: List<Combatant>;
@@ -71,9 +72,48 @@ function sheet(subjectUuid: string) {
   const hp = attributes?.hp;
   return { subjectUuid, actorUuid: actor.uuid, name: actor.name, type: actor.type, inventory: actor.items.contents.map(inventoryItem),
     ...(game.system.id === "dnd5e" && { hp: hp ? { value: hp.value, max: hp.max, temp: hp.temp ?? 0 } : null,
+      senses: attributes?.senses ? { ranges: attributes.senses.ranges ?? {}, units: attributes.senses.units ?? null,
+        special: attributes.senses.special ?? "" } : null,
+      passiveScores: Object.fromEntries(Object.entries(actor.system.skills ?? {}).filter(([, skill]) =>
+        Number.isFinite(skill.passive)).map(([key, skill]) => [key, skill.passive])),
+      spells: actor.items.contents.filter(item => item.type === "spell").map(item => ({
+        uuid: item.uuid, name: item.name, level: item.system.level ?? null, method: item.system.method ?? null,
+        prepared: item.system.prepared ?? null
+      })),
       ac: attributes?.ac?.value ?? null, abilities: Object.keys(actor.system.abilities ?? {}), skills: Object.keys(actor.system.skills ?? {}) }) };
 }
 type Stage = Extract<SessionCommand, { action: "stage_encounter" }>;
+async function prototypeData(scene: Scene, actor: Actor, p: Stage["placements"][number]) {
+  const overrides: Data = { x: p.x, y: p.y };
+  if (p.levelId) overrides.level = p.levelId;
+  if (p.name) overrides.name = p.name;
+  if (p.hidden !== undefined) overrides.hidden = p.hidden;
+  if (p.actorLink !== undefined) overrides.actorLink = p.actorLink;
+  const token = await actor.getTokenDocument(overrides, { parent: scene });
+  return token.toObject();
+}
+async function placeToken(command: Extract<SessionCommand, { action: "place_actor_token" }>) {
+  const scene = sceneFor(command.sceneUuid);
+  const actor = resolve(command.actorUuid) as Actor;
+  if (actor.documentName !== "Actor") throw new Error("Select a world actor.");
+  if (command.levelId && !scene.levels.get(command.levelId)) throw new Error("Unknown scene level.");
+  const signature = JSON.stringify([actor.uuid, command.x, command.y, command.levelId, command.name, command.hidden, command.actorLink]);
+  return exclusive(scene.uuid + "/token/" + command.key, async () => {
+    const matches = scene.tokens.contents.filter(t => t.getFlag(moduleId, "placementKey") === command.key);
+    let token = matches[0];
+    if (matches.length > 1 || (token && (token.actorId !== actor.id || token.getFlag(moduleId, "placementPlan") !== signature)))
+      throw new Error("Placement key conflicts with an existing token. Inspect the scene.");
+    const reused = !!token;
+    if (!token) {
+      const data = await prototypeData(scene, actor, command);
+      const flags = data.flags as Data | undefined;
+      data.flags = { ...flags, [moduleId]: { ...(flags?.[moduleId] as Data), placementKey: command.key, placementPlan: signature } };
+      [token] = await scene.createEmbeddedDocuments("Token", [data]);
+      if (!token) throw new Error("Placement unconfirmed. Inspect the scene before retrying.");
+    }
+    return { tokenUuid: token.uuid, actorUuid: actor.uuid, sceneUuid: scene.uuid, reused };
+  });
+}
 async function stage(command: Stage) {
   const scene = sceneFor(command.sceneUuid);
   const { key, name, placements } = command;
@@ -106,13 +146,7 @@ async function stage(command: Stage) {
     for (const [i, p] of placements.entries()) {
       if (existing.has(i)) continue;
       if (combat.started) throw new Error("The encounter has started and its staged tokens have changed.");
-      const overrides: Data = { x: p.x, y: p.y };
-      if (p.levelId) overrides.level = p.levelId;
-      if (p.name) overrides.name = p.name;
-      if (p.hidden !== undefined) overrides.hidden = p.hidden;
-      if (p.actorLink !== undefined) overrides.actorLink = p.actorLink;
-      const token = await actors[i].getTokenDocument(overrides, { parent: scene });
-      const data = token.toObject();
+      const data = await prototypeData(scene, actors[i], p);
       const flags = data.flags as Data | undefined;
       data.flags = { ...flags, [moduleId]: { ...(flags?.[moduleId] as Data), stageCombat: combatUuid, stageSlot: i } };
       // Foundry numbers prototype tokens using the tokens already present on the scene.
@@ -141,10 +175,42 @@ async function stage(command: Stage) {
   });
 }
 type Readiness = Extract<SessionCommand, { action: "check_scene_readiness" }>;
+function inspectRoster(scene: Scene, command: Readiness) {
+  const levelId = command.levelId ?? scene.initialLevel?.id;
+  if (command.levelId && !scene.levels.get(command.levelId)) throw new Error("Unknown starting level.");
+  return (command.roster ?? []).map(({ userId, subjectUuid, needsControl, needsVision }) => {
+    const user = game.users.get(userId);
+    if (!user || user.isGM) throw new Error("Choose a player account: " + userId);
+    const subject = resolve(subjectUuid);
+    if (subject.documentName !== "Actor" && subject.documentName !== "Token") throw new Error("Select an actor or token.");
+    const tokens = scene.tokens.contents.filter(t => subject.documentName === "Actor" ? t.actorId === subject.id : t.uuid === subject.uuid);
+    const candidates = tokens.map(t => {
+      const issues: string[] = [];
+      const owner = t.actor?.testUserPermission(user, "OWNER") ?? false;
+      if (!t.actor) issues.push("missing_actor");
+      if (levelId && t.level !== levelId) issues.push("wrong_level");
+      if (t.hidden) issues.push("hidden_token");
+      if (needsControl && !owner) issues.push("needs_owner");
+      if (needsVision && scene.tokenVision && !needsControl && !owner && !t.actor?.testUserPermission(user, "OBSERVER"))
+        issues.push("needs_observer");
+      if (needsVision && scene.tokenVision && !t.sight.enabled) issues.push("vision_disabled");
+      return { tokenUuid: t.uuid, levelId: t.level, hidden: t.hidden, owner, sightEnabled: t.sight.enabled, issues };
+    });
+    return { userId, subjectUuid, levelId, connected: user.active, disabled: user.isBanned, candidates,
+      ready: !user.isBanned && candidates.some(c => !c.issues.length) };
+  });
+}
 function checkScene(command: Readiness) {
   const scene = sceneFor(command.sceneUuid);
   const findings: { code: string; uuid: string; evidence: string }[] = [];
   const report = (code: string, uuid: string, evidence: string) => findings.push({ code, uuid, evidence });
+  const roster = inspectRoster(scene, command);
+  for (const member of roster.filter(m => !m.ready)) {
+    const problems = member.candidates.map(c => c.tokenUuid + ": " + c.issues.join(", "));
+    if (!problems.length) problems.push("missing_token");
+    if (member.disabled) problems.push("disabled_account");
+    report("roster_not_ready", member.subjectUuid, member.userId + ": " + problems.join("; "));
+  }
   const audiences = new Map<string, Set<User>>();
   for (const { noteUuid, userIds } of command.readers) {
     if (!scene.notes.contents.some(n => n.uuid === noteUuid)) throw new Error("Expected a pin in the selected scene: " + noteUuid);
@@ -192,7 +258,7 @@ function checkScene(command: Readiness) {
     else if (!token && (!c.actorId || !game.actors.get(c.actorId))) report("missing_combat_actor", c.uuid, "Actor ID: " + (c.actorId ?? "(none)"));
   }
   return { sceneUuid: scene.uuid, notesChecked: scene.notes.contents.length, regionsChecked: scene.regions.contents.length,
-    combatantsChecked, findings };
+    combatantsChecked, findings, roster, playerViewVerified: false };
 }
 function recipients(audience: Audience) {
   if (audience.kind === "public") return [];
@@ -248,6 +314,7 @@ export async function handleSession(command: SessionCommand): Promise<{ data: Da
       if (!item) throw new Error("Foundry cancelled item creation.");
       return { data: inventoryItem(item) };
     }
+    case "place_actor_token": return { data: await placeToken(command) };
     case "stage_encounter": return { data: await stage(command) };
     case "check_scene_readiness": return { data: checkScene(command) };
     case "list_chat_recipients": return { data: { users: game.users.contents.map(u => ({ id: u.id, name: u.name, isGM: u.isGM, active: u.active, disabled: u.isBanned })) } };

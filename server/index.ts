@@ -1,5 +1,6 @@
+import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
-import { sheetInput, hpInput, giveItemInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
+import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
 import { createServer } from "node:http";
 import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
@@ -35,9 +36,12 @@ async function runTool(command: BridgeCommand, markdownResult = false) {
     }
     return { content: [{ type: "text" as const, text: JSON.stringify(result) }], structuredContent: result };
   } catch (error) {
-    return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Journal request failed." }] };
+    return { isError: true, ...(error instanceof DeliveryError && { structuredContent: { status: error.outcome } }),
+      content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Foundry request failed." }] };
   }
 }
+// Allow one 16 MiB asset after base64 encoding plus its JSON envelope.
+const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
 const mcpHandler = toNodeHandler(createMcpHandler(() => {
   const server = new McpServer({ name: "concordium", version: "0.1.0" });
   server.registerTool("read_journal_title", {
@@ -59,6 +63,14 @@ const mcpHandler = toNodeHandler(createMcpHandler(() => {
     inputSchema: updatePageInput,
     annotations: { readOnlyHint: false, destructiveHint: true }
   }, ({ pageUuid, expectedMarkdown, markdown }) => runTool({ pageUuid, format: "markdown", expectedSource: expectedMarkdown, source: markdown, action: "update_journal_page" }, true));
+  server.registerTool("create_image_page", {
+    description: "Append a native image handout with a caption. The page inherits the journal audience.",
+    inputSchema: imagePageInput, annotations: { readOnlyHint: false, idempotentHint: false }
+  }, input => runTool({ action: "create_image_page", ...input }));
+  server.registerTool("import_dungeon_alchemist_map", {
+    description: "Import a legacy zero-padding Dungeon Alchemist Foundry JSON export and a staged image as one scene. Reuse the same key and arguments after inspecting an interrupted import.",
+    inputSchema: dungeonMapInput, annotations: { readOnlyHint: false, idempotentHint: true }
+  }, input => runTool({ action: "import_dungeon_alchemist_map", ...input }));
   server.registerTool("create_journal_page", {
     description: "Append a text page to a world journal. Choose markdown, plain (literal text), or html.",
     inputSchema: createJournalPage,
@@ -127,7 +139,7 @@ const mcpHandler = toNodeHandler(createMcpHandler(() => {
     inputSchema: assetFolderInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "create_asset_folder", ...input }));
   server.registerTool("upload_asset", {
-    description: "Upload base64 media (up to 2 MiB) into an existing campaign asset folder. Returns a unique Foundry path suitable for a map, image, or sound. Supports PNG, JPEG, GIF, WebP, MP3, OGG, WAV, WebM and MP4.",
+    description: "Upload base64 media (up to 16 MiB) into an existing campaign asset folder. Returns a unique Foundry path suitable for a map, image, or sound. Supports PNG, JPEG, GIF, WebP, MP3, OGG, WAV, WebM and MP4.",
     inputSchema: uploadAssetInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "upload_asset", ...input }));
   server.registerTool("list_compendiums", {
@@ -143,7 +155,7 @@ const mcpHandler = toNodeHandler(createMcpHandler(() => {
     inputSchema: importEntryInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "import_compendium_entry", ...input }));
   server.registerTool("inspect_actor", {
-    description: "Read an actor or token’s effective sheet, carried items, and D&D5e HP, AC, ability and skill keys.",
+    description: "Read an actor or token’s effective sheet, carried items, and D&D5e senses, spells, passive scores, HP, AC and check keys.",
     inputSchema: sheetInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "inspect_actor", ...input }));
   server.registerTool("set_actor_hp", {
@@ -154,12 +166,16 @@ const mcpHandler = toNodeHandler(createMcpHandler(() => {
     description: "Copy a world or compendium item into a world actor inventory. Optionally set D&D5e quantity and equipped state.",
     inputSchema: giveItemInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "give_actor_item", ...input }));
+  server.registerTool("place_actor_token", {
+    description: "Place one PC, familiar or NPC using its prototype on a scene without creating combat. Reuse the key and arguments to recover the same token.",
+    inputSchema: placeInput, annotations: { readOnlyHint: false, idempotentHint: true }
+  }, input => runTool({ action: "place_actor_token", ...input }));
   server.registerTool("stage_encounter", {
     description: "Place tokens from actor prototypes and register them in an unstarted encounter. Reuse the same key and arguments to resume. Coordinates are scene pixels.",
     inputSchema: stageInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "stage_encounter", ...input }));
   server.registerTool("check_scene_readiness", {
-    description: "Inspect scene journal pins, selected readers’ access, teleport destinations, and encounter token/actor links. Returns findings with document UUIDs.",
+    description: "Inspect scene journal pins, selected readers’ access, teleport destinations, encounter links, and optional roster placement, control and sight on the starting level. Returns findings with document UUIDs.",
     inputSchema: readinessInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "check_scene_readiness", ...input }));
   server.registerTool("list_chat_recipients", {
@@ -244,7 +260,7 @@ const mcpHandler = toNodeHandler(createMcpHandler(() => {
     return { isError: stopped, content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { results } };
   });
   return server;
-}));
+}, bodyLimits), bodyLimits);
 
 const validateHost = localhostHostValidation();
 const validateOrigin = localhostOriginValidation();
