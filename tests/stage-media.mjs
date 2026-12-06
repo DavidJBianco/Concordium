@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, truncate, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, truncate, rm, mkdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stageMedia } from "../scripts/stage-media.mjs";
@@ -34,6 +34,25 @@ test("inventory previews, stages same content once, and refuses the wrong world"
   assert.deepEqual(await run(true), ["uploaded", "reuse", "needs_manual_staging"]);
   assert.deepEqual(await run(true), ["reuse", "reuse", "needs_manual_staging"]);
   assert.equal(writes, 1);
+});
+
+test("media staging rejects local session sources and aliases before contacting Foundry", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "concordium-private-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const privateDir = join(dir, "Recordings");
+  await mkdir(privateDir);
+  const recording = join(privateDir, "session.mp3"), alias = join(dir, "music.mp3");
+  const music = join(dir, "ambience.mp3");
+  await writeFile(recording, "table audio");
+  await symlink(recording, alias);
+  await writeFile(music, "score");
+  for (const upload of [false, true]) {
+    for (const selected of [recording, alias]) {
+      await assert.rejects(stageMedia({ files: [music, selected], world: "test", directory: "props", upload,
+        call: () => assert.fail("contacted Foundry for a private source") }), /local.only/i);
+    }
+  }
+  assert.equal(uploadAssetInput.safeParse({ directory: "private/transcripts", filename: "clip.mp3", base64: "YQ==" }).success, false);
 });
 
 test("a full-sized ambience track survives decode and a world switch prevents upload", async () => {

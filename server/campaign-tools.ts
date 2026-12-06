@@ -17,7 +17,7 @@ export function configuredWorkspace() {
 
 export async function campaignInstructions(workspace?: CampaignWorkspace, campaign?: string) {
   if (!workspace) return undefined;
-  const selection = "When the GM selects or switches campaigns, call campaign_context immediately. Apply the selected campaign's guidance to all work, including questions and live play. The GM's current request takes precedence.";
+  const selection = "When the GM selects or switches campaigns, call campaign_context immediately. Apply the selected campaign's guidance to all work, including questions and live play. The GM's current request takes precedence. Keep optional session recordings and transcripts local. Never upload or paste them into Foundry.";
   if (!campaign) return selection;
   const { instructions } = await workspace.context(campaign);
   const heading = "Selected campaign: " + campaign;
@@ -52,7 +52,7 @@ export function registerCampaignTools(server: McpServer, workspace?: CampaignWor
     inputSchema: placement.extend({text: z.string(), expectedText: z.string().optional()})}, input => run(input, ws => ws.write(input)));
   server.registerTool("list_target_files", {description: "List staged files under one target's managed directory.",
     inputSchema: target.extend({directory: z.string().optional()}), annotations: readOnly}, input => run(input, ws => ws.remoteFiles(input)));
-  server.registerTool("campaign_transfer", {description: "Preview or apply selected uploads or downloads. Inspect each result for conflicts, missing sources and unknown outcomes.",
+  server.registerTool("campaign_transfer", {description: "Preview or apply selected uploads or downloads. Session recordings and transcripts are local-only. Inspect each result for conflicts, missing sources and unknown outcomes.",
     inputSchema: target.extend({direction: z.enum(["upload","download"]), paths: z.array(z.string()).min(1).max(100), apply: z.boolean().optional(),
       downloadDirectory: z.string().optional()})}, input => run(input, ws => ws.transfer(input)));
 }

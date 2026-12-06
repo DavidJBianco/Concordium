@@ -5,6 +5,7 @@
     "rootDir": ".",
     "outDir": "dist",
     "strict": true,
+    "allowJs": true,
     "noEmitOnError": true,
     "skipLibCheck": true
   },

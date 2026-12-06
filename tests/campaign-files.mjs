@@ -56,6 +56,29 @@ test("default and explicit placements, instructions and reviewed edits survive a
   assert.equal((await restarted.read(named)).text, "B");
   assert.deepEqual((await restarted.list({ campaign: "Harbor", query: "bricks" })).files, [(await ws.locate(pc)).path]);
 });
+test("optional session sources resolve locally and never enter a Foundry upload", async t => {
+  const { ws, config, root, dest } = await fixture(t);
+  for (const [kind, adventure, folder] of [["recording", "one", "recordings"], ["transcript", undefined, "transcripts"]]) {
+    const scope = adventure ? "adventures/one" : "campaign";
+    const placement = { campaign: "Harbor", kind, adventure, subject: "2026-12-01", filename: "part-1.txt" };
+    const local = await ws.write({ ...placement, text: "private" });
+    assert.equal(local.path, scope + "/notes/sessions/2026-12-01/" + folder + "/part-1.txt");
+    assert.equal((await ws.read(local)).text, "private");
+    await assert.rejects(ws.locate({ ...placement, subject: undefined }));
+    await assert.rejects(ws.locate({ ...placement, path: "handouts/private.txt" }), /local.only/i);
+  }
+  const offline = new CampaignWorkspace(config, root);
+  for (const apply of [false, true]) {
+    for (const privatePath of ["adventures/one/notes/sessions/2026-12-01/recordings/take.mp3", "custom/TRANSCRIPTS/captions/part.vtt"]) {
+      await assert.rejects(offline.transfer({ target: "live", direction: "upload", paths: ["shared.txt", privatePath], apply }), /local.only/i);
+    }
+  }
+  assert.deepEqual(await readdir(dest), []);
+  const music = "campaign/audio/night.mp3";
+  await ws.write({ campaign: "Harbor", path: music, text: "music" });
+  assert.equal((await ws.transfer({ target: "live", direction: "upload", paths: [music] })).results[0].status, "would_copy");
+});
+
 test("campaign operations reject traversal, unsafe roots and symlinks before creating files", async t => {
   const { ws, root, dir, config } = await fixture(t);
   await mkdir(path.join(root, "Harbor"));

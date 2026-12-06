@@ -1,13 +1,22 @@
 // Run on the GM's computer. Only files named on the command line are inspected.
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
+import { isLocalSessionSource } from "../shared/session-sources.mjs";
+
 const limit = 16 * 1024 * 1024;
 export async function stageMedia({ files, world, directory, upload, call, report }) {
+  const resolved = [];
+  for (const filename of files) {
+    const source = await realpath(filename);
+    if ([filename, path.resolve(filename), source, directory + "/"].some(isLocalSessionSource))
+      throw new Error("Session recordings and transcripts are local-only.");
+    resolved.push({ filename, source });
+  }
   const connected = await call("describe_capabilities", {});
   if (connected.world !== world) throw new Error("Expected " + world + ", connected to " + connected.world);
   const target = ["campaign-assets-" + world, directory].filter(Boolean).join("/");
@@ -19,14 +28,14 @@ export async function stageMedia({ files, world, directory, upload, call, report
     offset = page.nextOffset;
   } while (offset !== null);
 
-  for (const filename of files) {
+  for (const { filename, source } of resolved) {
     const ext = path.extname(filename).slice(1).toLowerCase();
-    const info = await stat(filename);
+    const info = await stat(source);
     if (!info.isFile() || !/^(png|webp|jpg|jpeg|gif|mp3|ogg|wav|webm|mp4)$/.test(ext) || !info.size || info.size > limit) {
       report({ filename, bytes: info.size, status: "needs_manual_staging" });
       continue;
     }
-    const bytes = await readFile(filename);
+    const bytes = await readFile(source);
     if (!bytes.length || bytes.length > limit) throw new Error("File size changed. Check " + filename);
     const digest = createHash("sha256").update(bytes).digest("hex");
     const stem = "media-" + digest;

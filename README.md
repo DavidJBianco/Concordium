@@ -257,6 +257,7 @@ The GM’s current instructions take precedence.
 | Content kind | Directory inside the selected scope |
 |---|---|
 | note, session | `notes/`, or `notes/sessions/<subject>/` for one play date |
+| recording, transcript | `notes/sessions/<play-date>/recordings/` and `notes/sessions/<play-date>/transcripts/` (local only) |
 | character, item, map, handout | `characters/<subject>/`, `items/<subject>/`, `maps/<subject>/`, `handouts/<subject>/` |
 | backdrop, audio, table | `backdrops/`, `audio/`, `tables/` |
 | deck, macro, export, extra | `decks/<subject>/`, `macros/`, `exports/`, `extras/` |
@@ -281,9 +282,19 @@ select a campaign-relative file directly. New text files are create-only. To rev
 `list_campaign_files` inventories one campaign, with optional directory and name
 filters. Binary authoring tools can save to the host path returned by the locator.
 
+Session recordings and transcripts are optional. Use the table date (for example,
+`2026-12-01`) as the subject in the adventure or campaign scope. Keep these
+sources local, including excerpts, caption files and copies. Never stage them or
+paste them into Foundry journals, chat or playlists. A player recap can be written
+separately from what that audience knows. For a custom layout, retain a directory
+named `recordings` or `transcripts` in the path. Concordium rejects an entire
+upload selection containing either directory before contacting the target. The local
+media staging script also checks the selected files and their resolved paths.
+
 **Stage files on a named target.** `campaign_transfer` accepts a target, a
 direction (`upload` or `download`), and an explicit list of campaign-relative
 paths. Preview is the default. Set `apply: true` for the reviewed selection.
+
 `list_target_files` inventories that target's managed remote directory. Staging
 preserves relative paths, compares bytes, copies missing files and reports
 conflicts at occupied paths. A download can use `downloadDirectory` to receive

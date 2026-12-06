@@ -1,3 +1,4 @@
+import { isLocalSessionSource } from "../shared/session-sources.mjs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -162,6 +163,8 @@ export class CampaignWorkspace {
     const uploading = input.direction === "upload";
     if (uploading && input.downloadDirectory !== undefined) throw new Error("downloadDirectory is for downloads only.");
     const names = input.paths.map(relative);
+    if (uploading && names.some(isLocalSessionSource))
+      throw new Error("Session recordings and transcripts are local-only. Remove them from the upload selection.");
     if (!names.length || new Set(names).size !== names.length) throw new Error("Choose distinct files.");
     const prefix = input.downloadDirectory === undefined ? "" : relative(input.downloadDirectory) + "/";
     const results = [];

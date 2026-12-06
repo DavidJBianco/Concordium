@@ -145,7 +145,7 @@ const mcpHandler = toNodeHandler(createMcpHandler(async () => {
     inputSchema: assetFolderInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "create_asset_folder", ...input }));
   server.registerTool("upload_asset", {
-    description: "Upload base64 media (up to 16 MiB) into an existing campaign asset folder. Returns a unique Foundry path suitable for a map, image, or sound. Supports PNG, JPEG, GIF, WebP, MP3, OGG, WAV, WebM and MP4.",
+    description: "Upload base64 media (up to 16 MiB) into an existing campaign asset folder. Keep session recordings and transcripts local. Returns a unique Foundry path suitable for a map, image, or sound. Supports PNG, JPEG, GIF, WebP, MP3, OGG, WAV, WebM and MP4.",
     inputSchema: uploadAssetInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "upload_asset", ...input }));
   server.registerTool("list_compendiums", {

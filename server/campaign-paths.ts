@@ -1,3 +1,4 @@
+import { isLocalSessionSource } from "../shared/session-sources.mjs";
 import path from "node:path";
 import { lstat, mkdir } from "node:fs/promises";
 import { z } from "zod";
@@ -34,6 +35,7 @@ export async function confined(root: string, name: string, createParents = false
 
 export const folders = {
   note: "notes", session: "notes/sessions", character: "characters", item: "items", map: "maps",
+  recording: "notes/sessions/<subject>/recordings", transcript: "notes/sessions/<subject>/transcripts",
   handout: "handouts", deck: "decks", audio: "audio", backdrop: "backdrops", table: "tables", macro: "macros",
   export: "exports", extra: "extras", source: "source"
 } as const;
@@ -44,12 +46,19 @@ export const placement = z.object({
 });
 export type Placement = z.infer<typeof placement>;
 export function filePath(input: Placement) {
-  if (input.path !== undefined) return relative(input.path);
+  const sessionSource = input.kind === "recording" || input.kind === "transcript";
+  if (input.path !== undefined) {
+    const name = relative(input.path);
+    if (sessionSource && !isLocalSessionSource(name)) throw new Error("Choose a local-only recordings or transcripts directory.");
+    return name;
+  }
   if (!input.kind || !input.filename) throw new Error("Choose a path, or a content kind and filename.");
-  if (["session","character","item","map","handout","deck"].includes(input.kind) && !input.subject)
+  if ((sessionSource || ["session","character","item","map","handout","deck"].includes(input.kind)) && !input.subject)
     throw new Error("Choose the subject (or session date) for this kind.");
   const scope = input.adventure === undefined ? "campaign" : "adventures/" + segment(input.adventure);
-  return [scope, folders[input.kind], input.subject === undefined ? null : segment(input.subject),
+  const subject = input.subject === undefined ? "" : segment(input.subject);
+  const directory = sessionSource ? folders[input.kind].replace("<subject>", () => subject) : folders[input.kind];
+  return [scope, directory, sessionSource ? null : subject,
     input.source && input.kind !== "source" ? "source" : null, segment(input.filename)].filter(Boolean).join("/");
 }
 
