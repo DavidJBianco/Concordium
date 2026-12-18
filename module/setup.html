@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concordium · Mac setup</title>
+<style>
+  :root{background:#f8f5ee;color:#1d343c;font:17px/1.55 system-ui}
+  body{max-width:42rem;margin:4rem auto;padding:0 1.3rem 3rem}
+  header{color:#92602c;font-weight:700;letter-spacing:.14em;font-size:.78rem}
+  h1,h2{font-family:Georgia,serif;line-height:1.1}h1{font-size:2.7rem;margin:.5em 0}
+  h2{margin-top:1.7em;border-top:1px solid #d7cebb;padding-top:.9em}
+  code{background:#eee8da;padding:.08rem .24rem;border-radius:4px;overflow-wrap:anywhere}
+  li{padding:0 0 .8rem .45rem}a{color:#006a68}
+</style>
+<header>CONCORDIUM &nbsp; / &nbsp; CHECKOUT PREVIEW</header>
+<h1>Connect Foundry on your Mac</h1>
+<p>The GM needs a Mac with the Concordium checkout, Node.js 24 and Xcode command line tools. Foundry itself can run elsewhere. There is no public installer yet.</p>
+<ol>
+<li>From the checkout that built this module, run <code>npm ci</code> and <code>npm run companion</code>. Use the Mac where you open Foundry.</li>
+<li>In <strong>General Settings</strong>, paste the link from your Foundry game tab. Review the campaign folder and save. Only connect apps you trust with these files and your GM permissions.</li>
+<li>In <strong>AI Apps</strong>, copy the settings for ChatGPT or Claude Desktop. Follow the steps in <strong>Help &amp; Troubleshooting</strong> and restart your AI app. It starts the server automatically when it connects.</li>
+<li>Load a scene as GM. Under Token Controls click the plug, allow local network access if prompted and keep the tab open. Check the world and system in the companion. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
+</ol>
+<h2>Reconnect safely</h2>
+<p>Reconnect your AI app or choose <strong>Help &amp; Troubleshooting → Start Server</strong>. Close any other GM connection and check the Foundry address and browser permissions. Click the plug again. Disconnecting Foundry leaves campaign file access available. Stop the server and disable the client registration to prevent automatic startup.</p>
+<h2 id="updates">Bridge updates</h2>
+<p>The bridge protocol and checkout must agree. Public versions can differ. Older modules that use the original connection address need to be replaced. Check <strong>Help &amp; Troubleshooting → Technical details</strong> before updating. A failed connection leaves the world disconnected. You can postpone updates.</p>
+<p><strong>Development builds</strong> · Stop the server. Run <code>npm run package:module</code> in the checkout shown by the companion. With Foundry stopped, install the contents of <code>dist/concordium.zip</code> in <code>Data/modules/concordium</code> on the Foundry host. Restart Foundry and the companion from the same checkout, reload the tab and reconnect.</p>
+<p><strong>Registry builds only</strong> · Coordinate downtime first. Returning to Setup logs everyone out. Have the administrator use <a href="https://foundryvtt.com/article/modules/">Setup → Add-on Modules → Concordium → Update</a> or the host’s module controls. Respect locks and contact the host if necessary. Keep development files separate.</p>
+</html>

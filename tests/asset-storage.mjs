@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { mkdtemp, mkdir, writeFile, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { cli } from "./helpers/native.mjs";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { CampaignWorkspace, validateConfig } from "../dist/server/campaign-files.js";
@@ -108,14 +110,10 @@ test(
       "testkey,testsecret",
     ]);
     const done = once(child, "close");
-    const old = process.env.CONCORDIUM_BACKUPS;
-    process.env.CONCORDIUM_BACKUPS = path.join(root, "private");
     t.after(async () => {
       child.kill();
       await done;
       await rm(root, { recursive: true, force: true });
-      if (old) process.env.CONCORDIUM_BACKUPS = old;
-      else delete process.env.CONCORDIUM_BACKUPS;
     });
     await new Promise((resolve, reject) => {
       child.once("error", reject);
@@ -143,6 +141,15 @@ test(
     );
     const bucket = new Bucket(workspace.config.storage.Harbor);
     await bucket.client.send(new CreateBucketCommand({ Bucket: config.bucket }));
+    const profile = path.join(root, "profile");
+    await mkdir(profile, { mode: 0o700 });
+    await writeFile(path.join(profile, "config.json"), JSON.stringify(workspace.config), { mode: 0o600 });
+    const audit = await promisify(execFile)(process.execPath, [
+      cli, "storage", "check", "Harbor", "--profile", profile,
+    ]);
+    assert.doesNotMatch(audit.stdout + audit.stderr, /testsecret/);
+    assert.equal(JSON.parse(audit.stdout).authenticatedList, true);
+    assert.equal(JSON.parse(audit.stdout).prefix, "harbor");
     const tools = {};
     const bridge = { session: 1 };
     registerAssetTools(
@@ -152,7 +159,7 @@ test(
         },
       },
       bridge,
-      workspace,
+      { workspace, backups: path.join(profile, "backups") },
     );
     const call = async (name, params, err = false) => {
       const r = await tools[name]({ campaign: "Harbor", ...params });
@@ -365,7 +372,7 @@ test(
     assert.equal(multi.size, large.length);
     assert.deepEqual(await readFile(path.join(bucketRoot, "campaigns/harbor/large.png")), large);
     assert.equal(await readFile(path.join(siblingPath, "map.png"), "utf8"), "sibling");
-    await writeFile(path.join(root, "private", "Harbor", b.archive), "damaged");
+    await writeFile(path.join(profile, "backups", "Harbor", b.archive), "damaged");
     await call("restore_assets", selection, true);
   },
 );
@@ -411,7 +418,7 @@ test("versioned S3 overwrites require fresh review and return both native versio
       },
     },
     {},
-    ws,
+    { workspace: ws, backups: path.join(ws.root, "..", "private") },
   );
   const upload = async (review) =>
     (await tools.upload_campaign_asset({ campaign: "Harbor", localPath: "map.png", review }))
@@ -489,6 +496,7 @@ test("GM chooser, chunked FilePicker transfers, cancellation and world changes",
       },
     },
     bridge,
+    { backups: tmpdir(), workspace: new CampaignWorkspace({ campaignRoot: dir }, dir) },
   );
   const choose = async (args) => (await tools.upload_campaign_asset(args)).structuredContent;
   const destination = "s01/map.png";
@@ -518,8 +526,9 @@ test("GM chooser, chunked FilePicker transfers, cancellation and world changes",
       },
     },
     bridge,
-    undefined,
-    { Harbor: { provider: "filepicker", warnBytes: 3, maxBytes: 5 } },
+    { backups: tmpdir(), workspace: new CampaignWorkspace({
+      campaignRoot: dir, storage: { Harbor: { provider: "filepicker", warnBytes: 3, maxBytes: 5 } }
+    }, dir) },
   );
   for (const [ext, size] of [
     ["pdf", 3],
@@ -547,20 +556,12 @@ test("GM chooser, chunked FilePicker transfers, cancellation and world changes",
   }
   assert.equal((await choose({ destination: "s01/file.exe" })).status, "error");
 });
-test("credentials and prefix policies stay scoped, and admin checks mount config read-only", async (t) => {
-  const { admin } = await import("../scripts/storage-admin.mjs");
+test("credentials and prefix policies stay scoped", async (t) => {
   const { policies } = await import("../dist/server/storage-admin.js");
   const { allowsImage } = await import("../dist/server/asset-tools.js");
   const { targetContext } = await import("../dist/server/foundry-bridge.js");
   const root = await mkdtemp(path.join(tmpdir(), "admin-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const file = path.join(root, "config.json");
-  await writeFile(file, "{}", { mode: 0o600 });
-  await admin(["check", "Harbor"], file, (cmd, args) => {
-    assert.equal(cmd, "docker");
-    assert(args.includes(root + ":/settings:ro"));
-    return { status: 0 };
-  });
   const c = {
     provider: "s3",
     region: "us-east-1",
@@ -589,11 +590,7 @@ test("credentials and prefix policies stay scoped, and admin checks mount config
 test("backup reports missing, external and changed files without forwarding signed links", async (t) => {
   const { backup, unpack } = await import("../dist/server/asset-archives.js");
   const temp = await mkdtemp(path.join(tmpdir(), "captures-"));
-  const old = process.env.CONCORDIUM_BACKUPS;
-  process.env.CONCORDIUM_BACKUPS = temp;
   t.after(async () => {
-    if (old) process.env.CONCORDIUM_BACKUPS = old;
-    else delete process.env.CONCORDIUM_BACKUPS;
     await rm(temp, { recursive: true, force: true });
   });
   const base = "campaign-assets-test/";
@@ -644,7 +641,7 @@ test("backup reports missing, external and changed files without forwarding sign
       return { path: key, reference: base + key };
     },
   };
-  const b = await backup(store, "Harbor", temp, undefined, scan);
+  const b = await backup(temp, store, "Harbor", temp, undefined, scan);
   assert.equal(b.verified, true);
   assert.equal(b.complete, false);
   assert.equal(b.files, 1);
@@ -672,7 +669,7 @@ test("backup reports missing, external and changed files without forwarding sign
     },
     info: async () => ({ etag: "after", version: "2" }),
   };
-  const changed = await backup(s3, "Harbor", temp);
+  const changed = await backup(temp, s3, "Harbor", temp);
   assert.equal(changed.complete, false);
   assert.deepEqual(changed.consistency.changed, ["assets/moved.png"]);
   assert.equal(changed.dependencies.status, "unavailable");
@@ -720,7 +717,7 @@ test("native bucket check sends only bucket and prefix and never disables direct
       },
     },
     bridge,
-    ws,
+    { workspace: ws, backups: path.join(ws.root, "..", "private") },
   );
   const cap = async () => (await tools.asset_library({ operation: "capabilities" })).structuredContent;
   assert.equal((await cap()).pickerAccess, "readable");

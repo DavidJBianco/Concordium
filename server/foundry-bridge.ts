@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
+import { features, type Feature } from "../shared/bridge-protocol.js";
 import { bridgeReply, type BridgeCommand, type JournalResult } from "../shared/journal.js";
 
 type Result = JournalResult | { data: Record<string, unknown> };
@@ -11,25 +12,34 @@ export class DeliveryError extends Error {
 export const targetContext = new AsyncLocalStorage<{origin: string; world?: string; campaign?: string; name?: string}>();
 
 export class FoundryBridge {
-  constructor(private readonly defaultOrigin: string) {}
+  constructor(readonly defaultOrigin: string) {}
 
   private socket?: WebSocket;
   session = 0;
   private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
 
   private origin?: string;
+  unavailable?: string;
+  private supported = new Set<string>();
+  supports(feature: Feature) { return this.supported.has(feature); }
+  require(...needed: Feature[]) {
+    for (const name of needed) if (!this.supports(name))
+      throw new DeliveryError("This module lacks " + name + ". Rebuild and reinstall the Concordium bridge to enable it.", "not_started");
+  }
 
-  connect(socket: WebSocket, origin?: string) {
+  connect(socket: WebSocket, origin: string, capabilities: readonly string[] = features) {
     socket.on("error", () => socket.terminate());
     if (this.socket) {
       socket.close(1008, "Another GM tab is connected.");
-      return;
+      return false;
     }
     this.session++;
+    this.supported = new Set(capabilities);
     this.socket = socket;
     this.origin = origin;
     socket.on("close", () => {
       this.socket = undefined;
+      this.supported.clear();
       for (const call of this.pending.values()) call.reject(new DeliveryError("The GM tab disconnected before replying. Inspect the world before retrying.", "unknown"));
       this.pending.clear();
     });
@@ -43,9 +53,12 @@ export class FoundryBridge {
         socket.close(1002, "Invalid journal response.");
       }
     });
+    return true;
   }
 
   async run(command: BridgeCommand, session = this.session): Promise<Result> {
+    if (!this.socket) throw new DeliveryError(this.unavailable ?? "GM session unavailable. Connect the intended world.", "not_started");
+    if (command.action.startsWith("asset_")) this.require(command.action as Feature);
     const scope = targetContext.getStore();
     if (this.origin !== (scope?.origin ?? this.defaultOrigin)) throw new DeliveryError("Connect the GM tab for the intended server.", "not_started");
     if (scope?.world) {

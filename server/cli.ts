@@ -1,0 +1,186 @@
+import path from "node:path";
+import { parseArgs, parseEnv } from "node:util";
+import { readFile } from "node:fs/promises";
+import { z } from "zod";
+import { CampaignWorkspace } from "./campaign-files.js";
+import { checkout, configFile, httpToken, privateDirectory, profileDirectory,
+  openWorkspace, setup } from "./profile.js";
+import { cli, environmentId, loadBundle } from "./environment.js";
+import { claimEndpoint, localEndpoint } from "./local.js";
+import { idleMilliseconds } from "./idle.js";
+import { requestServer } from "./stdio.js";
+
+const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
+  setup [--root PATH]                  Create private settings and campaign folder
+  settings                             Show companion preferences and checkout details
+  configure [--origin URL] [--idle-timeout 5m] [--http | --no-http]
+  workspace show                       Print current and default campaign folders
+  workspace use PATH                   Switch to an existing folder without moving files
+  workspace move PATH                  Move the collection to a new folder after verification
+  workspace reset                      Select the default folder without moving files
+  serve                                Run in the foreground until stopped or idle
+  stdio [--target NAME]                Start or join this checkout's MCP server
+  client-config [--target NAME]        Print a pinned stdio client registration
+  keep-alive                           Keep the server running while the companion holds stdin open
+  status | stop                        Inspect or stop this environment's server
+  storage check|check-write CAMPAIGN   Audit a configured bucket
+  storage plan|apply|rotate FILE       Use a private administration request
+
+Startup options for serve, stdio and client-config:
+  [--origin URL] [--idle-timeout 5m] [--http] [--port NUMBER]`;
+
+async function fallbackOrigin() {
+  return process.env.FOUNDRY_ORIGIN ??
+    parseEnv(await readFile(path.join(checkout, ".env"), "utf8").catch(error => {
+      if (error.code !== "ENOENT") throw error;
+      return "";
+    })).FOUNDRY_ORIGIN;
+}
+
+async function main() {
+  const { values, positionals: [command, ...args] } = parseArgs({
+    allowPositionals: true,
+    options: {
+      profile: { type: "string" }, root: { type: "string" }, origin: { type: "string" },
+      "idle-timeout": { type: "string" }, workspace: { type: "boolean" }, "storage-only": { type: "boolean" },
+      "no-http": { type: "boolean" }, port: { type: "string" }, http: { type: "boolean" }, help: { type: "boolean" },
+      target: { type: "string" }, environment: { type: "string" }
+    }
+  });
+  if (values.help || !command) return console.log(usage);
+  if (values["storage-only"])
+    throw new Error("Storage-only mode has been retired. Review the campaign root before regenerating client-config. All connections now have workspace access.");
+  // Keep accepting older --workspace registrations, but omit the redundant flag in new ones.
+  const startup = ["origin", "workspace", "idle-timeout", "http", "port"];
+  const valid = new Map([
+    ["setup", ["root"]], ["serve", process.send ? [...startup, "target"] : startup], ["stdio", [...startup, "target"]],
+    ["client-config", [...startup, "target"]], ["keep-alive", startup], ["storage", []], ["workspace", []],
+    ["settings", []], ["configure", ["origin", "idle-timeout", "http", "no-http"]],
+    ["status", []], ["stop", []]
+  ]);
+  const flags = valid.get(command);
+  if (!flags || Object.keys(values).some(k => !["profile", "environment", ...flags].includes(k)) ||
+      (command !== "storage" && command !== "workspace" && args.length))
+    throw new Error(usage);
+
+  const profile = await privateDirectory(path.resolve(values.profile ?? profileDirectory()));
+  const environment = await environmentId(profile);
+  if (values.environment !== undefined && values.environment !== environment)
+    throw new Error("Stale registration. Generate client-config from the intended checkout and profile.");
+  if (command === "setup") {
+    const root = await setup(profile, values.root);
+    console.log("Config:", configFile(profile), "\nCampaigns:", root);
+    return;
+  }
+  if (command === "settings" || command === "configure") {
+    const { configure, preferences, workspaceInfo } = await import("./workspace-admin.js");
+    if (command === "configure") {
+      if (values.http && values["no-http"]) throw new Error("Choose either --http or --no-http.");
+      const patch = {
+        ...(values.origin !== undefined && { origin: values.origin }),
+        ...(values["idle-timeout"] !== undefined && { idleTimeout: values["idle-timeout"] }),
+        ...((values.http || values["no-http"]) && { http: !!values.http })
+      };
+      if (!Object.keys(patch).length) throw new Error(usage);
+      const lock = await claimEndpoint(await localEndpoint());
+      if (!lock) throw new Error("Stop the active Concordium server before changing settings.");
+      try { await configure(profile, patch); } finally { lock.close(); }
+      return;
+    }
+    const prefs = await preferences(profile);
+    const fallback = prefs.origin ?? await fallbackOrigin();
+    // Never print an invalid .env value (it could contain user info or a token).
+    const { validateOrigin } = await import("./campaign-paths.js");
+    let origin = "";
+    try { if (fallback) origin = validateOrigin(fallback); } catch {}
+    const { build, skills } = await loadBundle();
+    const { protocol, features } = await import("../shared/bridge-protocol.js");
+    console.log(JSON.stringify({ ...await workspaceInfo(profile), ...prefs, origin, profile, environment,
+      cli, build, protocol, features, skills: skills.map(skill => skill.name) }));
+    return;
+  }
+  if (command === "workspace") {
+    const [action, folder] = args;
+    const { workspaceInfo, changeWorkspace } = await import("./workspace-admin.js");
+    if (action === "show" && args.length === 1)
+      return console.log(JSON.stringify(await workspaceInfo(profile), null, 2));
+    if (action !== "use" && action !== "move" && action !== "reset") throw new Error(usage);
+    if (action === "reset" ? args.length !== 1 : args.length !== 2 || !folder) throw new Error(usage);
+    const destination = folder && path.resolve(folder);
+    const lock = await claimEndpoint(await localEndpoint());
+    if (!lock) throw new Error("Stop the active Concordium server before changing the workspace.");
+    try {
+      const result = await changeWorkspace(profile, action, destination);
+      console.log(JSON.stringify(result, null, 2));
+    } finally { lock.close(); }
+    return;
+  }
+  if (command === "storage") {
+    if (args.length !== 2 || !["plan", "apply", "rotate", "check", "check-write"].includes(args[0]))
+      throw new Error(usage);
+    const { main: administer } = await import("./storage-admin.js");
+    return administer([args[0], configFile(profile), args[1]]);
+  }
+
+  if (command === "status" || command === "stop")
+    return requestServer(await localEndpoint(), profile, { command, version: 1, environment }, []);
+
+  const timeout = values["idle-timeout"];
+  const idleTimeoutMs = timeout === undefined ? undefined : idleMilliseconds(timeout);
+  const port = values.port === undefined ? undefined : Number(values.port);
+  if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65535)) throw new Error("Invalid port.");
+  const { target, http } = values;
+  if (target !== undefined && !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(target)) throw new Error("Invalid target name.");
+  const bundle = await loadBundle();
+  if (command !== "serve") {
+    const launch = ["--profile", profile, "--environment", environment];
+    if (timeout) launch.push("--idle-timeout", timeout);
+    if (http) launch.push("--http");
+    if (port !== undefined) launch.push("--port", String(port));
+    if (values.origin !== undefined) launch.push("--origin", values.origin);
+    if (target) launch.push("--target", target);
+    if (command === "client-config") {
+      const registration = { command: process.execPath, args: [cli, "stdio", ...launch] };
+      return console.log(JSON.stringify({ mcpServers: { concordium: registration } }, null, 2));
+    }
+    return requestServer(await localEndpoint(), profile, {
+      version: 1, environment, command: command === "keep-alive" ? "keep-alive" : "stdio",
+      build: bundle.build, idleTimeoutMs, http, port, origin: values.origin, target
+    }, launch);
+  }
+
+  const endpoint = await localEndpoint();
+  const lock = await claimEndpoint(endpoint);
+  if (!lock) {
+    if (process.send) return process.send({ busy: true });
+    throw new Error("Another Concordium server is active. Stop it from its own checkout and profile first.");
+  }
+  // Keep the OS lock for the entire lifetime of this process.
+  process.once("exit", () => lock.close());
+  const { settings, root } = await openWorkspace(profile);
+  const origin = values.origin ?? settings.origin ?? await fallbackOrigin();
+  if (!origin) throw new Error("Set your Foundry origin in the companion, supply --origin or set FOUNDRY_ORIGIN in the checkout's .env.");
+  if (target && !settings.targets[target]) throw new Error("Unknown target. Check targets in config.json.");
+  const workspace = new CampaignWorkspace(settings, root);
+  const backups = await privateDirectory(path.join(profile, "backups"));
+  const tokenFile = (http ?? settings.http) ? path.join(profile, "http-" + environment + ".token") : undefined;
+  const token = tokenFile ? await httpToken(tokenFile) : undefined;
+  const { serve } = await import("./index.js");
+  console.error("Development profile:", profile);
+  if (tokenFile) console.error("HTTP bearer credential file:", tokenFile);
+  await serve({ origin, port: port ?? 8765, backups, workspace, token, socketPath: endpoint,
+    bundle, environment, profile, tokenFile, idleTimeoutMs: idleTimeoutMs ?? idleMilliseconds(settings.idleTimeout) });
+  process.send?.({ ready: true });
+}
+
+main().catch(error => {
+  const detail = error instanceof z.ZodError
+    ? "Invalid settings or request fields: " + error.issues.map(i => i.path.join(".") || "root").join(", ")
+    : error instanceof SyntaxError ? "Invalid settings or request syntax."
+    : error?.code === "ERR_INVALID_URL" ? "Expected a valid origin URL."
+    : error?.code === "EADDRINUSE" ? "The local port is in use. Stop the previous server first."
+    : error?.$metadata || error?.cause || error instanceof TypeError ? error.name : error.message;
+  console.error("Concordium:", detail);
+  process.send?.({ error: detail });
+  process.exitCode = 1;
+});

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <title>Concordium</title>
+  <!-- A twenty-sided die above the forge -->
+  <g transform="translate(132 7)" fill="#02b6b0" stroke="#06243f" stroke-width="5" stroke-linejoin="round">
+    <path d="M0 0 52 30V90L0 120-52 90V30Z"/>
+    <path fill="#89f6d1" d="M-52 30 0 0 52 30 30 41H-30Z"/>
+    <path fill="#c2fce2" d="M-30 41 0 0 30 41Z"/>
+    <path fill="#43d9b6" d="M-52 30-30 41H30L52 30V90L0 100-52 90Z"/>
+    <path fill="#03d5c6" d="M-30 41H30L0 100Z"/>
+    <path fill="none" d="M-52 90-30 41M52 90 30 41M0 100V120"/>
+  </g>
+  <path fill="#df9719" d="M59 55Q61 68 69 71Q61 74 59 87Q57 74 49 71Q57 68 59 55ZM205 55Q207 68 215 71Q207 74 205 87Q203 74 195 71Q203 68 205 55Z"/>
+  <path fill="#06243f" d="M12 132H85V126H228L227 145C193 154 175 171 175 192Q175 211 200 217L208 235H157L152 225H105L100 235H54L63 217C95 214 102 183 69 174Q27 164 12 132Z"/>
+  <path fill="#78b2dc" d="M12 132Q45 137 89 137V130H224V136H94V145Q39 145 12 132Z"/>
+</svg>

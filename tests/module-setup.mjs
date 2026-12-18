@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+test("the welcome is GM-only and appears once, with the same guide in settings and connection help", async () => {
+  const hooks = {};
+  globalThis.Hooks = { once: (name, fn) => { hooks[name] = fn; } };
+  globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
+  globalThis.location = { origin: "https://foundry.example" };
+  let menu, welcomed = false, active;
+  globalThis.game = {
+    user: { isGM: false },
+    settings: {
+      register(module, key, config) {
+        assert.deepEqual([module, key, config.scope, config.default], ["concordium", "welcomed", "client", false]);
+      },
+      registerMenu(module, key, config) { menu = config; },
+      get: () => welcomed,
+      set(module, key, value) {
+        assert.deepEqual([module, key], ["concordium", "welcomed"]);
+        welcomed = value;
+      }
+    }
+  };
+  globalThis.document = {
+    getElementById: id => active?.id === id ? active : undefined,
+    body: { append(dialog) { assert.equal(active, undefined); active = dialog; } },
+    createElement(tag) {
+      assert.equal(tag, "dialog");
+      const parts = {};
+      return {
+        style: {}, setAttribute() {},
+        querySelector: selector => parts[selector] ??= {},
+        addEventListener(name, fn) { this[name] = fn; },
+        showModal() { assert.equal(this, active); },
+        remove() { active = undefined; }
+      };
+    }
+  };
+  const { connectionHelp } = await import("../dist/module/setup.js");
+  hooks.init();
+  assert.equal(menu.restricted, true);
+  await hooks.ready();
+  connectionHelp("Disconnected");
+  assert.equal(active, undefined);
+  assert.equal(welcomed, false);
+
+  game.user.isGM = true;
+  await hooks.ready();
+  assert.equal(welcomed, true);
+  assert.match(active.innerHTML, /automatically/);
+  assert.equal(active.querySelector("b").textContent, location.origin);
+  const guide = new URL("../dist/module/setup.html", import.meta.url).href;
+  assert.equal(active.querySelector("a").href, guide);
+  active.close();
+  await hooks.ready();
+  assert.equal(active, undefined);
+
+  new menu.type().render();
+  assert.equal(active.querySelector("a").href, guide);
+  connectionHelp("Disconnected");
+  assert.equal(active.querySelector(".detail").textContent, "Disconnected");
+  assert.equal(active.querySelector("a").href, guide);
+});

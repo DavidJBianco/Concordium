@@ -1,0 +1,154 @@
+// Optional macOS integration test. Run the desktop apps' local runtimes with
+// temporary, isolated homes. No user prompt, model request or live Foundry data.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { cli, origin } from "./helpers/native.mjs";
+import { openGMTab } from "./helpers/gm-tab.mjs";
+
+async function until(check, reason) {
+  for (let n = 0; n < 60; n++) {
+    const value = await check();
+    if (value) return value;
+    await wait(150);
+  }
+  throw new Error(reason);
+}
+
+// Each client uses a different JSON-lines protocol. Issue one request at a
+// time and ignore asynchronous progress notifications.
+function runtime(command, args, options) {
+  const child = spawn(command, args, { ...options, stdio: ["pipe", "pipe", "inherit"] });
+  const closed = once(child, "close");
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  function send(message) { child.stdin.write(JSON.stringify(message) + "\n"); }
+  async function receive(matches) {
+    while (true) {
+      const { value, done } = await lines.next();
+      if (done) throw new Error(path.basename(command) + " stopped before replying");
+      const message = JSON.parse(value);
+      if (matches(message)) return message;
+    }
+  }
+  let sequence = 0;
+  return {
+    send,
+    async rpc(method, params) {
+      const id = ++sequence;
+      send({ id, method, params });
+      const reply = await receive(m => m.id === id);
+      if (reply.error) throw new Error(method + ": " + reply.error.message);
+      return reply.result;
+    },
+    async control(subtype) {
+      const request_id = String(++sequence);
+      send({ type: "control_request", request_id, request: { subtype } });
+      const reply = await receive(m => m.type === "control_response" && m.response.request_id === request_id);
+      assert.equal(reply.response.subtype, "success", reply.response.error);
+      return reply.response.response;
+    },
+    async close() {
+      child.stdin.end();
+      const timer = setTimeout(() => child.kill(), 2000);
+      try { await closed; } finally { clearTimeout(timer); }
+    }
+  };
+}
+
+test("desktop coding runtimes share the companion's GM session", { timeout: 45000 }, async t => {
+  const [codex, claude] = [process.env.CHATGPT_CODEX, process.env.CLAUDE_CODE];
+  assert.ok(codex && claude && path.isAbsolute(codex) && path.isAbsolute(claude),
+    "Set CHATGPT_CODEX and CLAUDE_CODE to the absolute paths of the desktop runtimes.");
+  const home = await realpath(await mkdtemp(path.join(tmpdir(), "concordium-desktop-")));
+  const env = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: home,
+    CODEX_HOME: path.join(home, ".codex"), CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
+  const opts = { env, cwd: home };
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { ...opts, encoding: "utf8", timeout: 5000 });
+  const status = () => JSON.parse(run("status"));
+  const clients = new Set();
+  t.after(async () => {
+    await Promise.allSettled([...clients].map(c => c.close()));
+    try { run("stop"); } finally { await rm(home, { recursive: true, force: true }); }
+  });
+  await mkdir(env.CODEX_HOME);
+  await mkdir(env.CLAUDE_CONFIG_DIR);
+  run("configure", "--origin", origin, "--idle-timeout", "2s");
+  const settings = JSON.parse(execFileSync(path.resolve("dist/companion-check"),
+    [run("client-config"), "--client-settings"], opts));
+  // Keep any model preconnect attempted during thread startup on loopback.
+  await writeFile(path.join(env.CODEX_HOME, "config.toml"), `model_provider = "offline"
+[model_providers.offline]
+name = "Offline"
+base_url = "http://127.0.0.1:1"
+wire_api = "responses"
+${settings.chatgpt}
+`);
+  const config = path.join(home, "claude_desktop_config.json");
+  await writeFile(config, settings.claude);
+  // Use a free port so this check can run while the GM uses the normal one.
+  const hold = spawn(process.execPath, [cli, "keep-alive", "--port", "0"], opts);
+  const released = once(hold, "close");
+  t.after(() => hold.stdin.end());
+  const server = await until(() => { const s = status(); return s.running && s; }, "Server did not start");
+  assert.equal(server.http, false);
+  const gm = await openGMTab(t, "127.0.0.1:" + server.port);
+
+  const chat = runtime(codex, ["app-server"], opts);
+  clients.add(chat);
+  await chat.rpc("initialize", { clientInfo: { name: "concordium-check", version: "1" },
+    capabilities: { experimentalApi: true } });
+  chat.send({ method: "initialized" });
+  const { thread } = await chat.rpc("thread/start", { ephemeral: true, cwd: home, sandbox: "read-only" });
+  const threadId = thread.id;
+  const call = (tool, args = {}) => chat.rpc("mcpServer/tool/call", {
+    threadId, server: "concordium", tool, arguments: args
+  });
+  const list = await chat.rpc("mcpServerStatus/list", { threadId, serverName: "concordium" });
+  assert.equal(list.data.length, 1);
+  assert.ok(list.data[0].tools.describe_capabilities);
+  const world = (await call("describe_capabilities")).structuredContent;
+  assert.equal(world.world, "test-world");
+  assert.equal(world.system, "dnd5e");
+  assert.equal(world.bridgeProtocol, server.bridge.protocol);
+  const skill = "concordium-session/SKILL.md";
+  const resource = await chat.rpc("mcpServer/resource/read", {
+    threadId, server: "concordium", uri: "concordium://skills/" + skill
+  });
+  assert.equal(resource.contents[0].text, await readFile(path.join("skills", skill), "utf8"));
+
+  const code = runtime(claude, ["--bare", "-p", "--verbose", "--input-format", "stream-json",
+    "--output-format", "stream-json", "--strict-mcp-config", "--mcp-config", config,
+    "--no-session-persistence"], opts);
+  clients.add(code);
+  await code.control("initialize");
+  await until(async () => {
+    const { mcpServers } = await code.control("mcp_status");
+    const matches = mcpServers.filter(s => s.name === "concordium");
+    assert.equal(matches.length, 1);
+    return matches[0].status === "connected" && matches[0].tools?.some(t => t.name === "describe_capabilities");
+  }, "Claude Code did not discover Concordium");
+  hold.stdin.end();
+  await released;
+  const shared = status();
+  assert.equal(shared.pid, server.pid);
+  assert.equal(shared.activity.stdio, 2);
+  assert.equal(shared.activity.gm, 1);
+  assert.deepEqual((await call("describe_capabilities")).structuredContent, world);
+  await code.close();
+  clients.delete(code);
+  await until(() => status().activity.stdio === 1, "Claude did not release its session");
+  assert.equal((await call("read_journal_title")).structuredContent.journal.title, gm.entry.name);
+  await gm.disconnect();
+  assert.equal((await call("describe_capabilities")).isError, true);
+  assert.equal((await call("campaign_context", { campaign: "Harbor" })).structuredContent.campaign, "Harbor");
+  await chat.close();
+  clients.delete(chat);
+  await until(() => !status().running, "Server did not stop after idle timeout");
+});

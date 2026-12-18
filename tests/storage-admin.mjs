@@ -6,7 +6,6 @@ import path from "node:path";
 import { S3Client } from "@aws-sdk/client-s3";
 import { IAMClient } from "@aws-sdk/client-iam";
 import { main, check } from "../dist/server/storage-admin.js";
-import { admin } from "../scripts/storage-admin.mjs";
 
 const runtime = {
   provider: "s3",
@@ -136,11 +135,6 @@ for (const provider of ["aws", "spaces"])
     assert.deepEqual(rotated.storage.Other, sibling);
     assert.equal((await stat(config)).mode & 0o777, 0o600);
     assert.doesNotMatch(printed.join(" "), /admin-secret|admin-token|runtime-secret|runtime-id/);
-    await admin(["check-write", "Harbor"], config, (_, args) => {
-      assert(args.includes(dir + ":/settings:ro"));
-      assert.equal(args.at(-1), "Harbor");
-      return { status: 0 };
-    });
   });
 
 test("audit distinguishes denial from errors, uses the bucket origin and cleans up only its verified probe", async (t) => {

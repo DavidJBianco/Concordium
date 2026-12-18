@@ -2,9 +2,10 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { isLocalSessionSource } from "../shared/session-sources.mjs";
 
@@ -52,12 +53,18 @@ export async function stageMedia({ files, world, directory, upload, call, report
 }
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    profile: { type: "string" }, target: { type: "string" },
     world: { type: "string" }, directory: { type: "string", default: "" }, upload: { type: "boolean", default: false }
   } });
-  if (!values.world || !positionals.length) throw new Error("Usage: node scripts/stage-media.mjs --world WORLD [--directory SUBFOLDER] [--upload] FILE...");
+  if (!values.world || !positionals.length) throw new Error("Usage: node scripts/stage-media.mjs --world WORLD [--profile PATH] [--target NAME] [--directory SUBFOLDER] [--upload] FILE...");
   const client = new Client({ name: "concordium-media", version: "1" });
   try {
-    await client.connect(new StreamableHTTPClientTransport(new URL("http://127.0.0.1:8765/mcp")));
+    const cli = fileURLToPath(new URL("../dist/server/cli.js", import.meta.url));
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [cli, "stdio", ...(values.profile ? ["--profile", path.resolve(values.profile)] : []),
+        ...(values.target ? ["--target", values.target] : [])]
+    }));
     await stageMedia({ ...values, files: positionals, report: row => console.log(JSON.stringify(row)), call: async (name, args) => {
       const result = await client.callTool({ name, arguments: args });
       if (result.isError) throw new Error(result.content[0].text);

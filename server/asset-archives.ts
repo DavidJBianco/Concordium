@@ -86,19 +86,15 @@ const manifestSchema = z.object({
 });
 type Manifest = z.infer<typeof manifestSchema>;
 export type Selection = { scope: "assets" | "workspace"; file?: string; directory?: string };
-export async function archiveDir(campaign: string) {
-  const root = process.env.CONCORDIUM_BACKUPS;
-  if (!root || !path.isAbsolute(root)) throw new Error("Configure a private CONCORDIUM_BACKUPS directory.");
-  const local = process.env.CONCORDIUM_CAMPAIGN_ROOT;
-  if (local && (root === local || root.startsWith(local + "/")))
-    throw new Error("Keep backups outside the campaign root.");
+export async function archiveDir(root: string, campaign: string) {
+  if (!path.isAbsolute(root)) throw new Error("Use an absolute backup directory.");
   await mkdir(root, { recursive: true, mode: 0o700 });
   const dir = await confined(root, segment(campaign));
   await mkdir(dir, { recursive: true, mode: 0o700 });
   return dir;
 }
-export async function archives(campaign: string) {
-  return (await readdir(await archiveDir(campaign)))
+export async function archives(root: string, campaign: string) {
+  return (await readdir(await archiveDir(root, campaign)))
     .filter((s) => s.endsWith(".zip"))
     .sort()
     .reverse();
@@ -160,13 +156,14 @@ export async function unpack(
   }
 }
 export async function backup(
+  root: string,
   store: Store,
   campaign: string,
   temp: string,
   workspace?: CampaignWorkspace,
   scan?: DependencyScan,
 ) {
-  const dir = await archiveDir(campaign),
+  const dir = await archiveDir(root, campaign),
     created = new Date().toISOString();
   const name = created.replace(/[:.]/g, "-") + "-" + randomUUID() + ".zip";
   const staging = path.join(dir, name + ".partial");
@@ -189,8 +186,7 @@ export async function backup(
         } else {
           const source = await confined(workspace!.root, campaign + "/" + key);
           if (
-            [process.env.CONCORDIUM_CONFIG, process.env.CONCORDIUM_RCLONE_CONFIG].includes(source) ||
-            /(^|\/)(config\.json|rclone\.conf|[^/]+\.(pem|key|bak)|worlds|backups)(\/|$)/i.test(key)
+            /(^|\/)(config\.json|[^/]+\.(conf|pem|key|bak)|worlds|backups)(\/|$)/i.test(key)
           ) {
             manifest.omissions.push(scope + "/" + key);
             continue;

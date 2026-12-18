@@ -15,7 +15,7 @@ Prioritize GM tasks, then player benefit. A workflow can justify its own tool wh
 ## Put code in the right layer
 
 - `shared/` defines command schemas and types used on both sides of the bridge.
-- `server/` handles the MCP interface, transport, and orchestration. The server runs locally in Docker and accepts the connection initiated by the GM tab.
+- `server/` handles the MCP interface, transport, and orchestration. The server runs locally on the GM’s computer and accepts the connection initiated by the GM tab.
 - `module/` calls Foundry APIs through the GM session. Prefer documented APIs for the supported Foundry version. Guard system-specific behavior by the active game system and use its native rules for operations such as D&D5e damage and healing.
 
 ## Preserve GM intent

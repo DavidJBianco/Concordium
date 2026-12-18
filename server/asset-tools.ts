@@ -1,3 +1,4 @@
+import type { IdleShutdown } from "./idle.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { randomUUID, createHash } from "node:crypto";
 import { copyFile, constants, mkdtemp, rm, stat } from "node:fs/promises";
@@ -84,14 +85,15 @@ class Context {
   config: StorageConfig;
   constructor(
     readonly bridge: FoundryBridge,
-    readonly ws: CampaignWorkspace | undefined,
-    storage: Record<string, StorageConfig>,
+    readonly backups: string,
+    readonly ws: CampaignWorkspace,
     campaign?: string,
     readonly signal?: AbortSignal,
     readonly progress?: (progress: number, total: number, message: string) => Promise<void>,
   ) {
     const bound = targetContext.getStore()?.campaign;
     if (bound && campaign && campaign !== bound) throw new Error("Wrong campaign for this endpoint");
+    const storage = ws.config.storage;
     const names = Object.keys(storage);
     if (!bound && !campaign && names.length > 1)
       throw new Error("Specify the campaign for this asset library.");
@@ -100,13 +102,13 @@ class Context {
   }
   async connect() {
     const gm = (this.gm ??= await GM.connect(this.bridge));
-    const targets = Object.values(this.ws?.config.targets ?? {}).filter((t) => t.campaign === this.campaign);
+    const targets = Object.values(this.ws.config.targets).filter((t) => t.campaign === this.campaign);
     if (
       targets.length &&
       !targets.some(
         (t) =>
           t.world === gm.world &&
-          t.origin === (targetContext.getStore()?.origin ?? process.env.FOUNDRY_ORIGIN),
+          t.origin === (targetContext.getStore()?.origin ?? this.bridge.defaultOrigin),
       )
     )
       throw new Error("Connect the configured campaign world.");
@@ -121,8 +123,7 @@ class Context {
     return token(targetContext.getStore(), this.campaign, this.gm?.world, this.gm?.session);
   }
   async local(key: string, parents = false) {
-    const ws = required(this.ws, "Mount a campaign workspace or choose the browser.");
-    return confined(ws.root, this.campaign + "/" + key, parents);
+    return confined(this.ws.root, this.campaign + "/" + key, parents);
   }
   async scan(source?: string, replacements?: Record<string, string>, packs?: string[], scene?: string) {
     const gm = await this.connect();
@@ -295,6 +296,10 @@ const manageSchema = base.extend({
 async function manage(c: Context, i: z.infer<typeof manageSchema>, dir: string) {
   const store = await c.store();
   const op = i.operation;
+  if (op === "move" || op === "rename") {
+    await c.connect();
+    c.bridge.require?.("asset_scan", "asset_repair");
+  }
   if (op === "capabilities") {
     let pickerAccess = "connected";
     if (c.config.provider === "s3") {
@@ -315,7 +320,7 @@ async function manage(c: Context, i: z.infer<typeof manageSchema>, dir: string) 
       provider: c.config.provider,
       root: store.root,
       world: c.gm?.world,
-      workspace: !!c.ws,
+      workspace: true,
       delete: !!store.remove,
       versioning: await store.versioning(),
       warnBytes: c.config.warnBytes,
@@ -449,6 +454,8 @@ async function references(c: Context, i: z.infer<typeof refsSchema>) {
   if (i.operation === "scan")
     return c.scan(required(i.source, "Specify the exact asset reference"), undefined, i.packs);
   if (i.operation === "preview") {
+    await c.connect();
+    c.bridge.require?.("asset_scan", "asset_repair");
     const store = await c.store();
     const info = required(
       (await store.info(assetPath(required(i.destination, "Specify the destination path")))) ?? undefined,
@@ -456,8 +463,9 @@ async function references(c: Context, i: z.infer<typeof refsSchema>) {
     );
     return prepare(c, { [required(i.source, "Specify the original reference")]: info.reference }, i.packs);
   }
-  const gm = await c.connect(),
-    id = required(i.review, "Preview first.");
+  const gm = await c.connect();
+  c.bridge.require?.("asset_scan", "asset_repair");
+  const id = required(i.review, "Preview first.");
   const state = required(pending.get(id), "Review expired. Rescan first.");
   if (state.scope !== c.scope() || Date.now() > state.expires)
     throw new Error("Review expired or target changed.");
@@ -479,8 +487,9 @@ const migrateSchema = base.extend({
 });
 async function migrate(c: Context, i: z.infer<typeof migrateSchema>, dir: string) {
   if (c.config.provider !== "s3") throw new Error("Choose a configured S3 campaign.");
-  const gm = await c.connect(),
-    src = new Picker(gm, c.config, true),
+  const gm = await c.connect();
+  c.bridge.require?.("asset_scan", "asset_repair");
+  const src = new Picker(gm, c.config, true),
     store = await c.store();
   const found = i.scene ? await c.scan(undefined, undefined, undefined, i.scene) : undefined;
   const paths = [...new Set([...(i.paths ?? []), ...((found?.sceneAssets ?? []) as string[])])];
@@ -589,7 +598,7 @@ const restoreSchema = base.extend({
 async function restore(c: Context, i: z.infer<typeof restoreSchema>, dir: string) {
   const local = i.scope === "workspace";
   const store = local ? undefined : await c.store();
-  const archive = await confined(await archiveDir(c.campaign), segment(i.archive));
+  const archive = await confined(await archiveDir(c.backups, c.campaign), segment(i.archive));
   const { manifest, files } = await unpack(archive, c.campaign, dir, i, c.config.maxBytes);
   async function inspect(key: string) {
     if (store) return existing(store, key, dir);
@@ -631,6 +640,9 @@ async function restore(c: Context, i: z.infer<typeof restoreSchema>, dir: string
       omissions: manifest.omissions,
       destination: store?.root ?? "local workspace",
     };
+  if (store instanceof Picker && steps.some((step, index) =>
+    files[index].reference && files[index].reference !== encodeURI(store.root + step.dest)))
+    c.bridge.require?.("asset_scan", "asset_repair");
   const expected = new Map<string, string>();
   const replacements: Record<string, string> = {},
     results = [];
@@ -675,7 +687,7 @@ const backupSchema = base.extend({
   packs: z.array(name).optional(),
 });
 async function archive(c: Context, i: z.infer<typeof backupSchema>, dir: string) {
-  if (i.operation === "list") return { archives: await archives(c.campaign) };
+  if (i.operation === "list") return { archives: await archives(c.backups, c.campaign) };
   if (i.operation === "create") {
     const store = await c.store();
     let scan: DependencyScan | undefined;
@@ -692,15 +704,16 @@ async function archive(c: Context, i: z.infer<typeof backupSchema>, dir: string)
       /* Archive a standalone bucket even if world inspection is unavailable. */
     }
     return backup(
+      c.backups,
       store,
       c.campaign,
       dir,
-      i.includeWorkspace ? required(c.ws, "Mount the workspace first.") : undefined,
+      i.includeWorkspace ? c.ws : undefined,
       scan,
     );
   }
   const name = segment(required(i.archive, "Specify an archive"));
-  const file = await confined(await archiveDir(c.campaign), name);
+  const file = await confined(await archiveDir(c.backups, c.campaign), name);
   const { manifest } = await unpack(file, c.campaign, dir);
   if (i.operation === "verify") return { verified: true, manifest, sha256: await digest(file) };
   if (manifest.files.some((f) => f.scope === "workspace"))
@@ -711,8 +724,11 @@ async function archive(c: Context, i: z.infer<typeof backupSchema>, dir: string)
 export function registerAssetTools(
   server: McpServer,
   bridge: FoundryBridge,
-  ws?: CampaignWorkspace,
-  storage = ws?.config.storage ?? {},
+  { backups, idle, workspace: ws }: {
+    idle?: IdleShutdown;
+    backups: string;
+    workspace: CampaignWorkspace;
+  },
 ) {
   function tool<S extends z.ZodObject>(
     name: string,
@@ -730,8 +746,8 @@ export function registerAssetTools(
           const progressToken = req?._meta?.progressToken;
           const c = new Context(
             bridge,
+            backups,
             ws,
-            storage,
             (i as { campaign?: string }).campaign,
             req?.signal,
             async (progress, total, message) => {
@@ -744,7 +760,8 @@ export function registerAssetTools(
                   .catch(() => {});
             },
           );
-          const result = await scratch((dir) => execute(c, i, dir));
+          const run = () => scratch((dir) => execute(c, i, dir));
+          const result = await (idle ? idle.track(run) : run());
           return {
             content: [{ type: "text" as const, text: JSON.stringify(result) }],
             structuredContent: result as Record<string, unknown>,
@@ -768,7 +785,7 @@ export function registerAssetTools(
   );
   tool(
     "upload_campaign_asset",
-    "Upload a mounted localPath or omit it to request a GM file selection for a destination. Poll with requestId. On conflict ask before passing review, choose a new name or skip.",
+    "Upload a workspace localPath or omit it to request a GM file selection for a destination. Poll with requestId. On conflict ask before passing review, choose a new name or skip.",
     uploadSchema,
     uploadInput,
   );

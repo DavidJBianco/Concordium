@@ -1,0 +1,237 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { connectGM, origin } from "./helpers/native.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const run = promisify(execFile);
+const sessionSkill = "skills/concordium-session/SKILL.md";
+
+async function fixture(t) {
+  const home = await realpath(await mkdtemp(path.join(tmpdir(), "concordium-clients-")));
+  const env = { HOME: home, PATH: process.env.PATH };
+  const clients = [];
+  const trees = [];
+  t.after(async () => {
+    await Promise.allSettled(clients.map(client => client.close()));
+    for (const tree of trees) {
+      await tree.call("stop").catch(() => {});
+      await tree.call("stop", "--profile", path.join(home, "shared")).catch(() => {});
+    }
+    await rm(home, { recursive: true, force: true });
+  });
+
+  async function tree(label) {
+    const directory = path.join(home, label);
+    for (const sub of ["dist/server", "dist/shared", "skills"])
+      await cp(path.join(root, sub), path.join(directory, sub), { recursive: true });
+    await cp(path.join(root, "package.json"), path.join(directory, "package.json"));
+    await symlink(path.join(root, "node_modules"), path.join(directory, "node_modules"));
+    await writeFile(path.join(directory, sessionSkill), "Skill for " + label);
+    await writeFile(path.join(directory, ".env"), "FOUNDRY_ORIGIN=" + origin + "\n");
+    const cli = path.join(directory, "dist/server/cli.js");
+    const call = async (...args) => (await run(process.execPath, [cli, ...args],
+      { cwd: home, env, timeout: 8000 })).stdout;
+    const config = async (...args) => JSON.parse(await call("client-config", "--port", "0", ...args)).mcpServers.concordium;
+    const item = { directory, cli, call, config };
+    trees.push(item);
+    return item;
+  }
+
+  async function connect(registration) {
+    const client = new Client({ name: "checkout-test", version: "1" });
+    clients.push(client);
+    await client.connect(new StdioClientTransport({ ...registration, env, cwd: home }));
+    return client;
+  }
+
+  return { home, tree, connect };
+}
+
+test("simultaneous stdio starts share a persistent GM session and bind each named target", { timeout: 30000 }, async t => {
+  const { tree, connect } = await fixture(t);
+  const a = await tree("checkout A");
+  const profile = JSON.parse(await a.call("status")).profile;
+  await a.call("setup");
+  const settings = JSON.parse(await readFile(path.join(profile, "config.json")));
+  settings.targets = {
+    live: { origin, world: "live", campaign: "Harbor" },
+    rehearsal: { origin, world: "sandbox", campaign: "Practice" }
+  };
+  await writeFile(path.join(profile, "config.json"), JSON.stringify(settings));
+  const config = await a.config("--target", "live");
+  const practice = await a.config("--target", "rehearsal");
+  const [first, second, other] = await Promise.all([connect(config), connect(config), connect(practice)]);
+  const { port, pid, http, bridge } = JSON.parse(await a.call("status"));
+  assert.equal(http, false);
+  assert.equal((await stat(path.join(profile, "server.log"))).mode & 0o777, 0o600);
+  assert.match(first.getInstructions(), /Selected campaign: Harbor/);
+  assert.match(other.getInstructions(), /Selected campaign: Practice/);
+  const context = client => client.callTool({ name: "campaign_context", arguments: { campaign: "Harbor" } });
+  assert.equal((await context(first)).structuredContent.campaign, "Harbor");
+  assert.equal((await context(other)).isError, true);
+  const gm = await connectGM("127.0.0.1:" + port, { environment: bridge.environment, world: "live" });
+  t.after(() => gm.terminate());
+  gm.on("message", raw => {
+    const { id, action } = JSON.parse(raw);
+    assert.equal(action, "describe_capabilities");
+    gm.send(JSON.stringify({ id, result: { data: { world: "live" } } }));
+  });
+  const world = client => client.callTool({ name: "describe_capabilities", arguments: {} });
+  assert.equal((await world(first)).structuredContent.world, "live");
+  assert.match((await world(other)).content[0].text, /different world/);
+  await first.close();
+  assert.equal((await world(second)).structuredContent.world, "live");
+  await Promise.all([second.close(), other.close()]);
+  const reconnected = await connect(config);
+  assert.equal((await world(reconnected)).structuredContent.world, "live");
+  assert.equal(JSON.parse(await a.call("status")).pid, pid);
+  await assert.rejects(a.call("stdio", "--target", "unknown"), /Unknown target/);
+  await assert.rejects(a.call("stdio", "--http"), /options differ/);
+  await assert.rejects(a.call("stdio", "--origin", "https://other.example"), /options differ/);
+  await assert.rejects(a.call("stdio", "--storage-only"), /retired/);
+  await assert.rejects(a.call("stdio", "--idle-timeout", "1h"), /options differ/);
+  await a.call("stop");
+  assert.equal(JSON.parse(await a.call("status")).running, false);
+});
+
+test("independent trees cannot attach, stop, reuse registrations or mix skills even with a shared profile", { timeout: 30000 }, async t => {
+  const { home, tree, connect } = await fixture(t);
+  const a = await tree("checkout A");
+  const b = await tree("checkout B");
+  const profile = ["--profile", path.join(home, "shared")];
+  const aConfig = await a.config(...profile, "--http");
+  const client = await connect(aConfig);
+  const skill = async client => (await client.readResource({ uri: "concordium://" + sessionSkill })).contents[0].text;
+  assert.equal(await skill(client), "Skill for checkout A");
+  const status = JSON.parse(await a.call("status", ...profile));
+  const token = (await readFile(status.tokenFile, "utf8")).trim();
+  await assert.rejects(b.call("stdio", "--port", "0"), /Another checkout/);
+  await assert.rejects(b.call("stdio", ...profile), /Another checkout/);
+  await assert.rejects(a.call("stdio"), /Another checkout/);
+  await assert.rejects(b.call("stop", ...profile), /Another checkout/);
+  await assert.rejects(b.call("serve", "--port", "0"), /Another Concordium server/);
+  await assert.rejects(b.call(...aConfig.args.slice(1)), /Stale registration/);
+  assert.equal(JSON.parse(await a.call("status", ...profile)).pid, status.pid);
+  assert.equal(await skill(client), "Skill for checkout A");
+  await writeFile(path.join(a.directory, sessionSkill), "changed");
+  await assert.rejects(a.call("stdio", ...profile), /skills have changed/);
+  assert.equal(await skill(client), "Skill for checkout A");
+  await a.call("stop", ...profile);
+  await assert.rejects(b.call(...aConfig.args.slice(1)), /Stale registration/);
+  const second = await connect(await b.config(...profile, "--http"));
+  assert.equal(await skill(second), "Skill for checkout B");
+  const { port } = JSON.parse(await b.call("status", ...profile));
+  const response = await fetch("http://127.0.0.1:" + port + "/mcp", { headers: { Authorization: "Bearer " + token } });
+  assert.equal(response.status, 401);
+  await b.call("stop", ...profile);
+  await rename(path.join(a.directory, "skills"), path.join(a.directory, "previous"));
+  await symlink(path.join(b.directory, "skills"), path.join(a.directory, "skills"));
+  await assert.rejects(a.call("stdio"), /regular file in this checkout/);
+});
+
+test("a crashed background server releases its lock and stdio recovers its stale socket", { timeout: 20000 }, async t => {
+  const { tree, connect } = await fixture(t);
+  const a = await tree("crash recovery");
+  const config = await a.config();
+  const client = await connect(config);
+  const { pid } = JSON.parse(await a.call("status"));
+  await client.close();
+  process.kill(pid, "SIGKILL");
+  for (let i = 0; i < 40 && JSON.parse(await a.call("status")).running; i++) await wait(25);
+  const replacement = await connect(config);
+  assert.notEqual(JSON.parse(await a.call("status")).pid, pid);
+  assert.ok((await replacement.listTools()).tools.length);
+});
+
+test("startup errors leave stdout clean and replacing a checkout invalidates the saved registration", async t => {
+  const { tree, connect } = await fixture(t);
+  const original = await tree("replacement");
+  const saved = await original.config();
+  await writeFile(path.join(original.directory, ".env"), "");
+  await assert.rejects(original.call(...saved.args.slice(1)), error => {
+    assert.equal(error.stdout, "");
+    assert.match(error.stderr, /FOUNDRY_ORIGIN/);
+    return true;
+  });
+  assert.equal(JSON.parse(await original.call("status")).running, false);
+  await rename(original.directory, original.directory + "-old");
+  const replacement = await tree("replacement");
+  await assert.rejects(replacement.call(...saved.args.slice(1)), /Stale registration/);
+  const client = await connect(await replacement.config());
+  assert.ok((await client.listResources()).resources.some(r => r.uri === "concordium://" + sessionSkill));
+});
+
+test("a configured idle timeout releases the active environment and can be overridden by a registration", { timeout: 20000 }, async t => {
+  const { tree, connect } = await fixture(t);
+  const a = await tree("idle A");
+  const b = await tree("idle B");
+  const status = async () => JSON.parse(await a.call("status"));
+  const first = await connect(await a.config());
+  const initial = await status();
+  await assert.rejects(a.call("workspace", "reset"), /Stop the active/);
+  assert.equal(initial.idleTimeoutMs, 300000);
+  assert.equal(initial.idleShutdownAt, null);
+  const note = { campaign: "Test", path: "hello.md", text: "Test workspace" };
+  const result = await first.callTool({ name: "write_campaign_text", arguments: note });
+  assert.ok(!result.isError);
+  assert.equal(await readFile(path.join(initial.campaignRoot, "Test/hello.md"), "utf8"), note.text);
+  await first.close();
+  await a.call("stop");
+  const file = path.join(initial.profile, "config.json");
+  const settings = JSON.parse(await readFile(file));
+  await writeFile(file, JSON.stringify({ ...settings, idleTimeout: "1s" }));
+  const client = await connect(await a.config());
+  assert.equal((await status()).idleTimeoutMs, 1000);
+  await wait(1200);
+  assert.equal((await status()).activity.stdio, 1);
+  await client.close();
+  const idle = await status();
+  assert.ok(idle.idleShutdownAt);
+  await wait(200);
+  assert.equal((await status()).idleShutdownAt, idle.idleShutdownAt);
+  await wait(1000);
+  assert.equal((await status()).running, false);
+  const other = await connect(await b.config("--idle-timeout", "2m"));
+  assert.equal(JSON.parse(await b.call("status")).idleTimeoutMs, 120000);
+  await other.close();
+  await b.call("stop");
+  const restarted = await connect(await a.config("--idle-timeout", "1h"));
+  assert.equal((await status()).idleTimeoutMs, 3600000);
+  assert.equal(JSON.parse(await readFile(file)).idleTimeout, "1s");
+  await restarted.close();
+});
+
+test("a custom campaign folder belongs to the selecting checkout across launches", { timeout: 15000 }, async t => {
+  const { tree, connect, home } = await fixture(t);
+  const a = await tree("source A");
+  const b = await tree("source B");
+  const standard = path.join(home, "Documents", "Concordium", "Campaigns");
+  const custom = path.join(home, "My test campaigns");
+  await mkdir(custom);
+  const registration = await a.config();
+  await a.call("workspace", "use", custom);
+  const first = await connect(registration);
+  const aStatus = JSON.parse(await a.call("status"));
+  assert.equal(aStatus.campaignRoot, custom);
+  await first.close();
+  await a.call("stop");
+  const second = await connect(await b.config());
+  const bStatus = JSON.parse(await b.call("status"));
+  assert.equal(bStatus.campaignRoot, standard);
+  assert.notEqual(aStatus.profile, bStatus.profile);
+  await second.close();
+  await b.call("stop");
+  const again = await connect(registration);
+  assert.equal(JSON.parse(await a.call("status")).campaignRoot, custom);
+  await again.close();
+});

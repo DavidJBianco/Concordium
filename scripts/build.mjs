@@ -1,0 +1,46 @@
+import { treeId } from "../dist/server/environment.js";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { ZipFile } from "yazl";
+
+const moduleDir = new URL("../dist/module/", import.meta.url);
+await mkdir(moduleDir, { recursive: true });
+await copyFile(new URL("../module/module.json", import.meta.url), new URL("module.json", moduleDir));
+await copyFile(new URL("../module/setup.html", import.meta.url), new URL("setup.html", moduleDir));
+await copyFile(new URL("../LICENSE", import.meta.url), new URL("LICENSE", moduleDir));
+
+const { version, compatibility } = JSON.parse(await readFile(new URL("module.json", moduleDir), "utf8"));
+const contract = await readFile(new URL("../shared/bridge-protocol.js", moduleDir), "utf8");
+await writeFile(new URL("build-info.js", moduleDir), contract +
+  `\nexport const version = ${JSON.stringify(version)}, environment = ${JSON.stringify(await treeId())};\n`);
+
+if (process.argv.includes("--companion")) {
+  const contents = new URL("../Concordium.app/Contents/", moduleDir);
+  const app = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const template = await readFile(new URL("../companion/macos/Info.plist", import.meta.url), "utf8");
+  const license = await readFile(new URL("LICENSE", moduleDir), "utf8");
+  const notice = license.match(/^Copyright \(c\) (.+)$/m)?.[1];
+  if (!notice) throw new Error("Missing copyright notice in LICENSE.");
+  const { minimum, maximum } = compatibility;
+  const supported = minimum === maximum ? minimum : minimum + "–" + maximum;
+  await mkdir(new URL("MacOS/", contents), { recursive: true });
+  await mkdir(new URL("Resources/", contents), { recursive: true });
+  await copyFile(new URL("LICENSE", moduleDir), new URL("Resources/LICENSE.txt", contents));
+  await writeFile(new URL("Info.plist", contents),
+    template.replaceAll("@VERSION@", app.version).replace("@FOUNDRY@", supported)
+      .replace("@COPYRIGHT@", "© " + notice.replaceAll("&", "&amp;").replaceAll("<", "&lt;")));
+}
+
+if (process.argv.includes("--package")) {
+  const zip = new ZipFile();
+  // Only package current source entries, even after a file was renamed or removed.
+  const sources = await readdir(new URL("../module/", import.meta.url));
+  const files = sources.filter(name => name.endsWith(".ts") && !name.endsWith(".d.ts"))
+    .map(name => name.slice(0, -3) + ".js");
+  for (const name of ["module.json", "LICENSE", "setup.html", "build-info.js", ...files.sort()]) {
+    zip.addFile(new URL(name, moduleDir), name);
+  }
+  zip.end();
+  await pipeline(zip.outputStream, createWriteStream(new URL("../concordium.zip", moduleDir)));
+}

@@ -1,5 +1,6 @@
 // Explicit, short-lived administrative entry point. Never imported by the MCP server.
-import { readFile, stat, writeFile, rename } from "node:fs/promises";
+import { writeFile, rename } from "node:fs/promises";
+import { readPrivate } from "./profile.js";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -81,10 +82,6 @@ export function policies(c: S3Config) {
       ],
     },
   };
-}
-async function readPrivate(file: string) {
-  if ((await stat(file)).mode & 0o077) throw new Error("Expected owner-only file");
-  return JSON.parse(await readFile(file, "utf8"));
 }
 async function absent<T>(p: Promise<T>, name: string) {
   try {
@@ -194,7 +191,7 @@ export async function check(c: S3Config, probe = false) {
   };
 }
 export async function main([mode, configFile, requestFile]: string[]) {
-  const config = await readPrivate(configFile);
+  const config = JSON.parse(await readPrivate(configFile));
   const existing = validateConfig(config);
   if (mode === "check" || mode === "check-write") {
     const c = existing.storage[segment(requestFile)];
@@ -203,7 +200,7 @@ export async function main([mode, configFile, requestFile]: string[]) {
     return;
   }
   if (!["plan", "apply", "rotate"].includes(mode)) throw new Error("Expected plan, apply, rotate or check.");
-  const r = request.parse(await readPrivate(requestFile));
+  const r = request.parse(JSON.parse(await readPrivate(requestFile)));
   const name = segment(r.campaign);
   if (["__proto__", "constructor", "prototype"].includes(name)) throw new Error("Invalid campaign");
   const spaces = r.provider === "spaces";
@@ -367,18 +364,5 @@ export async function main([mode, configFile, requestFile]: string[]) {
   const tmp = configFile + "." + randomUUID();
   await writeFile(tmp, JSON.stringify(config, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   await rename(tmp, configFile);
-  console.log("Runtime key saved. Remount config, verify access, then retire any superseded key.");
+  console.log("Runtime key saved. Restart the server, verify access, then retire any superseded key.");
 }
-if (import.meta.main)
-  main(process.argv.slice(2)).catch((e) => {
-    console.error(
-      "Storage administration failed.",
-      e?.$metadata?.httpStatusCode ?? "",
-      e instanceof z.ZodError
-        ? e.issues.map((i) => i.path.join("."))
-        : e?.constructor === Error && !e?.cause
-          ? e.message
-          : e?.name,
-    );
-    process.exitCode = 1;
-  });

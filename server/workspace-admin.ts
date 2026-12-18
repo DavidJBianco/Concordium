@@ -1,0 +1,138 @@
+import { randomUUID } from "node:crypto";
+import { constants, copyFile, lstat, mkdir, readdir, realpath, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { missing, validateConfig } from "./campaign-paths.js";
+import { configFile, contains, defaultCampaignRoot, readPrivate, setup, workspacePath } from "./profile.js";
+
+async function current(profile: string) {
+  const raw = await readPrivate(configFile(profile)).catch(error => {
+    if (!missing(error)) throw error;
+  });
+  if (raw === undefined) return;
+  const config = JSON.parse(raw);
+  const { campaignRoot } = validateConfig(config);
+  if (!path.isAbsolute(campaignRoot)) throw new Error("Use an absolute campaign root.");
+  return { raw, config, campaignRoot };
+}
+
+export async function workspaceInfo(profile: string) {
+  const saved = await current(profile);
+  const defaultRoot = await defaultCampaignRoot(profile);
+  return { configFile: configFile(profile), configured: !!saved, defaultRoot,
+    campaignRoot: saved?.campaignRoot ?? defaultRoot };
+}
+
+// Inventory the entire collection, including hidden files and empty directories.
+// A link could point outside the collection. Never follow it during a move.
+async function inventory(root: string) {
+  const { digest } = await import("./asset-store.js");
+  const entries = new Map<string, string | null>();
+  async function visit(folder: string) {
+    for (const item of await readdir(path.join(root, folder), { withFileTypes: true })) {
+      const name = path.join(folder, item.name);
+      if (item.isDirectory()) {
+        entries.set(name, null);
+        await visit(name);
+      } else if (item.isFile()) {
+        entries.set(name, await digest(path.join(root, name)));
+      } else throw new Error("Cannot move links or special files: " + name);
+    }
+  }
+  await visit("");
+  return entries;
+}
+
+async function copyWorkspace(source: string, destination: string) {
+  const entries = await inventory(source);
+  await mkdir(destination, { mode: 0o700 });
+  for (const [name, hash] of entries) {
+    const output = path.join(destination, name);
+    if (hash === null) await mkdir(output, { mode: 0o700 });
+    else await copyFile(path.join(source, name), output, constants.COPYFILE_EXCL);
+  }
+  for (const folder of [destination, source]) {
+    const actual = await inventory(folder);
+    if (actual.size !== entries.size || [...entries].some(([name, hash]) => actual.get(name) !== hash))
+      throw new Error("Workspace verification failed. Original files and settings are unchanged.");
+  }
+  return async () => {
+    // A writer may still have edited the source since verification. Remove only
+    // files still identical to the verified copies, and only empty directories.
+    const { digest } = await import("./asset-store.js");
+    for (const [name, hash] of [...entries].reverse()) {
+      const file = path.join(source, name);
+      const copy = path.join(destination, name);
+      if (await realpath(file) !== file || await realpath(copy) !== copy) throw new Error("Path changed.");
+      if (hash === null) await rmdir(file);
+      else {
+        if (await digest(file) !== hash || await digest(copy) !== hash) throw new Error("File changed.");
+        await unlink(file);
+      }
+    }
+    await rmdir(source);
+  };
+}
+
+// The caller holds the server lock until the config switch and cleanup finish.
+export async function changeWorkspace(profile: string, action: "use" | "move" | "reset", folder?: string) {
+  const destination = action === "reset" ? await defaultCampaignRoot(profile) : folder;
+  if (!destination || !path.isAbsolute(destination)) throw new Error("Choose a campaign folder.");
+  const saved = await current(profile);
+  let cleanup;
+  if (action === "move") {
+    if (!saved) throw new Error("Set up a workspace before moving it.");
+    const source = await workspacePath(profile, saved.campaignRoot);
+    if ((await lstat(saved.campaignRoot)).isSymbolicLink()) throw new Error("Cannot move a linked workspace.");
+    const parent = await realpath(path.dirname(destination));
+    const target = path.join(parent, path.basename(destination));
+    if (contains(source, target) || contains(target, source) || contains(profile, target))
+      throw new Error("Choose a new folder outside the workspace and private profile.");
+    cleanup = await copyWorkspace(source, target);
+  } else if (action === "reset") {
+    await mkdir(destination, { recursive: true, mode: 0o700 });
+  }
+  const selected = await workspacePath(profile, destination);
+  if (!saved) {
+    await setup(profile, selected);
+    return workspaceInfo(profile);
+  }
+  await save(profile, saved, { campaignRoot: selected });
+  try { await cleanup?.(); }
+  catch { throw new Error("Switched to the verified copy. Inspect remaining files at " + saved.campaignRoot); }
+  return workspaceInfo(profile);
+}
+
+
+type Preferences = { origin?: string; idleTimeout?: string; http?: boolean };
+async function save(profile: string, saved: NonNullable<Awaited<ReturnType<typeof current>>>,
+  patch: Preferences & { campaignRoot?: string }) {
+  const config = configFile(profile);
+  const temp = config + "." + randomUUID();
+  const updated = { ...saved.config, ...patch };
+  validateConfig(updated);
+  await writeFile(temp, JSON.stringify(updated, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  try {
+    if (await readPrivate(config) !== saved.raw) throw new Error("Settings changed. Check them before retrying.");
+    await rename(temp, config);
+  } catch (error) {
+    await unlink(temp).catch(() => {});
+    throw error;
+  }
+}
+
+export async function configure(profile: string, patch: Preferences) {
+  let saved = await current(profile);
+  if (!saved) {
+    validateConfig({ campaignRoot: await defaultCampaignRoot(profile), ...patch });
+    await setup(profile);
+    saved = await current(profile);
+  }
+  if (!saved) throw new Error("Settings disappeared. Check the profile.");
+  await save(profile, saved, patch);
+}
+
+export async function preferences(profile: string) {
+  const saved = await current(profile);
+  const settings = validateConfig(saved?.config ?? { campaignRoot: await defaultCampaignRoot(profile) });
+  return { origin: settings.origin, idleTimeout: settings.idleTimeout, http: settings.http ?? false };
+}

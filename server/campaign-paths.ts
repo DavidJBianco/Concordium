@@ -3,6 +3,7 @@ import { storageConfig, checkLibraries } from "./storage-config.js";
 import path from "node:path";
 import { lstat, mkdir } from "node:fs/promises";
 import { z } from "zod";
+import { defaultIdleTimeout, idleMilliseconds } from "./idle.js";
 
 export function relative(value: string): string {
   if (!value || value.length > 2048 || value.split("/").some(s =>
@@ -63,35 +64,38 @@ export function filePath(input: Placement) {
     input.source && input.kind !== "source" ? "source" : null, segment(input.filename)].filter(Boolean).join("/");
 }
 
+export function validateOrigin(origin: string) {
+  const url = new URL(origin);
+  if (url.origin !== origin || !(url.protocol === "https:" ||
+    (url.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname))))
+    throw new Error("Use an HTTPS or local loopback HTTP origin without a path or trailing slash.");
+  return origin;
+}
+
 const targetSchema = z.strictObject({
-  campaign: z.string(), origin: z.url(), world: z.string().min(1), remote: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/).optional(),
-  dataRoot: z.string().default(""), directory: z.string().optional()
+  campaign: z.string(), origin: z.url(), world: z.string().min(1)
 });
-const configSchema = z.strictObject({ campaignRoot: z.string().min(1), targets: z.record(z.string(), targetSchema).default({}),
-  storage: z.record(z.string(), storageConfig).default({}),
-  rcloneConfig: z.string().optional() });
-export type Target = z.infer<typeof targetSchema> & { directory: string };
+const configSchema = z.strictObject({
+  campaignRoot: z.string().min(1),
+  origin: z.string().optional(),
+  http: z.boolean().optional(),
+  idleTimeout: z.string().default(defaultIdleTimeout),
+  targets: z.record(z.string(), targetSchema).default({}),
+  storage: z.record(z.string(), storageConfig).default({})
+});
+type Target = z.infer<typeof targetSchema>;
 export function validateConfig(input: unknown) {
   const c = configSchema.parse(input);
+  idleMilliseconds(c.idleTimeout);
+  if (c.origin !== undefined) validateOrigin(c.origin);
   for (const campaign of Object.keys(c.storage)) segment(campaign);
   checkLibraries(c.storage);
   const targets: Record<string, Target> = Object.create(null);
   for (const [name, t] of Object.entries(c.targets)) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name)) throw new Error("Invalid target name.");
-    const url = new URL(t.origin);
-    if (url.origin !== t.origin || !(url.protocol === "https:" ||
-      (url.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname)))) throw new Error("Expected HTTPS or loopback origin.");
+    validateOrigin(t.origin);
     segment(t.campaign);
-    if (t.dataRoot) relative(t.dataRoot);
-    const directory = relative(t.directory ?? t.campaign);
-    if (/^(worlds|modules|systems|config|logs|backups)(\/|$)/i.test(directory)) throw new Error("Choose a separate managed asset directory.");
-    for (const other of Object.values(targets)) {
-      const overlaps = (a: string, b: string) => a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
-      if ((other.origin === t.origin && overlaps(other.directory, directory)) ||
-        (t.remote && other.remote === t.remote && overlaps(path.posix.join(other.dataRoot,other.directory),path.posix.join(t.dataRoot,directory))))
-        throw new Error("Targets must have separate managed directories.");
-    }
-    targets[name] = { ...t, directory };
+    targets[name] = t;
   }
   return { ...c, targets };
 }

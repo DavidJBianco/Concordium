@@ -1,3 +1,5 @@
+import { connectionHelp } from "./setup.js";
+import { bridgePath, environment, features, handshakeTimeout, mismatch, problems, protocol, version } from "./build-info.js";
 import { assetIO, clearTransfers, pickerAccess } from "./asset-io.js";
 import { referenceScan, repair, clearRepairs } from "./references.js";
 import { handlePrep } from "./prep.js";
@@ -34,6 +36,7 @@ declare const game: {
   user: { isGM: boolean };
   version: string;
   world: { id: string };
+  system: { id: string };
   journal: { contents: Journal[]; get(id: string): Journal | undefined };
 };
 declare const ui: { notifications: { info(message: string): void; warn(message: string): void } };
@@ -122,24 +125,55 @@ function toggleConnection() {
 
   let socket: WebSocket;
   try {
-    socket = new WebSocket("ws://127.0.0.1:8765/bridge");
+    socket = new WebSocket("ws://127.0.0.1:8765" + bridgePath);
   } catch {
-    ui.notifications.warn("Concordium: the browser blocked the local WebSocket connection.");
+    connectionHelp("The browser blocked the local WebSocket connection. Check local network permissions.");
     return;
   }
   connection = socket;
-  socket.onopen = () => ui.notifications.info("Concordium connected. Click the plug again to disconnect.");
+  let nonce: string | undefined;
+  let ready = false;
+  let warning: string | undefined;
+  const reject = (issue: keyof typeof problems) => {
+    warning = problems[issue];
+    socket.close(4001, issue);
+  };
+  const timer = setTimeout(() => reject("unknown"), handshakeTimeout + 500);
+  socket.onopen = () => {
+    if (!game.user.isGM) return socket.close(1008);
+    socket.send(JSON.stringify({ type: "hello", environment, protocol, version, features,
+      world: game.world.id, system: game.system.id }));
+  };
   socket.onclose = (event) => {
+    clearTimeout(timer);
     clearTransfers(); clearRepairs();
     connection = undefined;
-    if (event.wasClean && event.code !== 1008) ui.notifications.info("Concordium disconnected.");
-    else ui.notifications.warn("Concordium disconnected. Check Compose, the allowed Foundry origin, browser permissions, and other connected GM tabs.");
+    if (!game.user.isGM) return;
+    if (warning) connectionHelp(warning);
+    else if (event.wasClean && ready) ui.notifications.info("Concordium disconnected.");
+    else connectionHelp("Check your Foundry address in Concordium and allow local network access in your browser. If your AI app is closed, choose Help & Troubleshooting → Start Server in Concordium.");
   };
   socket.onmessage = async (event) => {
+    if (socket !== connection || warning) return;
     if (!game.user.isGM) return socket.close(1008);
     let request: BridgeRequest | null;
     try {
-      request = JSON.parse(event.data);
+      const message = JSON.parse(event.data);
+      if (!ready) {
+        if (message?.type === "reject") return reject(Object.hasOwn(problems, message.issue) ? message.issue : "unknown");
+        if (!nonce) {
+          const issue = mismatch(message, environment, "module");
+          if (issue) return reject(issue);
+          if (message.type !== "welcome" || typeof message.nonce !== "string" || !message.nonce) return reject("unknown");
+          nonce = message.nonce;
+          return socket.send(JSON.stringify({ type: "confirm", nonce }));
+        }
+        if (message?.type !== "ready" || message.nonce !== nonce) return reject("unknown");
+        clearTimeout(timer);
+        ready = true;
+        return ui.notifications.info("Concordium connected. Click the plug again to disconnect.");
+      }
+      request = message;
     } catch {
       return socket.close(1002);
     }

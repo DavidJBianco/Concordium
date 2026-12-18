@@ -226,8 +226,8 @@ export class GM {
     if (!("data" in caps) || !caps.data.isGM || typeof caps.data.world !== "string")
       throw new Error("Expected a connected GM.");
     if (caps.data.assetProtocol !== 1)
-      throw new Error("Install Concordium module 0.2.0 or later and reconnect for asset operations.");
-    return new GM(bridge, caps.data.world, session, caps.data.assetInventory === true);
+      throw new Error("Rebuild and reinstall the Concordium bridge to enable asset transfers.");
+    return new GM(bridge, caps.data.world, session, caps.data.assetInventory === true && (bridge.supports?.("asset_inventory") ?? true));
   }
   async send(command: AssetCommand) {
     const reply = await this.bridge.run(command, this.session);
@@ -279,6 +279,7 @@ export class Picker implements Store {
     readonly config: StorageConfig = { provider: "filepicker" },
     readonly external = false,
   ) {
+    gm.bridge.require?.("asset_io");
     this.root = external ? "" : "campaign-assets-" + gm.world + "/";
   }
   private full(path: string) {

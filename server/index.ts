@@ -1,12 +1,21 @@
+import { validateOrigin } from "./campaign-paths.js";
+import { readFileSync } from "node:fs";
+import { bridgePath } from "../shared/bridge-protocol.js";
+import { Negotiation } from "./negotiation.js";
+import { cli, treeId } from "./environment.js";
 import {registerAssetTools, allowsImage} from "./asset-tools.js";
 import {z} from "zod";
-import { registerCampaignTools, configuredSettings, configuredWorkspace, campaignInstructions } from "./campaign-tools.js";
+import { registerCampaignTools, campaignInstructions } from "./campaign-tools.js";
 import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
 import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
 import { createServer } from "node:http";
 import { createServer as createSocketServer } from "node:net";
-import { stdioSocket } from "./stdio.js";
+import { once } from "node:events";
+import { IdleShutdown } from "./idle.js";
+import { readControl, requestSchema } from "./local.js";
+import type { Bundle } from "./environment.js";
+import type { CampaignWorkspace } from "./campaign-files.js";
 import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
@@ -18,18 +27,22 @@ import { typeInput, findInput, documentInput, actionInput, tableInput, fogInput,
 
 import { browseAssetsInput, assetFolderInput, uploadAssetInput, listPacksInput, searchPackInput, importEntryInput } from "../shared/library.js";
 
-const configuredOrigin = process.env.FOUNDRY_ORIGIN;
-if (!configuredOrigin) throw new Error("Set FOUNDRY_ORIGIN to your Foundry game tab's origin.");
-const site = new URL(configuredOrigin);
-const localHttp = site.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(site.hostname);
-if ((!localHttp && site.protocol !== "https:") || site.origin !== configuredOrigin) {
-  throw new Error("FOUNDRY_ORIGIN must be an HTTPS or local loopback HTTP origin with no path or trailing slash.");
+const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+interface Runtime {
+  origin: string;
+  port: number;
+  backups: string;
+  socketPath: string;
+  bundle: Bundle;
+  environment: string;
+  profile: string;
+  tokenFile?: string;
+  token?: string;
+  idleTimeoutMs: number;
+  workspace: CampaignWorkspace;
 }
-const settings = configuredSettings();
-const workspace = configuredWorkspace(settings);
-const allowedOrigins = new Set([site.origin, ...Object.values(settings?.targets ?? {}).map(target => target.origin)]);
-const bridge = new FoundryBridge(site.origin);
-async function runTool(command: BridgeCommand, markdownResult = false) {
+
+async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownResult = false) {
   try {
     const reply = await bridge.run(command);
     let result: Record<string, unknown> = "data" in reply ? reply.data : reply;
@@ -51,14 +64,19 @@ async function runTool(command: BridgeCommand, markdownResult = false) {
 }
 // Allow one 16 MiB asset after base64 encoding plus its JSON envelope.
 const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
-async function createServerForClient() {
-  const server = new McpServer({ name: "concordium", version: "0.1.0" }, {
+async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, idle: IdleShutdown) {
+  const runTool = (command: BridgeCommand, markdown = false) => idle.track(() => dispatch(bridge, command, markdown));
+  const server = new McpServer({ name: "concordium", version }, {
     instructions: await campaignInstructions(workspace, targetContext.getStore()?.campaign)
   });
-  registerCampaignTools(server, workspace);
-  registerAssetTools(server,bridge,workspace,settings?.storage);
+  for (const { name, text } of bundle.skills) {
+    server.registerResource(name, "concordium://skills/" + name, { mimeType: "text/markdown" },
+      uri => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text }] }));
+  }
+  registerCampaignTools(server, workspace, idle);
+  registerAssetTools(server, bridge, { backups, workspace, idle });
   const imageSource=z.union([imagePageInput.shape.src,z.string().url().regex(/^https:\/\/.*\.(?:png|webp|jpe?g|gif)$/i)])
-    .refine(ref=>allowsImage(settings?.storage,ref),"Select a configured campaign image.");
+    .refine(ref=>allowsImage(workspace.config.storage,ref),"Select a configured campaign image.");
   server.registerTool("read_journal_title", {
     description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
     annotations: { readOnlyHint: true }
@@ -252,7 +270,7 @@ async function createServerForClient() {
   server.registerTool("apply_document_batch", {
     description: "Create, update or delete supported documents in order. Use exact field paths from describe_document_type. Stops on the first failure and reports confirmed results and unattempted operations.",
     inputSchema: batchInput, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }
-  }, async ({ operations }, ctx) => {
+  }, ({ operations }, ctx) => idle.track(async () => {
     const session = bridge.session;
     const results: Record<string, unknown>[] = [];
     let stopped = false;
@@ -273,56 +291,143 @@ async function createServerForClient() {
       }
     }
     return { isError: stopped, content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { results } };
-  });
+  }));
   return server;
 }
-const mcpHandler = toNodeHandler(createMcpHandler(createServerForClient, bodyLimits), bodyLimits);
 
-const validateHost = localhostHostValidation();
-const validateOrigin = localhostOriginValidation();
-const httpServer = createServer((request, response) => {
-  if (!validateHost(request, response) || !validateOrigin(request, response)) return;
-  const name = /^\/mcp\/([A-Za-z0-9_-]+)$/.exec(request.url ?? "")?.[1];
-  const target = name ? settings?.targets[name] : undefined;
-  if (request.url !== "/mcp" && !target) {
-    response.writeHead(404).end();
-    return;
+export async function serve(runtime: Runtime) {
+  const { origin, workspace, port, token, socketPath } = runtime;
+  const settings = workspace.config;
+  const idle = new IdleShutdown(runtime.idleTimeoutMs, () => {
+    console.error("Idle timeout reached. Stopping Concordium.");
+    stop();
+  });
+  validateOrigin(origin);
+  const allowedOrigins = new Set([origin, ...Object.values(settings.targets).map(t => t.origin)]);
+  const bridge = new FoundryBridge(origin);
+  const negotiation = new Negotiation(bridge, await treeId(), version, idle);
+  const client = () => idle.track(() => createServerForClient(bridge, runtime, idle));
+  const mcpHandler = toNodeHandler(createMcpHandler(client, bodyLimits), bodyLimits);
+  const validateHost = localhostHostValidation();
+  const validateRequestOrigin = localhostOriginValidation();
+  function scopeFor(name?: string) {
+    if (!name)
+      return { origin };
+    const target = settings.targets[name];
+    return target && { ...target, name };
   }
-  targetContext.run(target ? { origin: target.origin, world: target.world, campaign: target.campaign, name } : { origin: site.origin },
-    () => void mcpHandler(request, response));
-});
-
-const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
-httpServer.on("upgrade", (request, socket, head) => {
-  if (request.url !== "/bridge" || !allowedOrigins.has(request.headers.origin ?? "") || request.headers.host !== "127.0.0.1:8765") {
-    socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-    return;
+  const httpServer = createServer((request, response) => {
+    if (!token)
+      return response.writeHead(404).end();
+    if (!validateHost(request, response) || !validateRequestOrigin(request, response))
+      return;
+    if (request.headers.authorization !== "Bearer " + token)
+      return response.writeHead(401, { "WWW-Authenticate": "Bearer" }).end();
+    const name = /^\/mcp\/([A-Za-z0-9_-]+)$/.exec(request.url ?? "")?.[1];
+    const scope = scopeFor(name);
+    if (!scope || (!name && request.url !== "/mcp"))
+      return response.writeHead(404).end();
+    // Stateless HTTP has no session lifetime between exchanges. Count the open
+    // response (including streaming) and track tool work independently of aborts.
+    const release = idle.hold("http");
+    response.once("finish", release);
+    response.once("close", release);
+    targetContext.run(scope, () => void mcpHandler(request, response));
+  });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
+  httpServer.on("upgrade", (request, socket, head) => {
+    const address = httpServer.address();
+    if (!allowedOrigins.has(request.headers.origin ?? "") ||
+      !address || typeof address === "string" || request.headers.host !== "127.0.0.1:" + address.port) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    if (request.url !== bridgePath) {
+      if (request.url === "/bridge") negotiation.legacy();
+      socket.end("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    sockets.handleUpgrade(request, socket, head, connection => negotiation.accept(connection, request.headers.origin!));
+  });
+  const sessions = new Set<import("node:net").Socket>();
+  const local = createSocketServer(socket => {
+    sessions.add(socket);
+    socket.once("close", () => sessions.delete(socket));
+    socket.on("error", () => socket.destroy());
+    const refuse = (error: string) => socket.end(JSON.stringify({ error }) + "\n");
+    void readControl(socket).then(raw => {
+      const parsed = requestSchema.safeParse(raw);
+      if (!parsed.success)
+        return refuse("Unsupported local request.");
+      const request = parsed.data;
+      if (request.environment !== runtime.environment)
+        return refuse("Another checkout or profile is active. Stop it from its own CLI before switching.");
+      if (request.command === "stop") {
+        sessions.delete(socket);
+        stop();
+        return socket.end(JSON.stringify({ ok: true, status: { running: false } }) + "\n");
+      }
+      if (request.command === "status") {
+        const address = httpServer.address();
+        const status = { running: true, pid: process.pid, profile: runtime.profile, origin, access: "workspace",
+          bridge: negotiation.status(), cli, build: runtime.bundle.build, skills: runtime.bundle.skills.map(s => s.name),
+          campaignRoot: workspace.root, ...idle.status(),
+          port: address && typeof address !== "string" ? address.port : undefined,
+          http: !!token, tokenFile: runtime.tokenFile };
+        return socket.end(JSON.stringify({ ok: true, status }) + "\n");
+      }
+      if (request.build !== runtime.bundle.build)
+        return refuse("The CLI or skills have changed. Stop this server and reconnect.");
+      if ((request.idleTimeoutMs !== undefined && request.idleTimeoutMs !== idle.timeoutMs) || (request.http && !token) ||
+        (request.port !== undefined && request.port !== port) ||
+        (request.origin !== undefined && request.origin !== origin))
+        return refuse("Running server options differ. Stop this server before changing settings.");
+      if (request.command === "keep-alive") {
+        socket.once("close", idle.hold("companion"));
+        socket.write(JSON.stringify({ ok: true }) + "\n");
+        socket.resume();
+        return;
+      }
+      const scope = scopeFor(request.target);
+      if (!scope)
+        return refuse("Unknown target. Check targets in config.json.");
+      socket.once("close", idle.hold("stdio"));
+      const transport = new StdioServerTransport(socket, socket, { maxBufferSize: bodyLimits.maxRequestBodySize });
+      serveStdio(client, { transport, onerror: error => console.error(error.message) });
+      // Incoming socket events otherwise run in the listener's shared context.
+      const receive = transport.onmessage!;
+      transport.onmessage = message => targetContext.run(scope, () => receive(message));
+      const close = transport.onclose;
+      transport.onclose = () => {
+        close?.();
+        socket.destroy();
+      };
+      socket.write(JSON.stringify({ ok: true }) + "\n");
+      socket.resume();
+    }).catch(() => socket.destroy());
+  });
+  await once(httpServer.listen(port, "127.0.0.1"), "listening");
+  try {
+    await once(local.listen(socketPath), "listening");
   }
-  sockets.handleUpgrade(request, socket, head, (client) => bridge.connect(client, request.headers.origin));
-});
-
-function serveStdioSession(transport: StdioServerTransport, onClose: () => void) {
-  serveStdio(createServerForClient, { transport, onerror: error => console.error(error.message) });
-  const closeSession = transport.onclose;
-  transport.onclose = () => {
-    closeSession?.();
-    onClose();
-  };
+  catch (error) {
+    httpServer.close();
+    throw error;
+  }
+  function stop() {
+    idle.close();
+    local.close();
+    httpServer.close();
+    for (const socket of sessions)
+      socket.destroy();
+    for (const connection of sockets.clients)
+      connection.terminate();
+    httpServer.closeAllConnections();
+  }
+  idle.start();
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  const address = httpServer.address();
+  if (address && typeof address !== "string")
+    console.error("Concordium ready on 127.0.0.1:%d for %s", address.port, origin);
 }
-
-httpServer.listen(8765, process.env.LISTEN_HOST ?? "127.0.0.1", () => {
-  console.error("Concordium ready. Waiting for the GM tab from %s", site.origin);
-  const options = { maxBufferSize: bodyLimits.maxRequestBodySize };
-  if (process.argv[2] === "--shared-stdio") {
-    createSocketServer(socket => {
-      serveStdioSession(new StdioServerTransport(socket, socket, options), () => socket.destroy());
-    }).listen(stdioSocket);
-  }
-  if (process.argv[2] === "--stdio") {
-    serveStdioSession(new StdioServerTransport(process.stdin, process.stdout, options), () => {
-      httpServer.close();
-      httpServer.closeAllConnections();
-      for (const client of sockets.clients) client.terminate();
-    });
-  }
-});
