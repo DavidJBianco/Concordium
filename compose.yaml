@@ -3,6 +3,14 @@ name: concordium
 services:
   concordium:
     build: .
+    command: ["node", "dist/server/index.js", "--shared-stdio"]
+    healthcheck:
+      test: ["CMD", "grep", "-Fq", "@concordium-stdio", "/proc/net/unix"]
+      start_period: 5s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
     ports:
       - "127.0.0.1:8765:8765"
     environment:

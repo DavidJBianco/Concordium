@@ -11,6 +11,8 @@ export class DeliveryError extends Error {
 export const targetContext = new AsyncLocalStorage<{origin: string; world?: string; campaign?: string; name?: string}>();
 
 export class FoundryBridge {
+  constructor(private readonly defaultOrigin: string) {}
+
   private socket?: WebSocket;
   session = 0;
   private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
@@ -45,7 +47,7 @@ export class FoundryBridge {
 
   async run(command: BridgeCommand, session = this.session): Promise<Result> {
     const scope = targetContext.getStore();
-    if (scope && this.origin !== scope.origin) throw new DeliveryError("Connect the GM tab for the intended server.", "not_started");
+    if (this.origin !== (scope?.origin ?? this.defaultOrigin)) throw new DeliveryError("Connect the GM tab for the intended server.", "not_started");
     if (scope?.world) {
       const capabilities = await this.dispatch({ action: "describe_capabilities" }, session);
       if (!("data" in capabilities) || capabilities.data.world !== scope.world)

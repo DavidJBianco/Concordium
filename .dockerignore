@@ -8,6 +8,7 @@
 !module/**/*.ts
 !server/**/*.ts
 !shared/**/*.ts
+!shared/session-sources.mjs
 
 # Exclude private directories and vendored sources even inside the source trees.
 **/.*/**

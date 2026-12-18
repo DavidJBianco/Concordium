@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { FoundryBridge, targetContext } from "../dist/server/foundry-bridge.js";
 
 test("a targeted write checks the exact server, world and tab session before sending it", async () => {
-  const bridge = new FoundryBridge();
+  const bridge = new FoundryBridge("https://default.example");
   const origin = "https://live.example";
   let world = "rehearsal", disconnect = false;
   const sent = [];
@@ -18,6 +18,7 @@ test("a targeted write checks the exact server, world and tab session before sen
     bridge.connect(socket, origin);
   };
   attach();
+  await assert.rejects(bridge.run({ action: "read_journal_title" }), /intended server/);
   const run = (expectedOrigin, expectedWorld) => targetContext.run({ origin: expectedOrigin, world: expectedWorld },
     () => bridge.run({ action: "reset_scene_fog", sceneUuid: "Scene.x" }));
   await assert.rejects(run("https://wrong.example","live"));

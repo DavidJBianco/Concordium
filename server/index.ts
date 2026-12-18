@@ -3,8 +3,11 @@ import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
 import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
 import { createServer } from "node:http";
+import { createServer as createSocketServer } from "node:net";
+import { stdioSocket } from "./stdio.js";
 import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { WebSocketServer } from "ws";
 import { FoundryBridge, DeliveryError, targetContext } from "./foundry-bridge.js";
 import { createJournalPage, createPageInput, readPageInput, updateJournalPage, updatePageInput, type BridgeCommand } from "../shared/journal.js";
@@ -22,7 +25,7 @@ if ((!localHttp && site.protocol !== "https:") || site.origin !== configuredOrig
 }
 const workspace = configuredWorkspace();
 const allowedOrigins = new Set([site.origin, ...Object.values(workspace?.config.targets ?? {}).map(target => target.origin)]);
-const bridge = new FoundryBridge();
+const bridge = new FoundryBridge(site.origin);
 async function runTool(command: BridgeCommand, markdownResult = false) {
   try {
     const reply = await bridge.run(command);
@@ -45,7 +48,7 @@ async function runTool(command: BridgeCommand, markdownResult = false) {
 }
 // Allow one 16 MiB asset after base64 encoding plus its JSON envelope.
 const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
-const mcpHandler = toNodeHandler(createMcpHandler(async () => {
+async function createServerForClient() {
   const server = new McpServer({ name: "concordium", version: "0.1.0" }, {
     instructions: await campaignInstructions(workspace, targetContext.getStore()?.campaign)
   });
@@ -266,7 +269,8 @@ const mcpHandler = toNodeHandler(createMcpHandler(async () => {
     return { isError: stopped, content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { results } };
   });
   return server;
-}, bodyLimits), bodyLimits);
+}
+const mcpHandler = toNodeHandler(createMcpHandler(createServerForClient, bodyLimits), bodyLimits);
 
 const validateHost = localhostHostValidation();
 const validateOrigin = localhostOriginValidation();
@@ -291,6 +295,28 @@ httpServer.on("upgrade", (request, socket, head) => {
   sockets.handleUpgrade(request, socket, head, (client) => bridge.connect(client, request.headers.origin));
 });
 
+function serveStdioSession(transport: StdioServerTransport, onClose: () => void) {
+  serveStdio(createServerForClient, { transport, onerror: error => console.error(error.message) });
+  const closeSession = transport.onclose;
+  transport.onclose = () => {
+    closeSession?.();
+    onClose();
+  };
+}
+
 httpServer.listen(8765, process.env.LISTEN_HOST ?? "127.0.0.1", () => {
-  console.log("Concordium ready. Waiting for the GM tab from %s", site.origin);
+  console.error("Concordium ready. Waiting for the GM tab from %s", site.origin);
+  const options = { maxBufferSize: bodyLimits.maxRequestBodySize };
+  if (process.argv[2] === "--shared-stdio") {
+    createSocketServer(socket => {
+      serveStdioSession(new StdioServerTransport(socket, socket, options), () => socket.destroy());
+    }).listen(stdioSocket);
+  }
+  if (process.argv[2] === "--stdio") {
+    serveStdioSession(new StdioServerTransport(process.stdin, process.stdout, options), () => {
+      httpServer.close();
+      httpServer.closeAllConnections();
+      for (const client of sockets.clients) client.terminate();
+    });
+  }
 });

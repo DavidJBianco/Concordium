@@ -53,13 +53,33 @@ With a hosting file manager, upload the same folder so the manifest lands at `Da
 
 Restart Foundry after installing the module. Open the world as GM, enable **Concordium** under **Manage Modules**, then click the **Connect or disconnect Concordium** plug under **Token Controls** in an active scene. Allow local-network access if prompted and keep the tab open. [Foundry module installation](https://foundryvtt.com/article/modules/)
 
-Use **Streamable HTTP** at `http://127.0.0.1:8765/mcp` in your local MCP client. For Codex, register the endpoint with this command.
+**Codex and other HTTP clients.** Use **Streamable HTTP** at `http://127.0.0.1:8765/mcp`. For Codex, register the endpoint with this command.
 
 ```sh
 codex mcp add concordium-local --url http://127.0.0.1:8765/mcp
 ```
 
-Try this in a new client session.
+**Claude Desktop on macOS.** With Docker running, Claude starts Concordium on demand. Each Chat, Cowork, or Code session gets its own stdio connection to one shared container. The container stays available to the GM tab and HTTP clients after a Claude session closes.
+
+In **Claude → Settings → Developer → Edit Config**, add `concordium` under `mcpServers`. Use the absolute path to the launcher in this checkout and the Docker executable printed by `command -v docker`.
+
+```json
+{
+  "mcpServers": {
+    "concordium": {
+      "command": "/bin/sh",
+      "args": [
+        "/absolute/path/to/Concordium/scripts/claude-stdio.sh",
+        "/usr/local/bin/docker"
+      ]
+    }
+  }
+}
+```
+
+Save, fully quit Claude Desktop with **⌘Q**, and reopen it. Quitting also releases port 8765 if Claude was using the older `run --service-ports` configuration. Connect the GM tab using the plug under **Token Controls**. Claude uses the default Foundry origin in the checkout's `.env`. After updating Concordium, rebuild the service using the same Compose setup you used to install it.
+
+Try this in a new client session (use `concordium` in Claude Desktop).
 
 > Use concordium-local to call `describe_capabilities` and report the connected world and game system.
 
@@ -165,7 +185,8 @@ To test the full path locally, use a free port 8765 and a disposable Compose pro
 
 ```sh
 export FOUNDRY_ORIGIN=https://foundry.example
-docker compose -p concordium-verify up -d --build
+docker compose -p concordium-verify build concordium
+COMPOSE_PROJECT_NAME=concordium-verify node --test tests/stdio/compose.mjs
 node --test tests/*.mjs
 docker compose -p concordium-verify down
 unset FOUNDRY_ORIGIN
