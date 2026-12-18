@@ -1,4 +1,5 @@
 import { isLocalSessionSource } from "../shared/session-sources.mjs";
+import { storageConfig, checkLibraries } from "./storage-config.js";
 import path from "node:path";
 import { lstat, mkdir } from "node:fs/promises";
 import { z } from "zod";
@@ -63,14 +64,17 @@ export function filePath(input: Placement) {
 }
 
 const targetSchema = z.strictObject({
-  campaign: z.string(), origin: z.url(), world: z.string().min(1), remote: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/),
-  dataRoot: z.string(), directory: z.string().optional()
+  campaign: z.string(), origin: z.url(), world: z.string().min(1), remote: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/).optional(),
+  dataRoot: z.string().default(""), directory: z.string().optional()
 });
 const configSchema = z.strictObject({ campaignRoot: z.string().min(1), targets: z.record(z.string(), targetSchema).default({}),
+  storage: z.record(z.string(), storageConfig).default({}),
   rcloneConfig: z.string().optional() });
 export type Target = z.infer<typeof targetSchema> & { directory: string };
 export function validateConfig(input: unknown) {
   const c = configSchema.parse(input);
+  for (const campaign of Object.keys(c.storage)) segment(campaign);
+  checkLibraries(c.storage);
   const targets: Record<string, Target> = Object.create(null);
   for (const [name, t] of Object.entries(c.targets)) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name)) throw new Error("Invalid target name.");
@@ -84,7 +88,7 @@ export function validateConfig(input: unknown) {
     for (const other of Object.values(targets)) {
       const overlaps = (a: string, b: string) => a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
       if ((other.origin === t.origin && overlaps(other.directory, directory)) ||
-        (other.remote === t.remote && overlaps(path.posix.join(other.dataRoot,other.directory),path.posix.join(t.dataRoot,directory))))
+        (t.remote && other.remote === t.remote && overlaps(path.posix.join(other.dataRoot,other.directory),path.posix.join(t.dataRoot,directory))))
         throw new Error("Targets must have separate managed directories.");
     }
     targets[name] = { ...t, directory };

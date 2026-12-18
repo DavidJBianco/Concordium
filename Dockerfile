@@ -17,6 +17,7 @@ COPY --from=build /app/dist ./dist
 COPY LICENSE ./dist/module/LICENSE
 ENV NODE_ENV=production \
     LISTEN_HOST=0.0.0.0
+RUN mkdir /app/backups && chown node:node /app/backups && chmod 700 /app/backups
 USER node
 EXPOSE 8765
 CMD ["node", "dist/server/index.js"]

@@ -11,6 +11,9 @@ services:
       CONCORDIUM_RCLONE_CONFIG: /run/concordium/rclone.conf
     volumes:
       - type: bind
+        source: ${CONCORDIUM_HOST_BACKUPS}
+        target: /app/backups
+      - type: bind
         source: ${CONCORDIUM_HOST_ROOT}
         target: /data/campaigns
       - type: bind

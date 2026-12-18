@@ -1,3 +1,5 @@
+import { assetIO, clearTransfers, pickerAccess } from "./asset-io.js";
+import { referenceScan, repair, clearRepairs } from "./references.js";
 import { handlePrep } from "./prep.js";
 import { handleCampaign } from "./campaign.js";
 import { handleSession } from "./session.js";
@@ -128,6 +130,7 @@ function toggleConnection() {
   connection = socket;
   socket.onopen = () => ui.notifications.info("Concordium connected. Click the plug again to disconnect.");
   socket.onclose = (event) => {
+    clearTransfers(); clearRepairs();
     connection = undefined;
     if (event.wasClean && event.code !== 1008) ui.notifications.info("Concordium disconnected.");
     else ui.notifications.warn("Concordium disconnected. Check Compose, the allowed Foundry origin, browser permissions, and other connected GM tabs.");
@@ -144,7 +147,13 @@ function toggleConnection() {
     let reply: BridgeReply;
     try {
       let result;
+      if ("world" in request && request.action.startsWith("asset_") && request.world !== game.world.id)
+        throw new Error("World changed. Start the operation again.");
       switch (request.action) {
+        case "asset_io": result = {data: await assetIO(request)}; break;
+        case "asset_picker_access": result = {data: await pickerAccess(request)}; break;
+        case "asset_scan": result = {data: await referenceScan(request)}; break;
+        case "asset_repair": result = {data: await repair(request)}; break;
         case "read_journal_title": case "create_journal_page": case "read_journal_page": case "update_journal_page":
           result = await handleRequest(request);
           break;

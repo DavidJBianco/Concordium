@@ -13,5 +13,11 @@ services:
       retries: 3
     ports:
       - "127.0.0.1:8765:8765"
+    volumes:
+      - concordium-backups:/app/backups
     environment:
+      CONCORDIUM_BACKUPS: /app/backups
       FOUNDRY_ORIGIN: ${FOUNDRY_ORIGIN:?Set FOUNDRY_ORIGIN in .env to your Foundry game tab's origin}
+
+volumes:
+  concordium-backups:

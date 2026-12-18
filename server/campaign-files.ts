@@ -88,6 +88,7 @@ export class CampaignWorkspace {
     return { campaign, files: files.sort() };
   }
   private remote(t: Target, suffix: string) {
+    if (!t.remote) throw new Error("Configure a remote for legacy rclone transfers.");
     return t.remote + ":" + [t.dataRoot, suffix].filter(Boolean).join("/");
   }
   private args(args: string[]) {

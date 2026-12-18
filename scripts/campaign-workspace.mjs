@@ -40,15 +40,18 @@ export async function setup(paths, root) {
   return configured;
 }
 
-export async function up(paths, run = spawnSync) {
+export async function up(paths, run = spawnSync, storageOnly = false) {
   const config = JSON.parse(await readFile(paths.configFile, "utf8"));
   const root = absolute(config.campaignRoot, paths.home);
-  if (!(await stat(root)).isDirectory()) throw new Error("Expected a campaign directory.");
-  const rclone = config.rcloneConfig && absolute(config.rcloneConfig, paths.home);
+  if (!storageOnly && !(await stat(root)).isDirectory()) throw new Error("Expected a campaign directory.");
+  const rclone = !storageOnly && config.rcloneConfig && absolute(config.rcloneConfig, paths.home);
   if (rclone && !(await stat(rclone)).isFile()) throw new Error("Expected an rclone config file.");
-  const result = run("docker", ["compose", "-f", "compose.yaml", "-f", "compose.campaigns.yaml", "up", "-d", "--build", "--force-recreate"], {
+  const backups = path.join(path.dirname(paths.configFile), "backups");
+  await mkdir(backups, {recursive:true,mode:0o700});
+  if (config.storage && ((await stat(paths.configFile)).mode & 0o077)) throw new Error("Set config.json permissions to 0600.");
+  const result = run("docker", ["compose", "-f", "compose.yaml", "-f", storageOnly ? "compose.storage.yaml" : "compose.campaigns.yaml", "up", "-d", "--build", "--force-recreate"], {
     cwd: fileURLToPath(new URL("../", import.meta.url)), stdio: "inherit",
-    env: { ...process.env, CONCORDIUM_HOST_ROOT: root, CONCORDIUM_HOST_CONFIG: paths.configFile,
+    env: { ...process.env, CONCORDIUM_HOST_ROOT: root, CONCORDIUM_HOST_BACKUPS: backups, CONCORDIUM_HOST_CONFIG: paths.configFile,
       CONCORDIUM_HOST_RCLONE: rclone || "/dev/null", CONCORDIUM_UID: String(process.getuid()), CONCORDIUM_GID: String(process.getgid()) }
   });
   if (result.error) throw result.error;
@@ -62,7 +65,8 @@ async function main([command, ...args]) {
     console.log("Config:", paths.configFile, "\nCampaigns:", root);
     return;
   }
-  if (command !== "up" || args.length) throw new Error("Usage: campaign-workspace.mjs setup [--root PATH] | up");
+  if (command === "up" && args.length === 1 && args[0] === "--storage-only") return up(paths, spawnSync, true);
+  if (command !== "up" || args.length) throw new Error("Usage: campaign-workspace.mjs setup [--root PATH] | up [--storage-only]");
   await up(paths);
 }
 

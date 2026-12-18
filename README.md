@@ -51,7 +51,7 @@ With a hosting file manager, upload the same folder so the manifest lands at `Da
 
 ### 3. Connect the GM tab and MCP client
 
-Restart Foundry after installing the module. Open the world as GM, enable **Concordium** under **Manage Modules**, then click the **Connect or disconnect Concordium** plug under **Token Controls** in an active scene. Allow local-network access if prompted and keep the tab open. [Foundry module installation](https://foundryvtt.com/article/modules/)
+Restart Foundry after installing the module. Open the world as GM and enable **Concordium** under **Settings → Module Management**. In a new world, create a blank scene and wait for the canvas to load. The plug may appear before a scene is ready to accept clicks. Under **Token Controls**, click **Connect or disconnect Concordium** and look for the **Concordium connected** notification. Allow local-network access if prompted and keep the tab open. [Foundry module installation](https://foundryvtt.com/article/modules/)
 
 **Codex and other HTTP clients.** Use **Streamable HTTP** at `http://127.0.0.1:8765/mcp`. For Codex, register the endpoint with this command.
 
@@ -126,6 +126,8 @@ Call `use_roll_table` with the table UUID and operation `normalize` to rebuild a
 
 ## Use assets and compendium content
 
+For individual transfers and backups, start with [Manage the asset library](#manage-the-asset-library). The following low-level tools still work with Foundry directly.
+
 - `browse_assets` lists a Foundry `public` or `data` directory with pagination. Use its returned paths directly in document fields.
 - `create_asset_folder` with an empty directory creates `campaign-assets-<world-id>` under the data source. Create child directories with paths relative to that root. `upload_asset` accepts base64 image, audio, or video data up to 16 MiB. It returns the stored path with a unique filename. Larger existing files can still be selected through browsing.
 - `list_compendiums` lists visible packs and the types available for single-document import. `search_compendium` returns matching entry IDs and UUIDs. Pass a pack ID, entry ID and optional matching world folder UUID to `import_compendium_entry` to create a new world copy. Repeated imports produce additional copies.
@@ -179,7 +181,7 @@ npm run package:module
 
 The installable module archive is `dist/concordium.zip`.
 
-The filesystem tests also require `rclone` on the test runner’s PATH. They use temporary directories and a loopback WebDAV server.
+The filesystem tests require `rclone` on the test runner’s PATH with both `serve webdav` and `serve s3`. They use temporary directories and loopback servers. No cloud account is needed. Run `node --test tests/asset-storage.mjs tests/storage-admin.mjs` after building for the storage suite alone.
 
 To test the full path locally, use a free port 8765 and a disposable Compose project. The test uses the compiled browser module with simulated Foundry globals and an official MCP client:
 
@@ -197,6 +199,76 @@ unset FOUNDRY_ORIGIN
 The [Concordium session skill](skills/concordium-session/SKILL.md) includes recipes for a private pickup note, a returning player's recap, party-specific prep, roster checks, and timed reveals. Read it directly or copy its folder to your client's skills directory. Give it the notes you use at your table. For example, “Use these notes and tonight's roster to get the inn ready. Draft a private opening for me and a catch-up for the returning player.”
 
 `check_scene_readiness` accepts an optional `levelId` and `roster`. Each entry pairs a `userId` with a `subjectUuid` for a PC or companion. An actor UUID considers all copies in the scene. A token UUID checks exactly that copy. Set `needsControl` or `needsVision` to false for an NPC or prop when appropriate. Inspect each candidate's issues and the player's connection state. Place a missing PC or familiar with `place_actor_token` using the scene UUID, actor UUID, coordinates, optional level and a stable key. A retry with the original arguments returns that same token, including any later GM movement. A ready candidate meets the requested document checks. Confirm actual lighting and sight on a player canvas. In D&D5e, `inspect_actor` also reports effective passive scores, senses and spells with the system's preparation value and casting method.
+
+## Manage the asset library
+
+Connect the v0.2.1 GM module and check `describe_capabilities` for the expected world, `assetProtocol: 1` and `assetInventory: true`. The v0.2.0 bridge still handles transfers. Update it to enable the dependency report and native S3 check. Call `asset_library` with `{"operation":"capabilities"}` to see the provider, managed root and limits. The default [Foundry FilePicker](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) uses `campaign-assets-<world-id>/` in Foundry Data. No workspace, cloud account or sync is required.
+
+### Upload a scene background
+
+1. Call `upload_campaign_asset` with `{"destination":"s01/vtt/scenes/oar.png"}`. Select the file in the GM tab. Poll the same tool with `{"requestId":"<returned ID>"}`. Keep the same campaign and GM tab. To cancel, include `"cancel":true`. Requests expire after ten minutes.
+2. With a [mounted workspace](#manage-campaign-files), you can instead send `{"campaign":"Harbor","localPath":"s01/vtt/scenes/oar.png"}`. This reads `Harbor/s01/vtt/scenes/oar.png` under the campaign root, preserving the relative path unless you set `destination`. Keep drafts in a local `working/` subdirectory. Only selected files are transferred.
+3. Use the returned `reference` for the scene background. Use the relative `path` with `asset_library`. For example, `{"operation":"list","path":"s01","query":"oar"}` searches recursively. Use `stat` for size and SHA-256, or `download` with the file path for a GM browser download. Set a new workspace `destination` to save there instead.
+
+The chooser supports images, audio, video, PDFs, models, fonts and selected text formats. Match the destination extension to the selected type. Host limits still apply. The bridge transfers chunks without putting file contents in chat. Allow space for temporary files and a full browser blob. Set optional per-campaign `warnBytes` for transfer review and `maxBytes` for a hard file limit.
+
+Identical uploads reuse the existing file. On a conflict, show the GM the current and proposed versions. Skip, choose another name, or repeat the same request with the returned `review` after approval. S3 uses a conditional write and reports native version IDs when available. Without confirmed versioning, review the rollback warning before overwriting. FilePicker requires a different name. If a write returns `unknown`, inspect the destination before retrying.
+
+### Use S3 for a campaign
+
+Run `node scripts/campaign-workspace.mjs setup` and add a top-level `storage` entry to the printed `config.json`. Preserve `campaignRoot` and `targets`. Keep this file owner-only (0600) outside the workspace. For example, the following entry uses DigitalOcean Spaces.
+
+```json
+{
+  "storage": {
+    "Harbor": {
+      "provider": "s3",
+      "region": "nyc3",
+      "endpoint": "https://nyc3.digitaloceanspaces.com",
+      "bucket": "example-harbor",
+      "objectPublicRead": true,
+      "accessKeyId": "BUCKET_SCOPED_ID",
+      "secretAccessKey": "BUCKET_SCOPED_SECRET"
+    }
+  }
+}
+```
+
+For AWS, omit `endpoint` and `objectPublicRead`, set the AWS region and grant public object reads through a scoped policy. Prefer one bucket per campaign. A shared bucket requires disjoint `prefix` values. Optional `publicBaseUrl` is the bucket URL before that prefix. Strongly restrict each application's credentials to its required bucket or prefix. Deny anonymous listing and writing. **Anyone who knows or guesses an asset URL can read it**, even when its Foundry document is GM-only. Keep confidential files and backups elsewhere.
+
+Run `node scripts/campaign-workspace.mjs up --storage-only` to mount the read-only config and private backup directory, or omit `--storage-only` to mount local campaigns too. Use the same command after config changes. Specify `campaign` on calls when using multiple libraries. Direct S3 works independently of the GM picker. If the picker can access the same location, both see current objects on the next listing. There is no resync step.
+
+The [storage setup and maintenance skill](skills/concordium-storage/SKILL.md) covers provisioning, checking access and rotating keys using the same Docker image. Run `node scripts/storage-admin.mjs check Harbor` to audit a configured library. Neither cloud CLI is required.
+
+With the GM connected, `asset_library` capabilities uses [FilePicker.browse](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) on the configured S3 bucket and prefix. `pickerAccess` reports `readable` for a successful listing, `unavailable` for a failed listing, or `unverified` without a compatible GM connection. This checks browsing only. Direct S3 access works independently.
+
+The read-only audit compares anonymous listing, a sample asset read and optional versioning expectations. Review `differences` and `unverified` separately. Anonymous reads are expected by default. Set `expectedPublicRead` or `expectedVersioning` in the campaign storage settings to customize the audit. The audit tests the configured delivery URL and reports a separate origin read when using a custom hostname. Results cover only the tested requests and sample object.
+
+Only with approval to test writes, run `node scripts/storage-admin.mjs check-write Harbor`. This also attempts an unsigned, create-only PUT of a unique empty object at the bucket endpoint. If accepted, it checks the object's identity before conditional cleanup. Check `writeProbe.cleanup` for any object requiring inspection. A versioned bucket may retain the probe version. The default `check` never attempts a write.
+
+### Move assets and repair links
+
+Use `asset_library` with `folder` to create a directory or `copy` to duplicate a file without editing documents. For `move` or `rename`, provide `path` and `destination`, review uses and repeat with `review` to copy and verify. To migrate Foundry assets to S3, use `migrate_assets` with a `scene` UUID or explicit Foundry Data `paths`. Review the transfer before copying.
+
+Clients requesting MCP progress receive updates as files are checked and copied. An interrupted `migrate_assets` operation can return `incomplete` with a phase, verified results, the failed path and any files still waiting. If the client loses the entire response or a write is uncertain, inspect the destination with `stat`. Repeat the original preview without `review`. A fresh preview compares hashes, reuses identical copies and stops on different content. Approve the new plan before continuing. Document edits have their own review after the copies pass verification.
+
+Use the resulting `references.review` with `asset_references` and `operation: "apply"` after reviewing all changes. To repair an existing broken link, start with `preview`, supplying the original full Foundry path or URL as `source` and a library-relative `destination`. Use `scan` for inspection alone. Repairs cover confirmed uses across the connected world, including embedded documents and editable journal source. Review expires after 30 minutes or a session change. Use `undo` with the same review ID to revert fields that still match the applied edit.
+
+Inspect possible matches, errors and skipped compendiums. Specify `packs` for additional scans. Dynamic paths, scripts, inaccessible content and arbitrary module data can escape detection. Originals remain available. S3 `delete` requires a separate scan and approval and blocks on detected uses or scan errors. FilePicker cleanup is manual.
+
+### Back up and restore
+
+Call `asset_backup` with `{"operation":"create"}` to capture the managed library, including unused assets. Pause editing during capture and allow disk space for staging, the ZIP and verification. Check both `verified` (hashes passed) and `complete` (no reported omissions). Use `list`, then `verify` or `download` with the returned `archive` filename. Optional `includeWorkspace:true` keeps the ZIP local. Treat it as sensitive.
+
+Concordium rechecks the source inventory after capture. It reads FilePicker files a second time to compare SHA-256, checks S3 object metadata when available, and rechecks local file hashes. Review `consistency.changed` and `consistency.unreadable` if a capture is incomplete. Files that fail verification are omitted. This is a best-effort check. Editing can still race the final pass. Pause writes and repeat an incomplete backup.
+
+A complete library can still leave references uncovered. Inspect `dependencies.findings` in the result or verified manifest. Each finding includes a document UUID, field, path and reason. `external` identifies a file outside the library, `not_archived` identifies a missing or omitted managed file, and `pattern` flags a wildcard. External files are never fetched by this scan. Pass `packs` to include specific compendiums. Check `unchecked`, `errors` and `truncated` for partial coverage. Standalone S3 backups report `unavailable` when the GM cannot be scanned. Computed paths and unrecognized markup may be missed. Keep the ZIP private because its manifest can include GM-only filenames.
+
+The quickstart stores ZIPs in the Docker backup volume under `/app/backups/<campaign>/`. Preserve that volume and keep an off-machine copy. The workspace launcher uses `backups/<campaign>/` beside `config.json` instead. Switching mounts does not move archives. Place a trusted ZIP in the active campaign backup directory to reimport it.
+
+Preview `restore_assets` with `{"archive":"<filename>.zip","directory":"s01"}`. Use `file` for one file, or omit both selectors for the complete library. Set `destination` to restore beneath another folder. Use `scope:"workspace"` separately for local files. After review, repeat with the returned `review`. Missing files are restored, identical files reused and different files recovered under a hash-suffixed name. Extra files stay in place. Review link repairs separately.
+
+**World state is separate.** In [Foundry Setup](https://foundryvtt.com/article/backups/), right-click the world and choose **Take Backup**. Save a private off-server copy if your installation grants file access. To roll back gameplay, preserve the current world first, then use **Restore Latest** or **Manage Backups**. Reconnect and check the world before repairing links. Asset recovery alone leaves token positions and other gameplay state intact.
 
 ## Stage art, handouts and maps
 
@@ -228,12 +300,12 @@ Linux uses `$XDG_CONFIG_HOME/concordium/config.json` (normally under
 back to `~/Documents/Campaigns`. To select a different root at initial setup,
 pass `--root ~/projects/Campaigns`. Later, edit `campaignRoot` and run `up`
 again to remount it. Changing this setting never moves files. The launcher mounts
-only the campaign root, the config file and, when configured, the rclone config
+the campaign root, the config file, the private backup directory and, when configured, the rclone config
 file into the container. On Linux it uses the invoking user's filesystem identity.
 The original Compose quickstart still works for Foundry-only use.
 
 A minimal config contains `campaignRoot` and an empty `targets` object.
-To enable a hosted destination, configure a named WebDAV remote with rclone on
+For optional bulk WebDAV transfers, configure a named remote with rclone on
 the GM's computer. Supply the path reported by `rclone config file` and a target
 such as the following (example host and paths). Molten provides WebDAV access to its hosted storage. [Molten Hosting](https://moltenhosting.com/)
 

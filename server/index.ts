@@ -1,4 +1,6 @@
-import { registerCampaignTools, configuredWorkspace, campaignInstructions } from "./campaign-tools.js";
+import {registerAssetTools, allowsImage} from "./asset-tools.js";
+import {z} from "zod";
+import { registerCampaignTools, configuredSettings, configuredWorkspace, campaignInstructions } from "./campaign-tools.js";
 import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
 import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
@@ -23,8 +25,9 @@ const localHttp = site.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]
 if ((!localHttp && site.protocol !== "https:") || site.origin !== configuredOrigin) {
   throw new Error("FOUNDRY_ORIGIN must be an HTTPS or local loopback HTTP origin with no path or trailing slash.");
 }
-const workspace = configuredWorkspace();
-const allowedOrigins = new Set([site.origin, ...Object.values(workspace?.config.targets ?? {}).map(target => target.origin)]);
+const settings = configuredSettings();
+const workspace = configuredWorkspace(settings);
+const allowedOrigins = new Set([site.origin, ...Object.values(settings?.targets ?? {}).map(target => target.origin)]);
 const bridge = new FoundryBridge(site.origin);
 async function runTool(command: BridgeCommand, markdownResult = false) {
   try {
@@ -53,6 +56,9 @@ async function createServerForClient() {
     instructions: await campaignInstructions(workspace, targetContext.getStore()?.campaign)
   });
   registerCampaignTools(server, workspace);
+  registerAssetTools(server,bridge,workspace,settings?.storage);
+  const imageSource=z.union([imagePageInput.shape.src,z.string().url().regex(/^https:\/\/.*\.(?:png|webp|jpe?g|gif)$/i)])
+    .refine(ref=>allowsImage(settings?.storage,ref),"Select a configured campaign image.");
   server.registerTool("read_journal_title", {
     description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
     annotations: { readOnlyHint: true }
@@ -74,11 +80,11 @@ async function createServerForClient() {
   }, ({ pageUuid, expectedMarkdown, markdown }) => runTool({ pageUuid, format: "markdown", expectedSource: expectedMarkdown, source: markdown, action: "update_journal_page" }, true));
   server.registerTool("create_image_page", {
     description: "Append a native image handout with a caption. The page inherits the journal audience.",
-    inputSchema: imagePageInput, annotations: { readOnlyHint: false, idempotentHint: false }
+    inputSchema: imagePageInput.extend({src:imageSource}), annotations: { readOnlyHint: false, idempotentHint: false }
   }, input => runTool({ action: "create_image_page", ...input }));
   server.registerTool("import_dungeon_alchemist_map", {
     description: "Import a legacy zero-padding Dungeon Alchemist Foundry JSON export and a staged image as one scene. Reuse the same key and arguments after inspecting an interrupted import.",
-    inputSchema: dungeonMapInput, annotations: { readOnlyHint: false, idempotentHint: true }
+    inputSchema: dungeonMapInput.extend({background:imageSource}), annotations: { readOnlyHint: false, idempotentHint: true }
   }, input => runTool({ action: "import_dungeon_alchemist_map", ...input }));
   server.registerTool("create_journal_page", {
     description: "Append a text page to a world journal. Choose markdown, plain (literal text), or html.",
@@ -277,7 +283,7 @@ const validateOrigin = localhostOriginValidation();
 const httpServer = createServer((request, response) => {
   if (!validateHost(request, response) || !validateOrigin(request, response)) return;
   const name = /^\/mcp\/([A-Za-z0-9_-]+)$/.exec(request.url ?? "")?.[1];
-  const target = name ? workspace?.config.targets[name] : undefined;
+  const target = name ? settings?.targets[name] : undefined;
   if (request.url !== "/mcp" && !target) {
     response.writeHead(404).end();
     return;

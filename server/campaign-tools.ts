@@ -1,18 +1,21 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { CampaignWorkspace } from "./campaign-files.js";
-import { placement } from "./campaign-paths.js";
+import { placement, validateConfig } from "./campaign-paths.js";
 import { targetContext } from "./foundry-bridge.js";
 
-export function configuredWorkspace() {
+export function configuredSettings() {
   const filename = process.env.CONCORDIUM_CONFIG;
   if (!filename) return;
-  const config = JSON.parse(readFileSync(filename, "utf8"));
+  const raw = JSON.parse(readFileSync(filename, "utf8"));
+  if (raw.storage && (statSync(filename).mode & 0o077)) throw new Error("Protect config.json with mode 0600.");
+  return validateConfig({ ...raw, campaignRoot: process.env.CONCORDIUM_HOST_ROOT ?? raw.campaignRoot });
+}
+
+export function configuredWorkspace(config = configuredSettings()) {
   const root = process.env.CONCORDIUM_CAMPAIGN_ROOT;
-  if (!root) throw new Error("Set CONCORDIUM_CAMPAIGN_ROOT to the mounted campaign root.");
-  return new CampaignWorkspace({ ...config, campaignRoot: process.env.CONCORDIUM_HOST_ROOT ?? config.campaignRoot },
-    root, config.rcloneConfig ? process.env.CONCORDIUM_RCLONE_CONFIG : undefined);
+  if (config && root) return new CampaignWorkspace(config, root, config.rcloneConfig ? process.env.CONCORDIUM_RCLONE_CONFIG : undefined);
 }
 
 export async function campaignInstructions(workspace?: CampaignWorkspace, campaign?: string) {

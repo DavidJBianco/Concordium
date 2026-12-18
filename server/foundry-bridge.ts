@@ -62,7 +62,7 @@ export class FoundryBridge {
     if (socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();
     const request = { ...command, id };
-    const timeoutMs = ["upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
+    const timeoutMs = request.action.startsWith("asset_") ? 120_000 : ["upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
     let timeout: NodeJS.Timeout | undefined;
     try {
       return await new Promise<Result>((resolve, reject) => {
