@@ -1,6 +1,16 @@
 import AppKit
 import SwiftUI
 
+struct ConnectionStatus: Equatable {
+    let message: String
+    let kind: FeedbackKind?
+
+    init(_ message: String, _ kind: FeedbackKind? = nil) {
+        self.message = message
+        self.kind = kind
+    }
+}
+
 @MainActor final class Model: ObservableObject {
     let cli: CLI
     var didLaunch = false
@@ -10,6 +20,11 @@ import SwiftUI
     @Published var startInMenuBar: Bool {
         didSet { defaults.set(startInMenuBar, forKey: launchKey) }
     }
+    @Published var autoStart: Bool {
+        didSet { defaults.set(autoStart, forKey: autoStartKey) }
+    }
+    private let autoStartKey: String
+    private let serverPort: Int?
     @Published var appearance: Appearance {
         didSet {
             defaults.set(appearance.rawValue, forKey: appearanceKey)
@@ -27,24 +42,51 @@ import SwiftUI
     private var process: Process?
     private var polling = false
     var running: Bool { status?.running == true }
-    var editable: Bool { !running && !busy && status != nil }
+    var editable: Bool { !running && !holding && !busy && status != nil }
     var changed: Bool { settings.map { preferences != Preferences($0) } ?? false }
-    var statusMessage: String {
-        guard let status else { return failure.isEmpty ? "Checking server…" : "Server unavailable" }
-        if !status.running { return holding ? "Starting server…" : "Server stopped" }
-        if let world = status.bridge?.world { return world + "  ·  " + (status.bridge?.system ?? "") }
-        return status.bridge?.issue == nil ? "Waiting for Foundry" : "Couldn’t connect to Foundry"
+    var serverStatus: ConnectionStatus {
+        guard let status else {
+            return statusFailed ? ConnectionStatus("Server unavailable", .error) : ConnectionStatus("Checking server…")
+        }
+        if status.running { return ConnectionStatus("Server running", .success) }
+        return ConnectionStatus(holding ? "Starting server…" : "Server stopped")
+    }
+    var foundryStatus: ConnectionStatus {
+        guard let status else { return ConnectionStatus("Foundry status unknown") }
+        guard status.running else { return ConnectionStatus("Foundry disconnected") }
+        if status.bridge?.issue != nil { return ConnectionStatus("Foundry connection failed", .error) }
+        if status.bridge?.connected == true { return ConnectionStatus("Foundry connected", .success) }
+        return ConnectionStatus("Foundry disconnected", .warning)
+    }
+    var connectedWorld: String? {
+        guard running, let bridge = status?.bridge, bridge.connected, bridge.issue == nil, let world = bridge.world else { return nil }
+        return [world, bridge.system].compactMap { $0 }.joined(separator: "  ·  ")
     }
 
-    init(_ cli: CLI, defaults: UserDefaults = .standard) {
+    init(_ cli: CLI, defaults: UserDefaults = .standard, serverPort: Int? = nil) {
+        self.serverPort = serverPort
         self.cli = cli
         self.defaults = defaults
         // The registration pin identifies both the checkout and the selected profile.
         let pin = cli.registration.args[5]
+        autoStartKey = "autoStart." + pin
+        autoStart = defaults.object(forKey: autoStartKey) as? Bool ?? true
         launchKey = "startInMenuBar." + pin
         appearanceKey = "appearance." + pin
         appearance = Appearance(rawValue: defaults.string(forKey: appearanceKey) ?? "") ?? .system
         startInMenuBar = defaults.bool(forKey: launchKey)
+    }
+
+    // Only launch and the first address save may start the server implicitly.
+    // Polling and reopening the window must respect Stop Server.
+    func launch() async {
+        guard !didLaunch else { return }
+        didLaunch = true
+        await update()
+        startIfConfigured()
+    }
+    private func startIfConfigured() {
+        if autoStart, status != nil, settings?.origin.isEmpty == false, failure.isEmpty { start() }
     }
 
     private var statusFailed = false
@@ -64,17 +106,17 @@ import SwiftUI
             failure = Notice.failure(error, action: "status")
         }
     }
-    func update(_ args: [String] = [], success: String = "") async {
+    func update(_ args: [String] = [], success: String = "", input: Data? = nil) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
         message = ""
         failure = ""
         statusFailed = false
-        let keepEdits = (args.first == "workspace" || args.first == "stop") && changed
+        let keepEdits = (args.first == "workspace" || args.first == "stop" || args.first == "storage") && changed
         var action = args.first ?? "settings"
         do {
-            if !args.isEmpty { _ = try await cli.run(args) }
+            if !args.isEmpty { _ = try await cli.run(args, input: input) }
             action = "settings"
             let prefs = try await cli.read(Settings.self, "settings")
             settings = prefs
@@ -95,14 +137,16 @@ import SwiftUI
             guard let site = preferences.site else { failure = Notice.address; return }
             args += ["--origin", site]
         }
+        let firstAddress = settings?.origin.isEmpty == true
         await update(args, success: "Settings saved.")
+        if firstAddress { startIfConfigured() }
     }
-    func start(port: Int? = nil) {
+    func start() {
         guard process == nil, !busy else { return }
         message = ""
         failure = ""
         do {
-            let p = try cli.process(["keep-alive"] + (port.map { ["--port", String($0)] } ?? []))
+            let p = try cli.process(["keep-alive"] + (serverPort.map { ["--port", String($0)] } ?? []))
             let pipe = Pipe(), errors = Pipe()
             p.standardInput = pipe
             p.standardOutput = FileHandle.nullDevice

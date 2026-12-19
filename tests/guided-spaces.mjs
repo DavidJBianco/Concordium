@@ -1,0 +1,148 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import { cli } from "./helpers/native.mjs";
+import { connectSpaces } from "../dist/server/storage-admin.js";
+import { S3Client } from "@aws-sdk/client-s3";
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+
+const request = { campaign: "Harbor", bucket: "test-harbor", region: "nyc3",
+  accessKeyId: "limited-id", secretAccessKey: "hidden-secret", publicUploads: false };
+
+async function fixture(t) {
+  const home = await mkdtemp(path.join(tmpdir(), "concordium-spaces-"));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const profile = path.join(home, "profile");
+  function run(args, data = {}, scenario = "") {
+    const mock = new URL("./helpers/spaces-connection.mjs", import.meta.url);
+    const result = spawnSync(process.execPath, ["--import", mock.href, cli, ...args, "--profile", profile], {
+      env: { HOME: home, SCENARIO: scenario }, encoding: "utf8", input: JSON.stringify(data), timeout: 10000
+    });
+    assert.ifError(result.error);
+    assert.doesNotMatch(result.stderr + result.stdout, /limited-id|hidden-secret|other-secret/);
+    return result;
+  }
+  const connect = (data, scenario) => run(["storage", "connect-spaces"], data, scenario);
+  const settings = () => JSON.parse(run(["settings"]).stdout);
+  const file = path.join(profile, "config.json");
+  return { connect, settings, profile, file, run };
+}
+
+test("draft and saved bucket tests are read-only, and Save rechecks access", async t => {
+  const { run, file, connect } = await fixture(t);
+  const testDraft = () => run(["storage", "test-spaces"], request);
+  assert.equal(testDraft().status, 0);
+  await assert.rejects(stat(file), { code: "ENOENT" });
+  assert.equal(connect(request, "denied").status, 1);
+  await assert.rejects(stat(file), { code: "ENOENT" });
+  assert.equal(connect(request).status, 0);
+  const saved = await readFile(file, "utf8");
+  const check = ["storage", "test", "Harbor"];
+  assert.deepEqual(JSON.parse(run(check).stdout), { authenticatedList: true, anonymousListDenied: true });
+  assert.equal(run(check, {}, "public").status, 1);
+  assert.equal(run(check, {}, "denied").status, 1);
+  assert.match(testDraft().stderr, /already has storage/);
+  assert.equal(await readFile(file, "utf8"), saved);
+});
+
+test("guided Spaces connection checks listing without a write and saves only in the selected profile", async t => {
+  const { connect, settings, file } = await fixture(t);
+  const result = connect({ ...request, region: " NYC3 " });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { campaign: "Harbor", bucket: "test-harbor",
+    authenticatedList: true, anonymousListDenied: true });
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+  const saved = JSON.parse(await readFile(file));
+  const lib = saved.storage.Harbor;
+  assert.equal(lib.endpoint, "https://nyc3.digitaloceanspaces.com");
+  assert.equal(lib.region, "us-east-1");
+  assert.equal(lib.secretAccessKey, request.secretAccessKey);
+  assert.equal(lib.objectPublicRead, false);
+  assert.equal(lib.expectedPublicRead, false);
+  assert.deepEqual(settings().libraries, [{ campaign: "Harbor", bucket: "test-harbor",
+    region: "nyc3", provider: "spaces", prefix: "", publicUploads: false }]);
+  assert.match(connect(request).stderr, /already has storage/);
+  assert.match(connect({ ...request, campaign: "Other" }).stderr, /separate buckets/);
+  assert.deepEqual(JSON.parse(await readFile(file)), saved);
+});
+
+test("guided connection preserves other campaigns and fails closed on unsafe or unverified access", async t => {
+  const { connect, run, file } = await fixture(t);
+  assert.equal(run(["configure", "--origin", "https://game.example"]).status, 0);
+  const saved = JSON.parse(await readFile(file));
+  saved.storage = { Other: { provider: "s3", bucket: "sibling", region: "us-east-1",
+    accessKeyId: "other", secretAccessKey: "other-secret" } };
+  saved.targets.test = { campaign: "Other", origin: saved.origin, world: "test" };
+  const original = JSON.stringify(saved);
+  await writeFile(file, original);
+  for (const scenario of ["denied", "public", "unknown"]) {
+    const result = connect(request, scenario);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Cannot list|Public listing|verify restricted/);
+  }
+  for (const invalid of [{ campaign: "../x" }, { campaign: "__proto__" }, { bucket: "a.b" },
+    { region: "attacker.example" }, { endpoint: "https://attacker.example" }, { token: "unexpected" },
+    { publicUploads: undefined }, { secretAccessKey: "" }]) {
+    assert.equal(connect({ ...request, ...invalid }).status, 1);
+  }
+  assert.equal(await readFile(file, "utf8"), original);
+  const result = connect({ ...request, publicUploads: true });
+  assert.equal(result.status, 0, result.stderr);
+  const updated = JSON.parse(await readFile(file));
+  assert.equal(updated.storage.Harbor.objectPublicRead, true);
+  delete updated.storage.Harbor;
+  assert.deepEqual(updated, saved);
+});
+
+test("invalid key pairs and service errors give specific, redacted guidance", async t => {
+  const { connect, file } = await fixture(t);
+  assert.match(connect({ ...request, accessKeyId: " hidden-secret " }).stderr, /Duplicate accessKey/);
+  for (const [code, message] of [
+    ["InvalidAccessKeyId", /Unknown accessKey ID/], ["SignatureDoesNotMatch", /Signature mismatch/],
+    ["AccessDenied", /Access denied/], ["NoSuchBucket", /Bucket not found/],
+    ["AbortError", /timed out/], ["hidden-secret", /Cannot list/],
+  ]) {
+    const result = connect(request, "error:" + code);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+  }
+  await assert.rejects(stat(file), { code: "ENOENT" });
+});
+
+test("guided connection preserves changes made during the check", async t => {
+  const { run, file, profile } = await fixture(t);
+  assert.equal(run(["setup"]).status, 0);
+  const edited = { ...JSON.parse(await readFile(file)), idleTimeout: "9m" };
+  t.mock.method(S3Client.prototype, "send", async () => {
+    await writeFile(file, JSON.stringify(edited));
+    return {};
+  });
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 403 }));
+  await assert.rejects(connectSpaces(profile, request), /Settings changed/);
+  assert.deepEqual(JSON.parse(await readFile(file)), edited);
+});
+
+test("a second profile cannot add storage while another server owns the local connection", async t => {
+  const { connect, run, file, profile } = await fixture(t);
+  const second = profile + "-other";
+  const hold = spawn(process.execPath, [cli, "keep-alive", "--profile", second,
+    "--origin", "https://game.example", "--port", "0"], { env: { HOME: path.dirname(profile) } });
+  const closed = once(hold, "close");
+  try {
+    for (let i = 0; i < 35; i++) {
+      if (run(["status"]).status !== 0) break;
+      await wait(100);
+    }
+    assert.equal(run(["storage", "test-spaces"], request).status, 0);
+    assert.match(connect(request).stderr, /Stop the active/);
+    await assert.rejects(stat(file), { code: "ENOENT" });
+  } finally {
+    hold.stdin.end();
+    await closed;
+    spawnSync(process.execPath, [cli, "stop", "--profile", second], { env: { HOME: path.dirname(profile) } });
+  }
+});

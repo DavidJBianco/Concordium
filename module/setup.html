@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Concordium · Mac setup</title>
+<title>Concordium · Setup</title>
 <style>
   :root{background:#f8f5ee;color:#1d343c;font:17px/1.55 system-ui}
   body{max-width:42rem;margin:4rem auto;padding:0 1.3rem 3rem}
@@ -13,18 +13,30 @@
   li{padding:0 0 .8rem .45rem}a{color:#006a68}
 </style>
 <header>CONCORDIUM &nbsp; / &nbsp; CHECKOUT PREVIEW</header>
-<h1>Connect Foundry on your Mac</h1>
-<p>The GM needs a Mac with the Concordium checkout, Node.js 24 and Xcode command line tools. Foundry itself can run elsewhere. There is no public installer yet.</p>
+<h1>Connect Foundry to Concordium</h1>
+<p>Run the companion on the computer where you open your GM tab. Foundry can be hosted elsewhere. This development build requires a checkout. Check the README for supported systems and build requirements.</p>
 <ol>
-<li>From the checkout that built this module, run <code>npm ci</code> and <code>npm run companion</code>. Use the Mac where you open Foundry.</li>
-<li>In <strong>General Settings</strong>, paste the link from your Foundry game tab. Review the campaign folder and save. Only connect apps you trust with these files and your GM permissions.</li>
+<li>From the checkout that built this module, run <code>npm ci</code> and <code>npm run companion</code>.</li>
+<li>In <strong>General Settings</strong>, paste the link from your Foundry game tab. Review the campaign folder and save. By default, the server starts now and whenever you open Concordium. Only connect apps you trust with these files and your GM permissions.</li>
 <li>In <strong>AI Apps</strong>, copy the settings for ChatGPT or Claude Desktop. Follow the steps in <strong>Help &amp; Troubleshooting</strong> and restart your AI app. It starts the server automatically when it connects.</li>
-<li>Load a scene as GM. Under Token Controls click the plug, allow local network access if prompted and keep the tab open. Check the world and system in the companion. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
+<li>Load a scene as GM. Foundry tries to connect automatically. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
 </ol>
-<h2>Reconnect safely</h2>
-<p>Reconnect your AI app or choose <strong>Help &amp; Troubleshooting → Start Server</strong>. Close any other GM connection and check the Foundry address and browser permissions. Click the plug again. Disconnecting Foundry leaves campaign file access available. Stop the server and disable the client registration to prevent automatic startup.</p>
+<h2>Check the anvil</h2>
+<p>Look at the bottom of the left toolbar. Scroll down if needed.</p>
+<ul>
+<li><strong>Outline</strong> · Click to connect, even after a timeout.</li>
+<li><strong>Orange ring</strong> · Waiting for Concordium. Click to stop trying.</li>
+<li><strong>Solid green</strong> · Connected. Click to disconnect.</li>
+</ul>
+<p>In <strong>Settings → Game Settings → Concordium</strong>, each GM can change <strong>Connect when I open this world</strong> and <strong>Keep trying to connect</strong>. By default, Foundry tries for five minutes when you open the world or lose the connection. After a timeout, click the anvil to try again. Turning it off yourself keeps it off for this world in this browser until you turn it back on.</p>
+<p>If you’re waiting, open Concordium or choose <strong>Help &amp; Troubleshooting → Start Server</strong>. Check your Foundry address, browser permissions and any other connected GM tabs. Disconnecting Foundry leaves campaign file access available. To prevent automatic server startup, disable both the companion’s startup switch and the AI app registration.</p>
 <h2 id="updates">Bridge updates</h2>
-<p>The bridge protocol and checkout must agree. Public versions can differ. Older modules that use the original connection address need to be replaced. Check <strong>Help &amp; Troubleshooting → Technical details</strong> before updating. A failed connection leaves the world disconnected. You can postpone updates.</p>
-<p><strong>Development builds</strong> · Stop the server. Run <code>npm run package:module</code> in the checkout shown by the companion. With Foundry stopped, install the contents of <code>dist/concordium.zip</code> in <code>Data/modules/concordium</code> on the Foundry host. Restart Foundry and the companion from the same checkout, reload the tab and reconnect.</p>
-<p><strong>Registry builds only</strong> · Coordinate downtime first. Returning to Setup logs everyone out. Have the administrator use <a href="https://foundryvtt.com/article/modules/">Setup → Add-on Modules → Concordium → Update</a> or the host’s module controls. Respect locks and contact the host if necessary. Keep development files separate.</p>
+<p>Check <strong>Settings → Module Management</strong> in Foundry and <strong>Help &amp; Troubleshooting → Technical details → Module</strong> in the connected companion. Both module versions should match. The server can have a different version if the bridge protocols match.</p>
+<p>Uploading files alone can leave an old version on screen. Finish saving and let players know before you restart. <strong>Return to Setup signs everyone out.</strong></p>
+<ol>
+<li>For a development build, run <code>npm run package:module</code> in the same checkout as the companion. Back up the installed module.</li>
+<li>In Foundry, use <strong>Settings → Return to Setup</strong>. While the world is closed, replace the contents of <code>Data/modules/concordium</code> on the host with the contents of <code>dist/concordium.zip</code>. Skip the upload if the new files are already in place.</li>
+<li>Launch the same world from Setup and sign back in as GM. Reopen Concordium and check both module versions. If Foundry still lists the old version, restart Foundry through your host’s controls and reopen the world. If only the GM tab shows an older version, reload it without using cached files.</li>
+</ol>
+<p>If the local server or bundled guides changed, stop the local server and run <code>npm run companion</code> from the same checkout. Reconnect your AI app and verify the world before editing.</p>
 </html>

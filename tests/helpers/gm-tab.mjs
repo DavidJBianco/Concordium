@@ -1,10 +1,11 @@
+import { sceneControls } from "./scene-controls.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { WebSocket } from "ws";
 import { origin } from "./native.mjs";
 
 // Run the compiled module against a minimal Foundry fixture. Only the test
-// server address changes. Use the GM's actual plug for both transitions.
+// server address changes. Use the GM's actual toolbar button for both transitions.
 export async function openGMTab(t, address) {
   let moduleSocket;
   globalThis.WebSocket = class extends WebSocket {
@@ -14,28 +15,28 @@ export async function openGMTab(t, address) {
     }
   };
   const entry = { name: "The old watchtower", uuid: "JournalEntry.example" };
-  globalThis.game = { user: { isGM: false }, system: { id: "dnd5e" }, world: { id: "test-world" }, version: "14.test", journal: { contents: [entry] } };
+  globalThis.game = { user: { id: "gm", isGM: false }, system: { id: "dnd5e" }, world: { id: "test-world" }, version: "14.test", journal: { contents: [entry] } };
   globalThis.CONFIG = { Canvas: { visionModes: {} } };
   globalThis.CONST = { FOG_EXPLORATION_MODES: {} };
-  const ready = Promise.withResolvers();
-  globalThis.ui = { notifications: { info: ready.resolve, warn: ready.reject } };
-  let registerControls;
-  globalThis.Hooks = { on(name, callback) {
-    assert.equal(name, "getSceneControlButtons");
-    registerControls = callback;
-  } };
-  await import("../../dist/module/bridge.js");
-  const controls = { tokens: { tools: {} } };
-  registerControls(controls);
-  assert.equal(controls.tokens.tools.concordium, undefined);
+  function connect(nextAddress) {
+    address = nextAddress;
+    const ready = Promise.withResolvers();
+    globalThis.ui = { notifications: { info: ready.resolve, warn: ready.reject } };
+    toggle();
+    return ready.promise;
+  }
+  const controls = await sceneControls();
+  assert.equal(controls.render(), undefined);
   game.user.isGM = true;
-  registerControls(controls);
-  const toggle = controls.tokens.tools.concordium.onChange;
-  toggle();
-  t.after(() => moduleSocket.terminate());
-  await ready.promise;
+  const button = controls.render();
+  const toggle = () => button.click();
+  t.after(() => {
+    if (button["aria-pressed"] === "true") toggle();
+    moduleSocket?.terminate();
+  });
+  await connect(address);
   return {
-    entry,
+    entry, connect,
     async disconnect() {
       const closed = once(moduleSocket, "close");
       toggle();

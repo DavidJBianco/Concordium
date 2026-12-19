@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 
 test("the welcome is GM-only and appears once, with the same guide in settings and connection help", async () => {
   const hooks = {};
@@ -39,6 +40,7 @@ test("the welcome is GM-only and appears once, with the same guide in settings a
   const { connectionHelp } = await import("../dist/module/setup.js");
   hooks.init();
   assert.equal(menu.restricted, true);
+  assert.equal(menu.name, "Concordium");
   await hooks.ready();
   connectionHelp("Disconnected");
   assert.equal(active, undefined);
@@ -59,5 +61,10 @@ test("the welcome is GM-only and appears once, with the same guide in settings a
   assert.equal(active.querySelector("a").href, guide);
   connectionHelp("Disconnected");
   assert.equal(active.querySelector(".detail").textContent, "Disconnected");
+  const setup = await readFile(new URL(guide), "utf8");
+  assert.match(setup, /Connect when I open this world/);
+  assert.match(setup, /Keep trying to connect/);
+  assert.match(setup, /Module Management/);
+  assert.doesNotMatch(active.innerHTML + setup, /\b(?:Mac|macOS|Windows|Linux|Finder|Xcode|plug)\b|Token Controls/i);
   assert.equal(active.querySelector("a").href, guide);
 });

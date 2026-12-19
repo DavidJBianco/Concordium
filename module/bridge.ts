@@ -1,3 +1,4 @@
+import { renderControl, updateControl, type ConnectionState } from "./control.js";
 import { connectionHelp } from "./setup.js";
 import { bridgePath, environment, features, handshakeTimeout, mismatch, problems, protocol, version } from "./build-info.js";
 import { assetIO, clearTransfers, pickerAccess } from "./asset-io.js";
@@ -33,19 +34,23 @@ interface Journal {
 }
 declare const CONST: { JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: number; HTML: number } };
 declare const game: {
-  user: { isGM: boolean };
+  user: { isGM: boolean; id: string };
+  settings: {
+    register(module: string, key: string, config: object): void;
+    get(module: "concordium", key: "rememberConnection"): boolean;
+    get(module: "concordium", key: "retryMinutes"): string;
+  };
   version: string;
   world: { id: string };
   system: { id: string };
   journal: { contents: Journal[]; get(id: string): Journal | undefined };
 };
 declare const ui: { notifications: { info(message: string): void; warn(message: string): void } };
-type SceneTool = { name: string; title: string; icon: string; order: number; button: boolean; onChange(): void };
 declare const Hooks: {
-  on(event: "getSceneControlButtons", callback: (controls: { tokens?: { tools: Record<string, SceneTool> } }) => void): void;
+  on(event: "renderSceneControls", callback: (controls: unknown, root: HTMLElement) => void): void;
+  once(event: "init" | "ready", callback: () => void): void;
 };
 
-let connection: WebSocket | undefined;
 const updatingPages = new Set<string>();
 
 function encodePlain(source: string) {
@@ -116,46 +121,140 @@ async function handleRequest(request: JournalCommand): Promise<JournalResult> {
   return { pageUuid: page.uuid, title: page.name, ...pageSource(page) };
 }
 
-function toggleConnection() {
+let connection: WebSocket | undefined;
+let button: HTMLButtonElement | undefined;
+let state: ConnectionState = "off";
+let retry: ReturnType<typeof setTimeout> | undefined;
+let reminder: ReturnType<typeof setTimeout> | undefined;
+let handshake: ReturnType<typeof setTimeout> | undefined;
+let deadline: ReturnType<typeof setTimeout> | undefined;
+let waitingSince = 0;
+
+Hooks.once("init", () => {
+  game.settings.register("concordium", "rememberConnection", {
+    name: "Connect when I open this world",
+    hint: "Try automatically unless I turned off the anvil in this browser.",
+    scope: "user", get config() { return game.user?.isGM ?? false; },
+    type: Boolean, default: true,
+    onChange: () => rememberChoice(true)
+  });
+  game.settings.register("concordium", "retryMinutes", {
+    name: "Keep trying to connect",
+    hint: "After this long without a connection, turn the anvil off. Click it to try again.",
+    scope: "user", get config() { return game.user?.isGM ?? false; },
+    type: String, default: "5",
+    choices: { "0": "Don’t retry", "1": "1 minute", "5": "5 minutes", "15": "15 minutes",
+      "30": "30 minutes", forever: "Until I turn it off" },
+    onChange: (value: string) => { if (state === "waiting") scheduleDeadline(value); }
+  });
+});
+
+function preferenceKey() {
+  return JSON.stringify(["concordium", game.world.id, game.user.id]);
+}
+
+function rememberChoice(enabled: boolean) {
   if (!game.user.isGM) return;
-  if (connection) {
-    connection.close();
+  try {
+    if (enabled) localStorage.removeItem(preferenceKey());
+    else localStorage.setItem(preferenceKey(), "off");
+  } catch { /* Private browsing can limit this choice to the current tab. */ }
+}
+
+function stopWaiting() {
+  setState("off");
+  closeConnection();
+  if (game.user.isGM) ui.notifications.warn("Concordium couldn’t connect. Open the app and click the anvil to try again.");
+}
+
+function scheduleDeadline(value: string) {
+  clearTimeout(deadline);
+  if (value === "forever") return;
+  if (value === "0") {
+    // A manual attempt may finish, but don't start another one.
+    if (!connection && retry) stopWaiting();
     return;
   }
+  const minutes = ["1", "5", "15", "30"].includes(value) ? Number(value) : 5;
+  deadline = setTimeout(stopWaiting, Math.max(0, waitingSince + minutes * 60000 - Date.now()));
+}
 
+function setState(next: ConnectionState) {
+  if (state === next) return;
+  state = next;
+  clearTimeout(reminder);
+  clearTimeout(retry);
+  retry = undefined;
+  clearTimeout(deadline);
+  if (button) updateControl(button, state);
+  if (next === "waiting") {
+    waitingSince = Date.now();
+    scheduleDeadline(game.settings.get("concordium", "retryMinutes"));
+    reminder = setTimeout(() => {
+      reminder = undefined;
+      if (game.user.isGM) ui.notifications.warn("Still waiting for Concordium. Open the app and check Help & Troubleshooting.");
+    }, 30000);
+  }
+}
+
+function closeConnection(issue?: keyof typeof problems) {
+  clearTimeout(handshake);
+  const previous = connection;
+  connection = undefined;
+  if (issue) previous?.close(4001, issue);
+  else previous?.close();
+  clearTransfers();
+  clearRepairs();
+}
+
+function toggleConnection() {
+  if (!game.user.isGM) return;
+  const enable = state === "off";
+  rememberChoice(enable);
+  if (enable) connect();
+  else {
+    setState("off");
+    closeConnection();
+  }
+}
+
+function connect() {
+  if (!game.user.isGM) return setState("off");
+  if (connection) return;
+  setState("waiting");
   let socket: WebSocket;
   try {
     socket = new WebSocket("ws://127.0.0.1:8765" + bridgePath);
   } catch {
-    connectionHelp("The browser blocked the local WebSocket connection. Check local network permissions.");
+    setState("off");
+    connectionHelp("Your browser blocked Concordium. Allow local network access for Foundry and try again.");
     return;
   }
   connection = socket;
   let nonce: string | undefined;
   let ready = false;
-  let warning: string | undefined;
   const reject = (issue: keyof typeof problems) => {
-    warning = problems[issue];
-    socket.close(4001, issue);
+    setState("off");
+    closeConnection(issue);
+    connectionHelp(problems[issue]);
   };
-  const timer = setTimeout(() => reject("unknown"), handshakeTimeout + 500);
+  handshake = setTimeout(() => socket.close(), handshakeTimeout + 500);
   socket.onopen = () => {
-    if (!game.user.isGM) return socket.close(1008);
+    if (socket !== connection || !game.user.isGM) return socket.close();
     socket.send(JSON.stringify({ type: "hello", environment, protocol, version, features,
       world: game.world.id, system: game.system.id }));
   };
-  socket.onclose = (event) => {
-    clearTimeout(timer);
-    clearTransfers(); clearRepairs();
-    connection = undefined;
-    if (!game.user.isGM) return;
-    if (warning) connectionHelp(warning);
-    else if (event.wasClean && ready) ui.notifications.info("Concordium disconnected.");
-    else connectionHelp("Check your Foundry address in Concordium and allow local network access in your browser. If your AI app is closed, choose Help & Troubleshooting → Start Server in Concordium.");
+  socket.onclose = () => {
+    if (socket !== connection) return;
+    closeConnection();
+    if (!game.user.isGM) return setState("off");
+    if (game.settings.get("concordium", "retryMinutes") === "0") return stopWaiting();
+    setState("waiting");
+    retry = setTimeout(connect, reminder ? 3000 : 15000);
   };
   socket.onmessage = async (event) => {
-    if (socket !== connection || warning) return;
-    if (!game.user.isGM) return socket.close(1008);
+    if (socket !== connection) return;
+    if (!game.user.isGM) return socket.close();
     let request: BridgeRequest | null;
     try {
       const message = JSON.parse(event.data);
@@ -169,15 +268,16 @@ function toggleConnection() {
           return socket.send(JSON.stringify({ type: "confirm", nonce }));
         }
         if (message?.type !== "ready" || message.nonce !== nonce) return reject("unknown");
-        clearTimeout(timer);
+        clearTimeout(handshake);
+        setState("connected");
         ready = true;
-        return ui.notifications.info("Concordium connected. Click the plug again to disconnect.");
+        return ui.notifications.info("Concordium connected.");
       }
       request = message;
     } catch {
-      return socket.close(1002);
+      return reject("unknown");
     }
-    if (!request || typeof request.id !== "string") return socket.close(1002);
+    if (!request || typeof request.id !== "string") return reject("unknown");
     let reply: BridgeReply;
     try {
       let result;
@@ -214,18 +314,18 @@ function toggleConnection() {
     } catch (error) {
       reply = { id: request.id, error: error instanceof Error ? error.message : "Journal operation failed." };
     }
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(reply));
+    if (socket === connection && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(reply));
   };
 }
 
-Hooks.on("getSceneControlButtons", ({ tokens }) => {
-  if (!tokens || !game.user.isGM) return;
-  tokens.tools.concordium = {
-    name: "concordium",
-    title: "Connect or disconnect Concordium",
-    icon: "fa-solid fa-plug",
-    order: Object.keys(tokens.tools).length,
-    button: true,
-    onChange: toggleConnection
-  };
+Hooks.on("renderSceneControls", (_, root) => {
+  button = renderControl(root, game.user.isGM, toggleConnection);
+  if (button) updateControl(button, state);
+});
+
+Hooks.once("ready", () => {
+  if (!game.user.isGM || state !== "off") return;
+  if (!game.settings.get("concordium", "rememberConnection")) return;
+  try { if (localStorage.getItem(preferenceKey()) === "off") return; } catch { return; }
+  connect();
 });

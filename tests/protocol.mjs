@@ -1,3 +1,4 @@
+import { sceneControls } from "./helpers/scene-controls.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
@@ -62,8 +63,7 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
 });
 
 test("compiled GM module rejects incompatible servers and commands before ready", async () => {
-  let register, socket;
-  globalThis.Hooks = { on: (_, fn) => register = fn };
+  let socket;
   globalThis.game = { user: { isGM: true }, system: { id: "test" }, world: { id: "sandbox" } };
   globalThis.ui = { notifications: { warn() {}, info() { assert.fail("unexpected connection") } } };
   globalThis.WebSocket = class {
@@ -72,16 +72,17 @@ test("compiled GM module rejects incompatible servers and commands before ready"
     send(raw) { this.sent.push(JSON.parse(raw)); }
     close(code, reason) { this.reason = reason; this.onclose({ code }); }
   };
-  await import("../dist/module/bridge.js");
-  const controls = { tokens: { tools: {} } };
-  register(controls);
+  const button = (await sceneControls()).render();
+  // No real help dialog in this wire protocol test.
+  delete globalThis.document;
   for (const protocol of [2, 1]) {
-    controls.tokens.tools.concordium.onChange();
+    button.click();
     socket.onopen();
     const deliver = msg => socket.onmessage({ data: JSON.stringify(msg) });
     await deliver({ type: "welcome", protocol, version: "1.2.3", environment: socket.sent[0].environment, nonce: "challenge" });
     if (protocol === 1) await deliver({ action: "create_journal_page", id: "forbidden" });
     assert.deepEqual(socket.sent.map(m => m.type), protocol === 1 ? ["hello", "confirm"] : ["hello"]);
+    assert.equal(button["aria-pressed"], "false");
     assert.equal(socket.reason, protocol === 1 ? "unknown" : "module");
   }
 });

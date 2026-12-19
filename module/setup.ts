@@ -24,14 +24,14 @@ export function connectionHelp(reason?: string) {
       <strong style="color:#e6c385;letter-spacing:.13em">CONCORDIUM</strong>
       <h2 id="concordium-heading" style="color:inherit;margin:12px 0"></h2>
       <p class="detail"></p>
-      <p>Open Concordium on the Mac you use for Foundry. Save <b></b> as your Foundry address. Connect your AI app to start the server automatically, then click the plug in Token Controls.</p>
-      <p>Trusted AI clients can read campaign files and act with your GM permissions. Click the plug again to disconnect Foundry.</p>
-      <p><a target="_blank" rel="noopener noreferrer" style="color:#f1cb83;text-decoration:underline">Mac setup and bridge updates ↗</a></p>
+      <p>Open Concordium on the computer where you use Foundry. Save <b></b> as your Foundry address. Foundry tries to connect automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
+      <p>Trusted AI clients can read campaign files and act with your GM permissions. Click the anvil to stop or try again. Change automatic connections in Game Settings → Concordium.</p>
+      <p><a target="_blank" rel="noopener noreferrer" style="color:#f1cb83;text-decoration:underline">Setup and bridge updates ↗</a></p>
       <small>Module ${version} · Bridge protocol ${protocol}</small>
       <button style="margin-top:16px;width:100%" autofocus>Close</button>
     </form>`;
   dialog.querySelector("h2")!.textContent = reason ? "Connection help" : "Connect your GM session";
-  dialog.querySelector(".detail")!.textContent = reason ?? "You’ll need the Concordium companion app for macOS.";
+  dialog.querySelector(".detail")!.textContent = reason ?? "You’ll need the Concordium companion app.";
   dialog.querySelector("b")!.textContent = location.origin;
   dialog.querySelector("a")!.href = new URL("./setup.html", import.meta.url).href;
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
@@ -45,7 +45,7 @@ Hooks.once?.("init", () => {
     render() { connectionHelp(); return this; }
   }
   game.settings.registerMenu("concordium", "setup", {
-    name: "Concordium for macOS", label: "Setup and connection help", icon: "fa-solid fa-plug",
+    name: "Concordium", label: "Setup and connection help", icon: "fa-solid fa-dice-d20",
     hint: "Set up the companion, connect a GM tab or check bridge updates.", type: SetupMenu, restricted: true
   });
 });

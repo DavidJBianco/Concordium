@@ -1,0 +1,35 @@
+/* Foundry clips the row and reserves one column for the layer list. Scroll
+   within it so a long list can't cover the tools or the player panel. */
+#scene-controls > #scene-controls-layers:has(> #concordium-control) {
+  height: fit-content;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  width: calc(var(--control-size) + 8px);
+  margin-inline-end: -8px;
+}
+
+#concordium-control {
+  order: 2147483647;
+}
+
+#concordium-control button {
+  padding: 0;
+}
+
+#concordium-control button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #concordium-control .progress-ring[visibility="visible"] {
+    transform-origin: center;
+    animation: concordium-connecting 1.6s linear infinite;
+  }
+}
+
+@keyframes concordium-connecting {
+  to { transform: rotate(1turn); }
+}

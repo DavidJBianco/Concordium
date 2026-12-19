@@ -26,6 +26,7 @@ import {
 import { s3Client, Bucket } from "./asset-store.js";
 import { s3Config, publicRoot, type S3Config } from "./storage-config.js";
 import { validateConfig, segment } from "./campaign-paths.js";
+import { prepareLibrary } from "./workspace-admin.js";
 
 const request = z.strictObject({
   campaign: z.string(),
@@ -105,6 +106,68 @@ async function unsigned(url: string, init: RequestInit = {}) {
     return undefined;
   }
 }
+
+// Guided setup uses only a bucket key. Never accept a user-supplied host,
+// provision resources, test writes, or send keys to the DigitalOcean API.
+const spacesConnection = z.strictObject({
+  campaign: z.string().trim().min(1).max(255),
+  bucket: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
+  region: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9-]{1,30}[0-9]$/),
+  accessKeyId: z.string().trim().min(1).max(128).regex(/^\S+$/),
+  secretAccessKey: z.string().trim().min(1).max(256).regex(/^\S+$/),
+  publicUploads: z.boolean(),
+});
+
+export async function connectSpaces(profile: string, input: unknown, mode: "save" | "test" = "save") {
+  const r = spacesConnection.parse(input);
+  if (r.accessKeyId === r.secretAccessKey)
+    throw new Error("Duplicate accessKey fields. Enter the key ID and secret separately.");
+  const campaign = segment(r.campaign);
+  if (["__proto__", "constructor", "prototype"].includes(campaign)) throw new Error("Invalid campaign");
+  const library = s3Config.parse({
+    provider: "s3", region: "us-east-1", endpoint: "https://" + r.region + ".digitaloceanspaces.com",
+    bucket: r.bucket, accessKeyId: r.accessKeyId, secretAccessKey: r.secretAccessKey,
+    objectPublicRead: r.publicUploads, expectedPublicRead: r.publicUploads,
+  });
+  const commit = await prepareLibrary(profile, campaign, library);
+  await verifyListing(library);
+  if (mode === "save") await commit();
+  return { campaign, bucket: r.bucket, authenticatedList: true, anonymousListDenied: true };
+}
+
+// Both drafts and saved libraries get the same read-only check. Use the
+// bucket endpoint and configured prefix even when assets use a custom CDN.
+async function verifyListing(library: S3Config) {
+  const prefix = library.prefix ? library.prefix + "/" : "";
+  const client = s3Client(library);
+  try {
+    await client.send(new ListObjectsV2Command({ Bucket: library.bucket, Prefix: prefix, MaxKeys: 1 }),
+      { abortSignal: AbortSignal.timeout(15000) });
+  } catch (error) {
+    // Use only known error codes. Service messages may include credential details.
+    switch (error instanceof Error ? error.name : "") {
+      case "InvalidAccessKeyId":
+        throw new Error("Unknown accessKey ID. Copy the access key ID from DigitalOcean.");
+      case "SignatureDoesNotMatch":
+        throw new Error("Signature mismatch. Check that the secret matches the accessKey ID.");
+      case "AccessDenied":
+        throw new Error("Access denied. Check that the limited key can list this bucket.");
+      case "NoSuchBucket":
+        throw new Error("Bucket not found. Check the bucket name and region.");
+      case "TimeoutError":
+      case "AbortError":
+        throw new Error("DigitalOcean timed out. Check your connection and try again.");
+    }
+    throw new Error("Cannot list this bucket. Check the region and key.");
+  } finally {
+    client.destroy();
+  }
+  const root = publicRoot({ ...library, publicBaseUrl: undefined, prefix: "" });
+  const listing = allowed(await unsigned(root + "?list-type=2&max-keys=1&prefix=" + encodeURIComponent(prefix)));
+  if (listing === true) throw new Error("Public listing enabled. Restrict file listing for this bucket.");
+  if (listing === "unknown") throw new Error("Could not verify restricted listing. Try again.");
+}
+
 // Use the origin endpoint for LIST and PUT. A custom delivery hostname can hide bucket policy errors.
 async function checkWrite(store: Bucket, root: string) {
   const path = "concordium-probe-" + randomUUID() + ".txt";
@@ -193,9 +256,14 @@ export async function check(c: S3Config, probe = false) {
 export async function main([mode, configFile, requestFile]: string[]) {
   const config = JSON.parse(await readPrivate(configFile));
   const existing = validateConfig(config);
-  if (mode === "check" || mode === "check-write") {
+  if (mode === "test" || mode === "check" || mode === "check-write") {
     const c = existing.storage[segment(requestFile)];
     if (c?.provider !== "s3") throw new Error("Choose an S3 campaign");
+    if (mode === "test") {
+      await verifyListing(c);
+      console.log(JSON.stringify({ authenticatedList: true, anonymousListDenied: true }));
+      return;
+    }
     console.log(JSON.stringify(await check(c, mode === "check-write")));
     return;
   }

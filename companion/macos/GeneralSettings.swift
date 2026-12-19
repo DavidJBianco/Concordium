@@ -67,13 +67,19 @@ struct GeneralSettings: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    SettingLabel("Start in the menu bar", "Next time, start with this window closed. Click the anvil in the menu bar to reopen it.")
+                    SettingLabel("Start with the window closed", "To reopen the window, click the Concordium icon and choose Show Concordium.")
                     Spacer()
-                    Toggle("Start in the menu bar", isOn: $model.startInMenuBar).labelsHidden().toggleStyle(.switch)
+                    Toggle("Start with the window closed", isOn: $model.startInMenuBar).labelsHidden().toggleStyle(.switch)
                 }
                 Divider()
                 HStack {
-                    SettingLabel("Appearance", "System Default follows your Mac, including automatic changes between light and dark.")
+                    SettingLabel("Start server automatically", "Start when you open Concordium or first save a Foundry address. The server stays on until you stop it or quit the app.")
+                    Spacer()
+                    Toggle("Start server automatically", isOn: $model.autoStart).labelsHidden().toggleStyle(.switch)
+                }
+                Divider()
+                HStack {
+                    SettingLabel("Appearance", "System Default follows your computer’s light or dark appearance.")
                     Spacer()
                     AppearancePicker(selection: $model.appearance)
                 }
@@ -86,7 +92,7 @@ struct GeneralSettings: View {
                     .accessibilityLabel("Foundry address").textFieldStyle(.roundedBorder).disabled(!model.editable)
                 Divider()
                 HStack {
-                    SettingLabel("Idle time before stopping", "After Foundry and your AI apps disconnect, the server waits this long before stopping. Ongoing work keeps it running.")
+                    SettingLabel("Idle time before stopping", "After you quit Concordium and disconnect Foundry and your AI apps, the server waits this long before stopping. Ongoing work keeps it running.")
                     Spacer()
                     TextField("5", text: $model.preferences.amount)
                         .accessibilityLabel("Idle time").textFieldStyle(.roundedBorder)
@@ -101,7 +107,7 @@ struct GeneralSettings: View {
         }
         DisclosureGroup("Advanced", isExpanded: $advanced) {
             HStack {
-                SettingLabel("Allow local HTTP connections", "Leave this off unless your AI app asks for HTTP. Only apps on this Mac with the access key can connect.")
+                SettingLabel("Allow local HTTP connections", "Leave this off unless your AI app asks for HTTP. Only apps on this computer with the access key can connect.")
                 Spacer()
                 Toggle("Allow local HTTP connections", isOn: $model.preferences.http)
                     .labelsHidden().toggleStyle(.switch).disabled(!model.editable)
@@ -109,7 +115,7 @@ struct GeneralSettings: View {
         }
         HStack {
             if model.running {
-                Text("Stop the server to change connection or folder settings.").foregroundStyle(.secondary)
+                FeedbackLabel(.warning, "Stop the server to change connection or folder settings.")
             }
             Spacer()
             if model.changed {
@@ -142,7 +148,7 @@ struct GeneralSettings: View {
             Spacer(minLength: 4)
             Button("Choose Folder…") { model.choose(move: false) }.disabled(!model.editable)
             Menu {
-                Button("Show in Finder") {
+                Button("Show Folder Location") {
                     NSWorkspace.shared.selectFile(info.campaignRoot, inFileViewerRootedAtPath: "")
                 }.disabled(!info.configured)
                 Button("Move Campaigns…") { model.choose(move: true) }.disabled(!model.editable || !info.configured)

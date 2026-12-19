@@ -7,7 +7,9 @@ import { ZipFile } from "yazl";
 const moduleDir = new URL("../dist/module/", import.meta.url);
 await mkdir(moduleDir, { recursive: true });
 await copyFile(new URL("../module/module.json", import.meta.url), new URL("module.json", moduleDir));
-await copyFile(new URL("../module/setup.html", import.meta.url), new URL("setup.html", moduleDir));
+for (const file of ["setup.html", "control.css"]) {
+  await copyFile(new URL("../module/" + file, import.meta.url), new URL(file, moduleDir));
+}
 await copyFile(new URL("../LICENSE", import.meta.url), new URL("LICENSE", moduleDir));
 
 const { version, compatibility } = JSON.parse(await readFile(new URL("module.json", moduleDir), "utf8"));
@@ -38,7 +40,7 @@ if (process.argv.includes("--package")) {
   const sources = await readdir(new URL("../module/", import.meta.url));
   const files = sources.filter(name => name.endsWith(".ts") && !name.endsWith(".d.ts"))
     .map(name => name.slice(0, -3) + ".js");
-  for (const name of ["module.json", "LICENSE", "setup.html", "build-info.js", ...files.sort()]) {
+  for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", ...files.sort()]) {
     zip.addFile(new URL(name, moduleDir), name);
   }
   zip.end();

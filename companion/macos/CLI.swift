@@ -1,12 +1,25 @@
 import Foundation
 
 struct Settings: Decodable {
+    struct Library: Decodable {
+        let campaign, bucket, prefix, provider, region: String
+        let publicUploads: Bool
+
+        var providerName: String {
+            switch provider {
+            case "spaces": "DigitalOcean Spaces"
+            case "aws": "Amazon S3"
+            default: "S3-compatible storage"
+            }
+        }
+    }
+    let libraries: [Library]
     let origin, idleTimeout, campaignRoot, defaultRoot, profile, cli, build: String
     let http, configured: Bool
     let protocolNumber: Int
     let skills, features: [String]
     enum CodingKeys: String, CodingKey {
-        case origin, idleTimeout, campaignRoot, defaultRoot, profile, cli, build, http, configured, skills, features
+        case origin, idleTimeout, campaignRoot, defaultRoot, profile, cli, build, http, configured, skills, features, libraries
         case protocolNumber = "protocol"
     }
 }
@@ -91,13 +104,23 @@ struct CLI: Sendable {
         p.currentDirectoryURL = checkout
         return p
     }
-    func run(_ args: [String]) async throws -> Data {
+    func run(_ args: [String], input: Data? = nil) async throws -> Data {
         try await Task.detached {
             let p = try process(args)
             let output = Pipe(), errors = Pipe()
             p.standardOutput = output
             p.standardError = errors
-            p.standardInput = FileHandle.nullDevice
+            if let input {
+                // Small, bounded setup messages fit in the pipe before launch.
+                // Keep credentials out of process arguments and temporary files.
+                guard input.count <= 4096 else { throw CLIError(message: "Invalid storage settings.") }
+                let pipe = Pipe()
+                try pipe.fileHandleForWriting.write(contentsOf: input)
+                try pipe.fileHandleForWriting.close()
+                p.standardInput = pipe
+            } else {
+                p.standardInput = FileHandle.nullDevice
+            }
             try p.run()
             let data = output.fileHandleForReading.readDataToEndOfFile()
             let message = errors.fileHandleForReading.readDataToEndOfFile()

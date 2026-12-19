@@ -1,5 +1,5 @@
 // Optional macOS integration test. Run the desktop apps' local runtimes with
-// temporary, isolated homes. No user prompt, model request or live Foundry data.
+// temporary, isolated homes. No external model or live Foundry data.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { cli, origin } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
+import { claudeMessages } from "./helpers/claude-messages.mjs";
 
 async function until(check, reason) {
   for (let n = 0; n < 60; n++) {
@@ -39,6 +40,7 @@ function runtime(command, args, options) {
   let sequence = 0;
   return {
     send,
+    receive,
     async rpc(method, params) {
       const id = ++sequence;
       send({ id, method, params });
@@ -123,17 +125,38 @@ ${settings.chatgpt}
   });
   assert.equal(resource.contents[0].text, await readFile(path.join("skills", skill), "utf8"));
 
-  const code = runtime(claude, ["--bare", "-p", "--verbose", "--input-format", "stream-json",
-    "--output-format", "stream-json", "--strict-mcp-config", "--mcp-config", config,
-    "--no-session-persistence"], opts);
-  clients.add(code);
-  await code.control("initialize");
-  await until(async () => {
-    const { mcpServers } = await code.control("mcp_status");
-    const matches = mcpServers.filter(s => s.name === "concordium");
-    assert.equal(matches.length, 1);
-    return matches[0].status === "connected" && matches[0].tools?.some(t => t.name === "describe_capabilities");
-  }, "Claude Code did not discover Concordium");
+  async function connectClaude() {
+    const local = await claudeMessages(t);
+    const code = runtime(claude, ["--bare", "-p", "--verbose", "--input-format", "stream-json",
+      "--output-format", "stream-json", "--strict-mcp-config", "--mcp-config", config,
+      "--no-session-persistence", "--tools", "", "--allowedTools", "mcp__concordium__describe_capabilities"],
+      { ...opts, env: { ...env, ANTHROPIC_BASE_URL: local.url, ANTHROPIC_API_KEY: "test-only" } });
+    clients.add(code);
+    await code.control("initialize");
+    await until(async () => {
+      const { mcpServers } = await code.control("mcp_status");
+      const matches = mcpServers.filter(s => s.name === "concordium");
+      assert.equal(matches.length, 1);
+      return matches[0].status === "connected" && matches[0].tools?.some(t => t.name === "describe_capabilities");
+    }, "Claude Code did not discover Concordium");
+    return async () => {
+      code.send({ type: "user", session_id: "", parent_tool_use_id: null,
+        message: { role: "user", content: "Check the test world." } });
+      const turn = await code.receive(m => m.type === "result");
+      assert.equal(turn.is_error, false, turn.result);
+      const reply = local.result;
+      assert.ok(reply && !reply.is_error, "Claude Code did not return a successful tool result");
+      const text = typeof reply.content === "string" ? reply.content : reply.content[0].text;
+      const capabilities = JSON.parse(text);
+      assert.equal(capabilities.world, world.world);
+      assert.equal(capabilities.system, world.system);
+      assert.equal(capabilities.bridgeProtocol, world.bridgeProtocol);
+      await code.close();
+      clients.delete(code);
+    };
+  }
+
+  const checkClaude = await connectClaude();
   hold.stdin.end();
   await released;
   const shared = status();
@@ -141,8 +164,7 @@ ${settings.chatgpt}
   assert.equal(shared.activity.stdio, 2);
   assert.equal(shared.activity.gm, 1);
   assert.deepEqual((await call("describe_capabilities")).structuredContent, world);
-  await code.close();
-  clients.delete(code);
+  await checkClaude();
   await until(() => status().activity.stdio === 1, "Claude did not release its session");
   assert.equal((await call("read_journal_title")).structuredContent.journal.title, gm.entry.name);
   await gm.disconnect();
@@ -151,4 +173,16 @@ ${settings.chatgpt}
   await chat.close();
   clients.delete(chat);
   await until(() => !status().running, "Server did not stop after idle timeout");
+
+  // Use a free port instead of the GM's normal port for the cold start too.
+  // This time there is no companion process to start the server for Claude.
+  await writeFile(config, run("client-config", "--port", "0"));
+  const checkRestart = await connectClaude();
+  const restarted = status();
+  assert.ok(restarted.running);
+  assert.notEqual(restarted.pid, server.pid);
+  assert.equal(restarted.activity.gm, 0);
+  await gm.connect("127.0.0.1:" + restarted.port);
+  await checkRestart();
+  await gm.disconnect();
 });

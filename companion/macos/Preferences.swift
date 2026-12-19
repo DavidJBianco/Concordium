@@ -104,12 +104,29 @@ enum Notice {
             return "Campaigns moved. Check the old folder for files left behind."
         }
         if reason.contains("eacces") || reason.contains("eperm") {
-            return "Concordium can’t open this folder. Check your Mac’s file permissions."
+            return "Concordium can’t open this folder. Check that you have permission to open it."
         }
         if reason.contains("enospc") { return "There’s too little disk space. Free up space and try again." }
         if reason.contains("settings changed") { return "Settings changed elsewhere. Reload them and try again." }
         if reason.contains("enoent") { return "A file or folder is missing. Check your campaign folder." }
         switch action {
+        case "storage":
+            if reason.contains("already has storage") { return "This campaign already has storage. Choose a different campaign." }
+            if reason.contains("separate buckets") { return "Another campaign already uses this bucket." }
+            if reason.contains("public listing") { return "Anyone can list these files. Set File Listing to Restricted in DigitalOcean." }
+            if reason.contains("verify restricted") { return "Couldn’t check who can list the files. Check your connection and try again." }
+            if reason.contains("duplicate accesskey") { return "Both key fields match. Copy the ID and secret separately." }
+            if reason.contains("unknown accesskey") { return "DigitalOcean didn’t recognize the access key ID. Copy it again." }
+            if reason.contains("signature mismatch") { return "Check that the secret belongs to this access key ID." }
+            if reason.contains("access denied") { return "Check that the key has access to this bucket in DigitalOcean." }
+            if reason.contains("bucket not found") { return "DigitalOcean couldn’t find that bucket. Check its name and region." }
+            if reason.contains("timed out") { return "DigitalOcean didn’t respond. Check your connection and try again." }
+            if reason.contains("cannot list") { return "Can’t open this bucket. Check the name, region and both keys in DigitalOcean." }
+            if reason.contains("campaign") { return "Enter a single campaign folder name." }
+            if reason.contains("bucket") { return "Enter the bucket name without the web address." }
+            if reason.contains("region") { return "Enter the region code, such as nyc3." }
+            if reason.contains("accesskey") { return "Copy both parts of the limited key from DigitalOcean." }
+            return "Couldn’t add storage. Check your details and try again."
         case "workspace":
             if reason.contains("eexist") { return "That folder already exists. Choose a new name." }
             if reason.contains("cannot move") { return "Can’t move linked files. Choose a different folder." }

@@ -3,6 +3,7 @@ import { constants, copyFile, lstat, mkdir, readdir, realpath, rename, rmdir, un
 import path from "node:path";
 import { missing, validateConfig } from "./campaign-paths.js";
 import { configFile, contains, defaultCampaignRoot, readPrivate, setup, workspacePath } from "./profile.js";
+import type { S3Config } from "./storage-config.js";
 
 async function current(profile: string) {
   const raw = await readPrivate(configFile(profile)).catch(error => {
@@ -105,7 +106,7 @@ export async function changeWorkspace(profile: string, action: "use" | "move" | 
 
 type Preferences = { origin?: string; idleTimeout?: string; http?: boolean };
 async function save(profile: string, saved: NonNullable<Awaited<ReturnType<typeof current>>>,
-  patch: Preferences & { campaignRoot?: string }) {
+  patch: Preferences & { campaignRoot?: string; storage?: unknown }) {
   const config = configFile(profile);
   const temp = config + "." + randomUUID();
   const updated = { ...saved.config, ...patch };
@@ -134,5 +135,31 @@ export async function configure(profile: string, patch: Preferences) {
 export async function preferences(profile: string) {
   const saved = await current(profile);
   const settings = validateConfig(saved?.config ?? { campaignRoot: await defaultCampaignRoot(profile) });
-  return { origin: settings.origin, idleTimeout: settings.idleTimeout, http: settings.http ?? false };
+  // Whitelist display fields. The companion never receives saved credentials.
+  const libraries = Object.entries(settings.storage).flatMap(([campaign, c]) => {
+    if (c.provider !== "s3") return [];
+    const spacesRegion = c.endpoint && new URL(c.endpoint).hostname.match(/^([a-z0-9-]+)\.digitaloceanspaces\.com$/)?.[1];
+    return [{ campaign, bucket: c.bucket, prefix: c.prefix,
+      provider: spacesRegion ? "spaces" : c.endpoint ? "s3" : "aws",
+      region: spacesRegion || c.region, publicUploads: c.objectPublicRead ?? false }];
+  });
+  return { origin: settings.origin, idleTimeout: settings.idleTimeout, http: settings.http ?? false, libraries };
+}
+
+// Only add a new mapping. Keep the original snapshot through the network
+// check so a concurrent edit cannot be overwritten when the key is saved.
+export async function prepareLibrary(profile: string, campaign: string, library: S3Config) {
+  const saved = await current(profile);
+  const config = saved?.config ?? { campaignRoot: await defaultCampaignRoot(profile) };
+  if (Object.hasOwn(config.storage ?? {}, campaign)) throw new Error("Campaign already has storage.");
+  const storage = { ...config.storage, [campaign]: library };
+  validateConfig({ ...config, storage });
+  return async function commit() {
+    if (saved) return save(profile, saved, { storage });
+    if (await current(profile)) throw new Error("Settings changed. Check them before retrying.");
+    await setup(profile);
+    const created = await current(profile);
+    if (!created || created.config.storage) throw new Error("Settings changed. Check them before retrying.");
+    await save(profile, created, { storage });
+  };
 }

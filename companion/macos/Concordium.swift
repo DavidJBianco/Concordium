@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case general = "General Settings", apps = "AI Apps", help = "Help & Troubleshooting"
+    case general = "General Settings", apps = "AI Apps", storage = "Storage", help = "Help & Troubleshooting"
     var id: Self { self }
     var icon: String {
         switch self {
         case .general: "gearshape"
         case .apps: "bubble.left.and.bubble.right"
+        case .storage: "externaldrive.badge.icloud"
         case .help: "questionmark.circle"
         }
     }
@@ -20,7 +21,13 @@ enum SectionID: String, CaseIterable, Identifiable {
     init() {
         do {
             guard CommandLine.arguments.count == 2 else { throw CLIError(message: "Use npm run companion.") }
-            let model = Model(try CLI(CommandLine.arguments[1]))
+            let cli = try CLI(CommandLine.arguments[1])
+            #if COMPANION_MENU_TEST
+            MenuCheck.prepare(cli)
+            let model = Model(cli, serverPort: 0)
+            #else
+            let model = Model(cli)
+            #endif
             menuOnly = model.startInMenuBar
             _model = StateObject(wrappedValue: model)
         } catch {
@@ -35,13 +42,12 @@ enum SectionID: String, CaseIterable, Identifiable {
                 .frame(minWidth: 785, minHeight: 525)
                 .onAppear { NSApp.activate(ignoringOtherApps: true) }
                 .task {
-                    await model.update()
+                    if model.settings != nil { await model.update() }
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .seconds(2))
                         if !Task.isCancelled { await model.refresh() }
                     }
                 }
-                .onDisappear { model.release() }
         }
         .defaultSize(width: 865, height: 580)
         .restorationBehavior(.disabled)
@@ -73,13 +79,16 @@ private struct MenuIcon: View {
 
     var body: some View {
         Image(nsImage: model.running ? ForgeMark.running : ForgeMark.stopped)
-            .accessibilityLabel(model.running ? "Concordium, server running" : "Concordium, server stopped")
+            .accessibilityLabel("Concordium, \(model.serverStatus.message), \(model.foundryStatus.message)")
             .task {
                 // Launching the executable from npm can skip the macOS open-app event.
                 if !model.didLaunch {
-                    model.didLaunch = true
                     NSApp.appearance = model.appearance.native
                     if !menuOnly { openWindow(id: "main") }
+                    await model.launch()
+                    #if COMPANION_MENU_TEST
+                    Task { await MenuCheck.run(model, openWindow: openWindow) }
+                    #endif
                 }
                 while !Task.isCancelled {
                     if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
@@ -102,15 +111,33 @@ struct AboutButton: View {
     }
 }
 
+private struct StatusLabel: View {
+    let status: ConnectionStatus
+
+    var body: some View {
+        if let kind = status.kind {
+            FeedbackLabel(kind, status.message)
+        } else {
+            Label(status.message, systemImage: "circle").foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct MenuControls: View {
     @ObservedObject var model: Model
     @Environment(\.openWindow) private var openWindow
+
+    static func show(_ openWindow: OpenWindowAction) {
+        openWindow(id: "main")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     var body: some View {
-        Text(model.statusMessage)
-        Button("Show Concordium") {
-            openWindow(id: "main")
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        StatusLabel(status: model.serverStatus)
+        StatusLabel(status: model.foundryStatus)
+        if let world = model.connectedWorld { Text(world) }
+        Divider()
+        Button("Show Concordium") { Self.show(openWindow) }
         Divider()
         AboutButton()
         Button("Quit Concordium") { model.release(); NSApp.terminate(nil) }
@@ -173,7 +200,7 @@ struct AboutView: View {
             Divider()
             Text("Works with Foundry VTT \(supported)").fontWeight(.medium)
             if let bridge = model.status?.bridge, bridge.connected, let module = bridge.moduleVersion {
-                Text("Connected to module \(module)")
+                FeedbackLabel(.success, "Connected to module \(module)")
             } else {
                 Text("No Foundry module connected").foregroundStyle(.secondary)
             }
@@ -235,6 +262,8 @@ struct Dashboard: View {
                         case .general:
                             if let info = model.settings { GeneralSettings(model: model, info: info) }
                         case .apps: AIApps(model: model)
+                        case .storage:
+                            if let info = model.settings { StorageView(model: model, info: info) }
                         case .help: HelpView(model: model)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
@@ -251,40 +280,43 @@ struct Dashboard: View {
     }
 
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
                 Text(section.rawValue).font(.title.bold())
-                HStack {
-                    Circle().fill(model.status?.bridge?.connected == true ? Color.green : model.running ? .orange : .secondary)
-                        .frame(width: 9, height: 9)
-                    Text(model.statusMessage).lineLimit(1).textSelection(.enabled)
+                Spacer()
+                if model.busy { ProgressView().controlSize(.small) }
+                if model.running {
+                    if !model.holding {
+                        Button("Keep Running") { model.start() }
+                            .help("Keep the server on until you quit Concordium.")
+                    }
+                    Button("Stop Server") { confirmStop = true }.disabled(model.busy)
                 }
             }
-            Spacer()
-            if model.busy { ProgressView().controlSize(.small) }
-            if model.running {
-                if !model.holding {
-                    Button("Keep Running") { model.start() }
-                        .help("Keep the server on while this window is open.")
+            HStack(spacing: 16) {
+                StatusLabel(status: model.serverStatus)
+                StatusLabel(status: model.foundryStatus)
+                if let world = model.connectedWorld {
+                    Text(world).foregroundStyle(.secondary).lineLimit(1)
+                        .truncationMode(.middle).help(world).textSelection(.enabled).layoutPriority(-1)
                 }
-                Button("Stop Server") { confirmStop = true }.disabled(model.busy)
             }
         }
     }
 
     @ViewBuilder private var notices: some View {
         if !model.failure.isEmpty {
-            Label(model.failure, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            FeedbackLabel(.error, model.failure)
             if model.settings == nil || model.status == nil {
                 Button("Reload Settings") { Task { await model.update() } }
             }
         } else if !model.message.isEmpty {
-            Label(model.message, systemImage: "checkmark.circle").foregroundStyle(.secondary)
+            FeedbackLabel(.success, model.message)
         }
         if let issue = Notice.connection(model.status?.bridge?.issue) {
-            Label(issue, systemImage: "exclamationmark.triangle")
+            FeedbackLabel(.error, issue)
         } else if let settings = model.settings, model.running && model.status?.build != settings.build {
-            Label(Notice.restart, systemImage: "exclamationmark.triangle")
+            FeedbackLabel(.warning, Notice.restart)
         }
     }
 }

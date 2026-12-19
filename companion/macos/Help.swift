@@ -9,32 +9,35 @@ struct HelpView: View {
         if !model.running {
             HStack(spacing: 16) {
                 if model.preferences.address.isEmpty || model.changed {
-                    Text("Save your Foundry address and changes in General Settings first.")
+                    FeedbackLabel(.warning, "Save your Foundry address and changes in General Settings first.")
                 } else {
-                    Text("Your AI app starts the server when it connects. To connect Foundry first, start it here.")
+                    Text("Start the server here or connect your AI app.")
                 }
                 Spacer()
                 Button("Start Server") { model.start() }
                     .disabled(!model.editable || model.preferences.address.isEmpty || model.changed || model.holding)
             }
         }
-        Text("Open your game as GM, load a scene and click the plug in Token Controls. Keep the game tab open.")
+        Text("Open a scene as GM and keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
         Button("Open Setup & Update Guide") {
             NSWorkspace.shared.open(model.cli.checkout.appendingPathComponent("dist/module/setup.html"))
         }
         Divider()
         DisclosureGroup("Set up ChatGPT") {
-            Text("Choose AI Apps → ChatGPT. Copy the file path, press Shift-Command-G in Finder and paste it. Open the file in a text editor. Add the settings at the end or replace the existing Concordium entry. Save and restart ChatGPT.")
+            Text("Choose AI Apps → ChatGPT. Open the file shown under File to edit in a text editor. Add the settings at the end or replace the existing Concordium entry. Save and restart ChatGPT.")
             Text("If you can’t find the file, use ChatGPT → Settings → MCP servers → Add server. Choose STDIO, name it concordium and enter the command and each argument separately. Restart ChatGPT.")
         }
         DisclosureGroup("Set up Claude Desktop") {
             Text("In Claude, open Settings → Developer → Edit Config. Choose AI Apps → Claude Desktop in Concordium to see the file path and settings. Paste everything into an empty file. If you already have settings, keep them and add or update the concordium entry under mcpServers. Save and restart Claude.")
         }
+        DisclosureGroup("Set up DigitalOcean Spaces") {
+            SpacesHelp(origin: model.settings?.origin ?? "").padding(.vertical, 8)
+        }
         DisclosureGroup("Foundry won’t connect") {
-            Text("Check the address in General Settings. Close any other connected GM tab. Allow local network access in your browser and click the plug again. If the module needs an update, follow the setup guide above.")
+            Text("If you see Server running and Foundry disconnected, check the address in General Settings. Close any other connected GM tab. Allow local network access in your browser. If the anvil is orange, it will try again. If the module needs an update, follow the setup guide above.")
         }
         DisclosureGroup("The server stopped") {
-            Text("Reconnect your AI app or click Start Server here. Then click the plug in Foundry again. To stay connected between sessions, choose Keep Running when available and leave this window open.")
+            Text("Click Start Server or reconnect your AI app. To start the server when you open Concordium, turn on Start server automatically in General Settings.")
         }
         Divider()
         if let info = model.settings {
@@ -44,11 +47,9 @@ struct HelpView: View {
             Button("Open Server Log") {
                 logError = Self.openLog(in: info.profile) { NSWorkspace.shared.open($0) }
             }
-            .alert("Can’t open the server log", isPresented: Binding(
-                get: { logError != nil }, set: { if !$0 { logError = nil } }
-            )) {
-                Button("OK") {}
-            } message: { Text(logError ?? "") }
+            if let logError {
+                FeedbackLabel(.error, logError)
+            }
         }
         AboutButton()
     }
@@ -62,7 +63,7 @@ struct HelpView: View {
         guard let attributes = try? files.attributesOfItem(atPath: log.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
               files.isReadableFile(atPath: log.path), open(log) else {
-            return "Your Mac couldn’t open server.log. Check that you can read the file."
+            return "Couldn’t open server.log. Check that you can read the file."
         }
         return nil
     }
@@ -76,7 +77,11 @@ struct HelpView: View {
             Text("Server \(bridge?.serverVersion ?? "—")  ·  Module \(bridge?.moduleVersion ?? "—")  ·  Module protocol \(bridge?.moduleProtocol.map(String.init) ?? "—")")
             if let features = bridge?.features {
                 let missing = info.features.filter { !features.contains($0) }
-                Text(missing.isEmpty ? "All optional features available" : "Update the module to use " + missing.joined(separator: ", "))
+                if missing.isEmpty {
+                    FeedbackLabel(.success, "All optional features available")
+                } else {
+                    FeedbackLabel(.warning, "Update the module to use " + missing.joined(separator: ", "))
+                }
             }
             if let port = state?.port {
                 Text("Foundry   \(state?.origin ?? "")  →  127.0.0.1:\(String(port))")
@@ -95,5 +100,31 @@ struct HelpView: View {
             Text("Private profile").font(.headline)
             Text(info.profile)
         }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SpacesHelp: View {
+    let origin: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Cloud storage is optional. You can also keep game files in Foundry.")
+            Link("1. Create a bucket in DigitalOcean ↗", destination: URL(string: "https://cloud.digitalocean.com/spaces/new")!)
+                .font(.headline)
+            Text("Choose Standard Storage and a nearby region. Keep file listing restricted. You can leave the CDN off. Review the charges before creating a bucket.")
+            Text("2. Allow Foundry to load images and audio").font(.headline)
+            Text("In the bucket’s Settings, add a CORS rule. Paste the origin below, select GET and HEAD, then save.")
+            if origin.isEmpty {
+                FeedbackLabel(.warning, "Set your Foundry address in General Settings first.")
+            } else {
+                CopyableText(title: "Origin", value: origin, font: .body.monospaced())
+            }
+            Text("3. Create a limited access key").font(.headline)
+            Text("In Spaces → Access Keys, choose Limited access. Select only this bucket and Read/Write/Delete. Keep the key page open.")
+            Text("4. Test and save").font(.headline)
+            Text("Open Storage. If you already have a bucket, choose Enter Bucket Details. Paste the keys there. Choose Test Bucket. Once the test passes, stop the server if needed and choose Save.")
+            FeedbackLabel(.warning, "Private uploads may not load for players. Enable public links only for assets anyone with the link may see.")
+            Text("The test checks that you can list files and visitors can’t. It doesn’t upload files or check player access.").foregroundStyle(.secondary)
+        }.fixedSize(horizontal: false, vertical: true)
     }
 }

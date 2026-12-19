@@ -23,6 +23,9 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   client-config [--target NAME]        Print a pinned stdio client registration
   keep-alive                           Keep the server running while the companion holds stdin open
   status | stop                        Inspect or stop this environment's server
+  storage test-spaces                  Test unsaved details from JSON on standard input
+  storage connect-spaces               Recheck and save a bucket from JSON on standard input
+  storage test CAMPAIGN                Test a saved bucket without changing it
   storage check|check-write CAMPAIGN   Audit a configured bucket
   storage plan|apply|rotate FILE       Use a private administration request
 
@@ -116,7 +119,26 @@ async function main() {
     return;
   }
   if (command === "storage") {
-    if (args.length !== 2 || !["plan", "apply", "rotate", "check", "check-write"].includes(args[0]))
+    if (["test-spaces", "connect-spaces"].includes(args[0]) && args.length === 1) {
+      if (process.stdin.isTTY) throw new Error("Use Storage in the companion to enter your key privately.");
+      let input = "";
+      process.stdin.setEncoding("utf8");
+      for await (const chunk of process.stdin) {
+        input += chunk;
+        if (input.length > 4096) throw new Error("Invalid storage settings.");
+      }
+      const { connectSpaces } = await import("./storage-admin.js");
+      if (args[0] === "test-spaces") {
+        console.log(JSON.stringify(await connectSpaces(profile, JSON.parse(input), "test")));
+        return;
+      }
+      const lock = await claimEndpoint(await localEndpoint());
+      if (!lock) throw new Error("Stop the active Concordium server before changing settings.");
+      try { console.log(JSON.stringify(await connectSpaces(profile, JSON.parse(input)))); }
+      finally { lock.close(); }
+      return;
+    }
+    if (args.length !== 2 || !["plan", "apply", "rotate", "test", "check", "check-write"].includes(args[0]))
       throw new Error(usage);
     const { main: administer } = await import("./storage-admin.js");
     return administer([args[0], configFile(profile), args[1]]);

@@ -12,15 +12,57 @@ import SwiftUI
         let suite = "dev.concordium.tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        let model = Model(cli, defaults: defaults)
+        let model = Model(cli, defaults: defaults, serverPort: 0)
+        if CommandLine.arguments.dropFirst(2).first == "--storage" {
+            precondition(ProcessInfo.processInfo.environment["NODE_OPTIONS"]?.hasSuffix("/spaces-connection.mjs") == true)
+            let form = SpacesConnection(campaign: "Harbor", bucket: "test-harbor", region: "NYC3",
+                                       accessKeyId: "limited-id", secretAccessKey: "hidden-secret")
+            let input = try JSONEncoder().encode(form)
+            _ = try await cli.run(["storage", "test-spaces"], input: input)
+            await model.update()
+            precondition(model.settings?.libraries.isEmpty == true)
+            await model.update(["storage", "connect-spaces"], success: "Bucket saved.", input: input)
+            precondition(model.message == "Bucket saved." && model.settings?.libraries.count == 1, model.failure)
+            let saved = model.settings!.libraries[0]
+            precondition(saved.campaign == form.campaign && saved.bucket == form.bucket && saved.region == "nyc3")
+            precondition(saved.providerName == "DigitalOcean Spaces" && !saved.publicUploads)
+            _ = try await cli.run(["storage", "test", saved.campaign])
+            if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
+                _ = NSApplication.shared
+                try await preview(VStack(alignment: .leading, spacing: 16) {
+                    StorageView(model: model, info: model.settings!)
+                }.padding(22), width: 640, height: 460, output: output + ".summary.png")
+                for scheme in [ColorScheme.light, .dark] {
+                    let sample = VStack(alignment: .leading, spacing: 14) {
+                        BucketSummary(cli: cli, library: saved, feedback: .testPassed)
+                        FeedbackLabel(.warning, "Stop the server to save.")
+                        FeedbackLabel(.error, "Check that the key has access to this bucket.")
+                    }.padding(22).background(.background).environment(\.colorScheme, scheme)
+                    try await preview(sample, width: 560, height: 440,
+                                      output: output + (scheme == .light ? ".feedback.png" : ".feedback-dark.png"))
+                }
+            }
+            print("Companion tested an unsaved bucket, saved it and retested the summary with simulated Spaces.")
+            return
+        }
+        precondition(BriefFeedback.copy(true).kind == .success && BriefFeedback.copy(false).kind == .error)
+        precondition(BriefFeedback.testPassed.kind == .success && BriefFeedback.testPassed.message == "Test successful")
+        precondition(BriefFeedback.testPassed.id != BriefFeedback.testPassed.id)
+        precondition(Set(FeedbackKind.allCases.map(\.symbol)).count == 3)
+        for scheme in [ColorScheme.light, .dark] {
+            precondition(Set(FeedbackKind.allCases.map { $0.color(in: scheme) }).count == 3)
+        }
         precondition(!model.startInMenuBar && model.appearance == .system)
+        precondition(model.autoStart)
+        model.autoStart = false
+        precondition(!Model(cli, defaults: defaults).autoStart)
         model.appearance = .dark
         precondition(Model(cli, defaults: defaults).appearance == .dark)
         model.startInMenuBar = true
         precondition(Model(cli, defaults: defaults).startInMenuBar)
         let other = try CLI(CommandLine.arguments[1].replacingOccurrences(of: cli.registration.args[5], with: "other"), bundle: app)
         let independent = Model(other, defaults: defaults)
-        precondition(!independent.startInMenuBar && independent.appearance == .system)
+        precondition(independent.autoStart && !independent.startInMenuBar && independent.appearance == .system)
         model.appearance = .light
         precondition(Model(cli, defaults: defaults).appearance == .light)
         model.appearance = .system
@@ -32,7 +74,12 @@ import SwiftUI
         precondition(bundle.infoDictionary?["NSHumanReadableCopyright"] as? String == "© 2026 David J. Bianco")
         precondition(bundle.url(forResource: "LICENSE", withExtension: "txt") != nil)
         let icon = bundle.infoDictionary?["CFBundleIconFile"] as! String
-        let dock = NSImage(contentsOf: bundle.resourceURL!.appendingPathComponent(icon))!
+        let iconURL = bundle.resourceURL!.appendingPathComponent(icon)
+        // Replacing nested files alone can leave the Dock using a cached generic icon.
+        let appDate = try app.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate!
+        let iconDate = try iconURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate!
+        precondition(appDate >= iconDate, "Refresh the app bundle after generating its Dock icon.")
+        let dock = NSImage(contentsOf: iconURL)!
         for size in [16, 32, 128, 256, 512, 1024] {
             precondition(dock.representations.contains { $0.pixelsWide == size && $0.pixelsHigh == size })
         }
@@ -74,10 +121,73 @@ import SwiftUI
             .contains("Another copy"))
         precondition(Notice.connection("module")?.contains("Update") == true)
         precondition(Notice.connection(nil) == nil)
+        precondition(model.settings?.origin == "")
+        model.autoStart = true
         await model.save()
+        precondition(model.holding, model.failure)
+        for _ in 1...30 {
+            await model.refresh()
+            if model.running { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        precondition(model.running)
+        await model.stop()
+        model.autoStart = false
         precondition(model.settings?.idleTimeout == "30s" && model.settings?.configured == true, model.failure)
         precondition(model.settings?.origin == "https://foundry.example")
         precondition(!model.changed && model.preferences.unit == .seconds)
+        precondition(model.settings?.libraries.isEmpty == true)
+        var form = SpacesConnection()
+        precondition(form.problem?.field == .campaign && !form.publicUploads)
+        form.campaign = "Harbor"
+        precondition(form.problem?.field == .bucket)
+        form.bucket = "test-bucket"
+        form.region = "   "
+        precondition(form.problem?.field == .region)
+        form.region = "NYC3"
+        precondition(form.problem?.field == .accessKeyId)
+        form.accessKeyId = "test-only"
+        precondition(form.problem?.field == .secretAccessKey)
+        form.secretAccessKey = " test-only "
+        precondition(form.problem?.field == .accessKeyId)
+        form = SpacesConnection(campaign: "Harbor", bucket: "test-bucket", region: "invalid.example",
+                                accessKeyId: "test-only", secretAccessKey: "never-display-this")
+        precondition(form.problem == nil)
+        var draft = BucketDraft(form: form)
+        precondition(!draft.tested)
+        for field in [\SpacesConnection.campaign, \.bucket, \.region, \.accessKeyId, \.secretAccessKey] {
+            draft.tested = true
+            draft.form[keyPath: field] += "x"
+            precondition(!draft.tested)
+        }
+        draft.tested = true
+        draft.form.publicUploads.toggle()
+        precondition(!draft.tested)
+        await model.update(["storage", "connect-spaces"], input: try JSONEncoder().encode(form))
+        precondition(model.failure.contains("region code"), model.failure)
+        precondition(!model.failure.contains(form.secretAccessKey))
+        await model.update()
+        precondition(model.settings?.libraries.isEmpty == true && model.failure.isEmpty)
+        let stopped = model.status
+        precondition(model.serverStatus == ConnectionStatus("Server stopped"))
+        precondition(model.foundryStatus == ConnectionStatus("Foundry disconnected"))
+        precondition(model.connectedWorld == nil)
+        func liveStatus(_ bridge: String) throws -> Status {
+            let json = #"{"running":true,"build":"\#(model.settings!.build)","bridge":{"serverVersion":"0.2.0","features":[],\#(bridge)}}"#
+            return try JSONDecoder().decode(Status.self, from: Data(json.utf8))
+        }
+        model.status = try liveStatus(#""connected":false,"issue":"module""#)
+        precondition(model.serverStatus == ConnectionStatus("Server running", .success))
+        precondition(model.foundryStatus == ConnectionStatus("Foundry connection failed", .error))
+        precondition(model.connectedWorld == nil)
+        let connected = try liveStatus(#""connected":true,"world":"the-old-watchtower","system":"dnd5e""#)
+        model.status = connected
+        precondition(model.serverStatus == ConnectionStatus("Server running", .success))
+        precondition(model.foundryStatus == ConnectionStatus("Foundry connected", .success))
+        precondition(model.connectedWorld == "the-old-watchtower  ·  dnd5e")
+        model.status = nil
+        precondition(model.foundryStatus == ConnectionStatus("Foundry status unknown") && model.connectedWorld == nil)
+        model.status = stopped
         if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
             _ = NSApplication.shared
             let clipboard = NSPasteboard.withUniqueName()
@@ -100,6 +210,9 @@ import SwiftUI
             model.appearance = .light
             precondition(NSApp.appearance?.name == .aqua)
             try await preview(Dashboard(model: model, bundle: bundle), width: 865, height: 580, output: output)
+            model.status = connected
+            try await preview(Dashboard(model: model, bundle: bundle), width: 785, height: 525, output: output + ".connected.png")
+            model.status = stopped
             let menuIcons = HStack(spacing: 20) {
                 Image(nsImage: ForgeMark.stopped)
                 Image(nsImage: ForgeMark.running)
@@ -109,6 +222,11 @@ import SwiftUI
             try await preview(VStack(alignment: .leading, spacing: 16) { chatGPT }.padding(22), width: 640, height: 580, output: output + ".chatgpt.png")
             try await preview(VStack(alignment: .leading, spacing: 16) { claude }.padding(22), width: 640, height: 580, output: output + ".claude.png")
             try await preview(HelpView(model: model).padding(22), width: 600, height: 500, output: output + ".help.png")
+            try await preview(VStack(alignment: .leading, spacing: 16) {
+                StorageView(model: model, info: model.settings!)
+            }.padding(22), width: 640, height: 500, output: output + ".storage.png")
+            try await preview(SpacesHelp(origin: model.settings!.origin).padding(22),
+                              width: 640, height: 530, output: output + ".spaces.png")
             model.appearance = .dark
             precondition(NSApp.appearance?.name == .darkAqua)
             try await preview(Dashboard(model: model, bundle: bundle), width: 865, height: 580, output: output + ".dark.png")
@@ -117,8 +235,11 @@ import SwiftUI
             model.appearance = .system
             precondition(NSApp.appearance == nil)
         }
+        await model.launch()
+        precondition(!model.holding && model.editable)
+        model.autoStart = true
         for iteration in 1...2 {
-            model.start(port: 0)
+            model.start()
             for _ in 1...30 {
                 await model.refresh()
                 if model.status?.activity?["companion"] == 1 { break }
@@ -126,6 +247,9 @@ import SwiftUI
             }
             precondition(model.running && model.holding && model.status?.idleTimeoutMs == 30000, model.failure)
             precondition(model.status?.build == model.settings?.build)
+            precondition(model.serverStatus == ConnectionStatus("Server running", .success))
+            precondition(model.foundryStatus == ConnectionStatus("Foundry disconnected", .warning))
+            precondition(model.connectedWorld == nil)
             if iteration == 1 {
                 var opened: URL?
                 let error = HelpView.openLog(in: profile) { opened = $0; return true }
