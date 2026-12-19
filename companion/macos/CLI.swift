@@ -24,7 +24,20 @@ struct Settings: Decodable {
     }
 }
 struct Status: Decodable {
+    struct Device: Decodable, Identifiable {
+        let id, world, origin, name: String
+        let lastSeen: String?
+    }
+    struct Library: Decodable {
+        let provider: String
+        let bucket, prefix, region, endpoint, publicBaseUrl: String?
+        let forcePathStyle, objectPublicRead: Bool?
+    }
     struct Bridge: Decodable {
+        let id, name, storageState, campaign: String?
+        let library: Library?
+        let pending: Device?
+        let paired: [Device]?
         let connected: Bool
         let serverVersion: String
         let moduleVersion, world, system, issue: String?

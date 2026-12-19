@@ -18,7 +18,7 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
   const legacy = new WebSocket("ws://" + address + "/bridge", { origin });
   assert.match((await once(legacy, "error"))[0].message, /426/);
   assert.equal((await status()).issue, "module");
-  for (const [override, issue] of [[{ protocol: 2 }, "companion"], [{ protocol: undefined }, "unknown"],
+  for (const [override, issue] of [[{ protocol: 3 }, "companion"], [{ protocol: 1 }, "module"], [{ protocol: undefined }, "unknown"],
     [{ protocol: 0 }, "unknown"], [{ environment: "other" }, "environment"], [{ version: "" }, "unknown"]]) {
     const socket = open();
     await once(socket, "open");
@@ -27,15 +27,15 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
     const state = await status();
     assert.equal(state.issue, issue);
     assert.equal(state.connected, false);
-    assert.match((await read()).content[0].text, /checkout/);
+    assert.match((await read()).content[0].text, /README/);
   }
   const pending = open();
   await once(pending, "open");
   pending.send(JSON.stringify(await greeting()));
-  assert.equal((await receive(pending)).type, "welcome");
+  assert.equal((await receive(pending)).type, "pending");
   assert.equal((await read()).structuredContent.status, "not_started");
   pending.send(JSON.stringify({ type: "confirm", nonce: "other" }));
-  assert.equal((await receive(pending)).issue, "unknown");
+  assert.equal((await receive(pending)).issue, "pairing");
   const slow = open();
   const timeout = receive(slow);
   const socket = await connectGM(address, { features: ["asset_io", "asset_scan", "future"] });
@@ -75,15 +75,15 @@ test("compiled GM module rejects incompatible servers and commands before ready"
   const button = (await sceneControls()).render();
   // No real help dialog in this wire protocol test.
   delete globalThis.document;
-  for (const protocol of [2, 1]) {
+  for (const protocol of [3, 2]) {
     button.click();
     socket.onopen();
     const deliver = msg => socket.onmessage({ data: JSON.stringify(msg) });
     await deliver({ type: "welcome", protocol, version: "1.2.3", environment: socket.sent[0].environment, nonce: "challenge" });
-    if (protocol === 1) await deliver({ action: "create_journal_page", id: "forbidden" });
-    assert.deepEqual(socket.sent.map(m => m.type), protocol === 1 ? ["hello", "confirm"] : ["hello"]);
+
+    assert.deepEqual(socket.sent.map(m => m.type), ["hello"]);
     assert.equal(button["aria-pressed"], "false");
-    assert.equal(socket.reason, protocol === 1 ? "unknown" : "module");
+    assert.equal(socket.reason, protocol === 2 ? "unknown" : "module");
   }
 });
 

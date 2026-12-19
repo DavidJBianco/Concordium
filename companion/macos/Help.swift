@@ -18,7 +18,7 @@ struct HelpView: View {
                     .disabled(!model.editable || model.preferences.address.isEmpty || model.changed || model.holding)
             }
         }
-        Text("Open a scene as GM and keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
+        Text("Open a scene as GM. Click the anvil and enter the code in Paired Worlds. Keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
         Button("Open Setup & Update Guide") {
             NSWorkspace.shared.open(model.cli.checkout.appendingPathComponent("dist/module/setup.html"))
         }
@@ -29,6 +29,17 @@ struct HelpView: View {
         }
         DisclosureGroup("Set up Claude Desktop") {
             Text("In Claude, open Settings → Developer → Edit Config. Choose AI Apps → Claude Desktop in Concordium to see the file path and settings. Paste everything into an empty file. If you already have settings, keep them and add or update the concordium entry under mcpServers. Save and restart Claude.")
+        }
+        DisclosureGroup("Share campaign assets") {
+            VStack(alignment: .leading, spacing: 10) {
+                Link("Set up S3 in Foundry ↗", destination: URL(string: "https://foundryvtt.com/article/aws-s3/")!)
+                Text("Give Foundry its own limited key. Place aws.json in Config. Keep options.json intact. In Foundry Setup, set AWS Configuration Path to aws.json. Save and restart the server.")
+                Text("Check that the File Browser lists your bucket under Amazon S3. A full GM can then choose Game Settings → Concordium → Campaign Storage → S3 in Foundry. Select the bucket, enter the signing region and save.")
+                Text("In Storage, choose Use World Details if needed. Confirm the address with your provider. Enter your local campaign folder name and your own limited key. Choose Test Bucket, then Save.")
+            }
+        }
+        DisclosureGroup("My bucket won’t connect") {
+            Text("No Amazon S3 tab? Check the configuration path and restart the Foundry server. If the bucket is missing, check its name and Foundry’s access. For a signature error, check the signing region and recopy the matching ID and secret. Replace a lost secret only for the affected key.")
         }
         DisclosureGroup("Set up DigitalOcean Spaces") {
             SpacesHelp(origin: model.settings?.origin ?? "").padding(.vertical, 8)
@@ -119,10 +130,10 @@ struct SpacesHelp: View {
             } else {
                 CopyableText(title: "Origin", value: origin, font: .body.monospaced())
             }
-            Text("3. Create a limited access key").font(.headline)
-            Text("In Spaces → Access Keys, choose Limited access. Select only this bucket and Read/Write/Delete. Keep the key page open.")
-            Text("4. Test and save").font(.headline)
-            Text("Open Storage. If you already have a bucket, choose Enter Bucket Details. Paste the keys there. Choose Test Bucket. Once the test passes, stop the server if needed and choose Save.")
+            Text("3. Set up Foundry").font(.headline)
+            Text("In Spaces → Access Keys, give Foundry a limited Read/Write/Delete key for this bucket. Follow Share campaign assets above. Use the service address for your region, such as https://nyc3.digitaloceanspaces.com, and us-east-1 for signing.")
+            Text("4. Connect your companion").font(.headline)
+            Text("Create a separate limited key for each GM. Check the details in Storage, paste your own key, test the bucket and save.")
             FeedbackLabel(.warning, "Private uploads may not load for players. Enable public links only for assets anyone with the link may see.")
             Text("The test checks that you can list files and visitors can’t. It doesn’t upload files or check player access.").foregroundStyle(.secondary)
         }.fixedSize(horizontal: false, vertical: true)

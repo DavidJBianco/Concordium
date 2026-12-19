@@ -42,7 +42,7 @@ test("an MCP client can read a journal through the GM's compiled module", { time
       return this;
     }
   };
-  globalThis.CONST = { JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: 2 } };
+  globalThis.CONST = { ...globalThis.CONST, JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: 2 } };
   entry.pages = new Map([["note", page]]);
   game.journal.get = (id) => id === "example" ? entry : undefined;
   const args = { pageUuid: page.uuid, expectedMarkdown: "**Blue**", markdown: "**Blue**\n\n- Stand watch." };

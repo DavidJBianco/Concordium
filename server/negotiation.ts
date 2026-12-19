@@ -1,52 +1,72 @@
-import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
 import { z } from "zod";
 import { handshakeTimeout, mismatch, protocol, problems } from "../shared/bridge-protocol.js";
+import { binding, challenge, type Channel } from "../shared/pairing-wire.js";
+import { device, type pairs } from "./pairs.js";
+import { verifyListing } from "./bucket-check.js";
+import { sharedLibrary, matchesLibrary, type StorageConfig } from "./storage-config.js";
 import type { FoundryBridge } from "./foundry-bridge.js";
 import type { IdleShutdown } from "./idle.js";
 
+const label = z.string().min(1).max(200).regex(/^[^\p{C}]+$/u);
 const hello = z.object({
-  type: z.literal("hello"), version: z.string().max(80), protocol: z.number().int(),
-  environment: z.string(), world: z.string().min(1).max(200), system: z.string().min(1).max(200),
-  features: z.array(z.string().max(80)).max(128).default([])
+  type: z.literal("hello"), version: label, protocol: z.number().int(),
+  environment: label, world: label, system: label, user: label, name: label,
+  id: z.uuid(), mode: z.enum(["pair", "resume"]), features: z.array(label).max(128)
 });
 type Peer = z.infer<typeof hello>;
 type Problem = keyof typeof problems;
 
-// Only a fully confirmed peer can claim the single GM session. Pending handshakes
-// have no access to bridge requests, and cannot displace a connected GM.
 export class Negotiation {
   private active?: Peer;
+  private pending?: { info: ReturnType<typeof device>; approve(code: string): void; cancel(): void };
   private failure?: { issue: Problem; guidance: string; moduleVersion?: string; moduleProtocol?: number };
 
   constructor(private bridge: FoundryBridge, readonly environment: string,
-    readonly version: string, private idle: IdleShutdown) {}
+    readonly version: string, private idle: IdleShutdown, private store: Awaited<ReturnType<typeof pairs>>, private storage: Record<string, StorageConfig>) {}
 
   status() {
     return { protocol, serverVersion: this.version, environment: this.environment,
-      connected: !!this.active, ...this.failure,
+      connected: !!this.active, ...this.failure, paired: this.store.list(), pending: this.pending?.info,
       ...(this.active && { moduleVersion: this.active.version, moduleProtocol: this.active.protocol,
-        world: this.active.world, system: this.active.system, features: this.active.features }) };
+        world: this.active.world, system: this.active.system, features: this.active.features,
+        id: this.active.id, name: this.active.name, library: this.bridge.library, storageState: this.bridge.storageState, campaign: this.bridge.campaign }) };
   }
-
+  approve(id: string, code: string) {
+    if (this.pending?.info.id !== id || this.active) return false;
+    this.pending.approve(code);
+    return true;
+  }
+  forget(id: string) {
+    this.store.forget(id);
+    if (this.pending?.info.id === id) this.pending.cancel();
+    if (this.active?.id === id) this.bridge.disconnect();
+  }
   legacy() { this.record("module"); }
-
   private record(issue: Problem, peer?: Peer) {
     if (this.active || issue === "busy") return;
-    const next = issue === "companion"
-      ? "Update the checkout and restart with npm run companion."
-      : "Run npm run package:module in this checkout and reinstall its module.";
-    const guidance = problems[issue] + " " + next + " See README.md#bridge-updates.";
+    const guidance = problems[issue] + (issue === "pairing" ? "" : " See README.md#bridge-updates.");
     this.failure = { issue, guidance, moduleVersion: peer?.version, moduleProtocol: peer?.protocol };
     this.bridge.unavailable = guidance;
     console.error(guidance);
   }
 
   accept(socket: WebSocket, origin: string) {
-    const nonce = randomUUID();
-    let peer: Peer | undefined;
-    const fail = (issue: Problem) => {
+    let peer: Peer | undefined, secret: string | undefined, channel: Channel | undefined;
+    let exchange: Awaited<ReturnType<typeof challenge>> | undefined;
+    let done = false, processing = false;
+    let release: (() => void) | undefined;
+    const clear = () => {
       clearTimeout(timer);
+      if (this.pending?.cancel === cancel) this.pending = undefined;
+      release?.();
+      release = undefined;
+    };
+    const cancel = () => fail("pairing");
+    const fail = (issue: Problem) => {
+      if (done) return;
+      done = true;
+      clear();
       socket.off("message", receive);
       this.record(issue, peer);
       if (socket.readyState === WebSocket.OPEN) {
@@ -54,35 +74,98 @@ export class Negotiation {
         socket.close(4001, issue);
       }
     };
-    const timer = setTimeout(() => fail("unknown"), handshakeTimeout);
-    socket.once("close", () => clearTimeout(timer));
+    let timer = setTimeout(() => fail("unknown"), handshakeTimeout);
+    socket.once("close", () => { done = true; clear(); });
     socket.on("error", () => socket.terminate());
-    const receive = (raw: import("ws").RawData) => {
+    const begin = async (p: Peer, password: string) => {
+      exchange = await challenge(binding(origin, p), password);
+      if (!done) socket.send(JSON.stringify(exchange.message));
+    };
+    const processMessage = async (raw: string) => {
       if (this.active) return fail("busy");
-      let message;
-      try {
-        if (raw.toString().length > 16384) return fail("unknown");
-        message = JSON.parse(raw.toString());
-      } catch { return fail("unknown"); }
+      if (raw.length > 16384) return fail("unknown");
       if (!peer) {
-        const result = hello.safeParse(message);
-        if (!result.success) return fail("unknown");
-        peer = result.data;
-        const issue = mismatch(peer, this.environment, "companion");
+        const message = JSON.parse(raw);
+        // A world has one module build for all GMs. A different dev tree can
+        // pair explicitly, but the exact build identity is pinned on reconnect.
+        const remoteTree = /^[a-f0-9]{32}$/.test(message?.environment) && /^[a-f0-9]{32}$/.test(this.environment);
+        const issue = mismatch(message, remoteTree ? message.environment : this.environment, "companion");
         if (issue) return fail(issue);
-        socket.send(JSON.stringify({ type: "welcome", protocol, version: this.version, environment: this.environment, nonce }));
+        peer = hello.parse(message);
+        const info = device(origin, peer);
+        if (peer.mode === "resume") {
+          secret = this.store.lookup(info);
+          if (!secret) return cancel();
+          return begin(peer, secret);
+        }
+        if (this.pending || this.store.has(peer.id)) return fail("busy");
+        clearTimeout(timer);
+        timer = setTimeout(cancel, 300000);
+        release = this.idle.hold("gm");
+        const p = peer;
+        this.failure = undefined;
+        this.pending = { info, cancel, approve: code => {
+          this.pending = undefined;
+          clearTimeout(timer);
+          timer = setTimeout(cancel, handshakeTimeout);
+          void begin(p, code).catch(cancel);
+        } };
+        socket.send(JSON.stringify({ type: "pending", version: this.version, protocol, environment: peer.environment }));
         return;
       }
-      if (message?.type !== "confirm" || message.nonce !== nonce) return fail("unknown");
-      clearTimeout(timer);
-      socket.off("message", receive);
-      if (!this.bridge.connect(socket, origin, peer.features)) return;
+      if (!channel) {
+        if (!exchange) return cancel();
+        const proof = await exchange.verify(JSON.parse(raw));
+        if (done) return;
+        channel = proof.channel;
+        socket.send(JSON.stringify(proof.message));
+        return;
+      }
+      const confirm = await channel.read(raw);
+      if (done || confirm.type !== "confirm") return cancel();
+      const library = sharedLibrary.parse(confirm.library);
+      if (this.active) return fail("busy");
+      const info = device(origin, peer);
+      if (secret ? this.store.lookup(info) !== secret : this.store.has(peer.id)) return cancel();
+      this.store.remember(info, secret ?? channel.secret);
       this.active = peer;
-      this.failure = undefined;
-      this.bridge.unavailable = undefined;
-      const release = this.idle.hold("gm");
-      socket.once("close", () => { this.active = undefined; release(); });
-      socket.send(JSON.stringify({ type: "ready", nonce }));
+      this.pending?.cancel();
+      const free = this.idle.hold("gm");
+      clear();
+      done = true;
+      socket.off("message", receive);
+      let alive = true;
+      socket.on("pong", () => { alive = true; });
+      const pulse = setInterval(() => {
+        if (!alive) return socket.terminate();
+        alive = false;
+        socket.ping();
+      }, 30000);
+      socket.once("close", () => { clearInterval(pulse); this.active = undefined; free(); });
+      this.failure = this.bridge.unavailable = undefined;
+      void channel.send(text => socket.send(text), { type: "ready" }).catch(() => socket.terminate());
+      this.bridge.connect(socket, origin, peer.features, channel, library, peer.world);
+      if (library.provider === "filepicker") {
+        this.bridge.storageState = "ready";
+      } else {
+        const entry = Object.entries(this.storage).find(([, c]) => matchesLibrary(library, c));
+        if (!entry || entry[1].provider !== "s3") {
+          this.bridge.storageState = "missing";
+          return;
+        }
+        this.bridge.campaign = entry[0];
+        this.bridge.storageState = "checking";
+        const session = this.bridge.session;
+        const finish = (result: "failed" | "ready") => {
+          if (this.bridge.library && session === this.bridge.session) this.bridge.storageState = result;
+        };
+        void verifyListing(entry[1]).then(() => finish("ready"), () => finish("failed"));
+      }
+    };
+    const receive = (raw: import("ws").RawData) => {
+      if (processing) return cancel();
+      processing = true;
+      void processMessage(raw.toString()).catch(cancel).finally(() => { processing = false; });
     };
     socket.on("message", receive);
     if (this.active) fail("busy");

@@ -1,37 +1,13 @@
 import { z } from "zod";
+import { sharedS3, type SharedLibrary } from "../shared/storage.js";
+export { sharedLibrary, type SharedLibrary } from "../shared/storage.js";
 const limits = {
   warnBytes: z.number().int().positive().optional(),
   maxBytes: z.number().int().positive().optional(),
 };
-const endpoint = z.url().refine((value) => {
-  const url = new URL(value);
-  return (
-    !url.username &&
-    !url.password &&
-    !url.search &&
-    !url.hash &&
-    (url.protocol === "https:" ||
-      (url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)))
-  );
-});
-export const s3Config = z.strictObject({
-  provider: z.literal("s3"),
-  region: z.string().regex(/^[a-z0-9-]+$/),
-  bucket: z
-    .string()
-    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
-    .refine((s) => !s.includes("..")),
-  prefix: z
-    .string()
-    .regex(/^([A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]*$/)
-    .default("")
-    .transform((p) => p.replace(/\/$/, "")),
-  endpoint: endpoint.optional(),
-  publicBaseUrl: endpoint.optional(),
+export const s3Config = sharedS3.extend({
   expectedPublicRead: z.boolean().optional(),
   expectedVersioning: z.boolean().optional(),
-  objectPublicRead: z.boolean().default(false),
-  forcePathStyle: z.boolean().default(false),
   accessKeyId: z.string().min(1),
   secretAccessKey: z.string().min(1),
   ...limits,
@@ -42,7 +18,7 @@ export const storageConfig = z.discriminatedUnion("provider", [
 ]);
 export type StorageConfig = z.infer<typeof storageConfig>;
 export type S3Config = z.infer<typeof s3Config>;
-export function publicRoot(c: S3Config) {
+export function publicRoot(c: Extract<SharedLibrary, {provider: "s3"}>) {
   const endpoint = new URL(c.endpoint ?? "https://s3." + c.region + ".amazonaws.com");
   const base =
     c.publicBaseUrl ??
@@ -69,4 +45,15 @@ export function checkLibraries(entries: Record<string, StorageConfig>) {
     }
     used.push(c);
   }
+}
+
+export function matchesLibrary(required: SharedLibrary, local: StorageConfig) {
+  if (required.provider === "filepicker") return local.provider === "filepicker";
+  if (local.provider !== "s3") return false;
+  const endpoint = (c: typeof required | S3Config) =>
+    new URL(c.endpoint ?? "https://s3." + c.region + ".amazonaws.com").href;
+  return required.bucket === local.bucket && required.prefix === local.prefix &&
+    required.region === local.region && endpoint(required) === endpoint(local) &&
+    required.forcePathStyle === local.forcePathStyle && required.objectPublicRead === local.objectPublicRead &&
+    publicRoot(required) === publicRoot(local);
 }

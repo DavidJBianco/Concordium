@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { treeId } from "../../dist/server/environment.js";
 
 import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { answer, binding } from "../../dist/shared/pairing-wire.js";
+import { EventEmitter, once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -60,22 +61,55 @@ export async function startNative(t, { http = true, args = [], profile } = {}) {
       : new StreamableHTTPClientTransport(new URL("http://" + address + transport), { requestInit: { headers } }));
     return client;
   }
+  registerCLI(address, cli, profile, env);
   return { address, profile, headers, connect, stop, env, tokenFile, closed };
 }
 
 // Frozen wire example, intentionally independent of the current public version.
 export async function greeting(overrides = {}) {
-  return { type: "hello", protocol: 1, version: "0.3.7", environment: await treeId(),
+  return { type: "hello", protocol: 2, user: "gm", name: "Gamemaster", mode: "pair", id: crypto.randomUUID(), version: "0.3.7", environment: await treeId(),
     world: "test-world", system: "dnd5e",
     features: ["asset_io", "asset_scan", "asset_repair", "asset_picker_access", "asset_inventory"], ...overrides };
 }
-export async function connectGM(address, options) {
-  const socket = new WebSocket("ws://" + address + "/concordium/bridge", { origin, maxPayload: 24 * 1024 * 1024 });
+const servers = new Map();
+export function registerCLI(address, cli, profile, env) { servers.set(address, { cli, profile, env }); }
+export async function control(address, command, input) {
+  const {cli, profile, env} = servers.get(address);
+  const p = spawn(process.execPath, [cli, command, "--profile", profile], {env});
+  let output = "", errors = "";
+  p.stdout.on("data", d => output += d);
+  p.stderr.on("data", d => errors += d);
+  p.stdin.end(JSON.stringify(input));
+  assert.equal((await once(p, "close"))[0], 0, errors);
+  return JSON.parse(output);
+}
+export async function connectGM(address, options, library = {provider:"filepicker"}, password = "001234") {
+  const socket = new WebSocket("ws://" + address + "/concordium/bridge", { origin, maxPayload: 40 * 1024 * 1024 });
   await once(socket, "open");
-  socket.send(JSON.stringify(await greeting(options)));
-  const welcome = JSON.parse((await once(socket, "message"))[0]);
-  assert.equal(welcome.type, "welcome");
-  socket.send(JSON.stringify({ type: "confirm", nonce: welcome.nonce }));
-  assert.deepEqual(JSON.parse((await once(socket, "message"))[0]), { type: "ready", nonce: welcome.nonce });
-  return socket;
+  const hello = await greeting(options);
+  const read = async () => JSON.parse((await once(socket, "message"))[0]);
+  socket.send(JSON.stringify(hello));
+  if (hello.mode === "pair") {
+    assert.equal((await read()).type, "pending");
+    const incoming = read();
+    await control(address, "pair", { id: hello.id, code: "001234" });
+    var challenge = await incoming;
+  } else challenge = await read();
+  assert.equal(challenge.type, "challenge");
+  const proof = await answer(binding(origin, hello), password, challenge);
+  socket.send(JSON.stringify(proof.message));
+  const response = await read();
+  assert.equal(response.type, "proof");
+  const channel = await proof.verify(response);
+  await channel.send(t => socket.send(t), {type:"confirm",library});
+  assert.equal((await channel.read((await once(socket, "message"))[0].toString())).type,"ready");
+  const peer = new EventEmitter();
+  socket.on("message", async raw => peer.emit("message", JSON.stringify(await channel.read(raw.toString()))));
+  socket.on("close", () => peer.emit("close"));
+  peer.send = data => channel.send(t => socket.send(t), JSON.parse(data));
+  peer.close = () => socket.close();
+  peer.terminate = () => socket.terminate();
+  peer.hello = hello;
+  peer.secret = channel.secret;
+  return peer;
 }

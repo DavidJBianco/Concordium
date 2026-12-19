@@ -13,9 +13,11 @@ test("a targeted write checks the exact server, world and tab session before sen
       const { id, action } = JSON.parse(raw);
       sent.push(action);
       socket.emit("message", Buffer.from(JSON.stringify({ id, result: { data: { world } } })));
-      if (disconnect && action === "describe_capabilities") { socket.emit("close"); attach(); }
+      if (disconnect && action === "describe_capabilities") queueMicrotask(() => { socket.emit("close"); attach(); });
     } });
-    bridge.connect(socket, origin);
+    bridge.connect(socket, origin, [], {
+      async send(write, payload) { write(JSON.stringify(payload)); }, read: JSON.parse
+    }, {provider:"filepicker"}, world);
   };
   attach();
   await assert.rejects(bridge.run({ action: "read_journal_title" }), /intended server/);

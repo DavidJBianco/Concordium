@@ -12,6 +12,12 @@ declare const game: {
 declare const Hooks: { once?(event: string, callback: () => void): void };
 declare const foundry: { applications: { api: { ApplicationV2: new () => object } } };
 
+let pair: (() => void) | undefined;
+let allowed = () => game.user.isGM;
+export function setupPairing(start: () => void, canPair: () => boolean) {
+  pair = start;
+  allowed = canPair;
+}
 export function connectionHelp(reason?: string) {
   if (!game.user.isGM || typeof document === "undefined") return;
   document.getElementById("concordium-help")?.remove();
@@ -24,12 +30,17 @@ export function connectionHelp(reason?: string) {
       <strong style="color:#e6c385;letter-spacing:.13em">CONCORDIUM</strong>
       <h2 id="concordium-heading" style="color:inherit;margin:12px 0"></h2>
       <p class="detail"></p>
-      <p>Open Concordium on the computer where you use Foundry. Save <b></b> as your Foundry address. Foundry tries to connect automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
+      <p>Open Concordium on the computer where you use Foundry. Save <b></b> as your Foundry address. Pair this browser once for each world and GM. It reconnects automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
       <p>Trusted AI clients can read campaign files and act with your GM permissions. Click the anvil to stop or try again. Change automatic connections in Game Settings → Concordium.</p>
       <p><a target="_blank" rel="noopener noreferrer" style="color:#f1cb83;text-decoration:underline">Setup and bridge updates ↗</a></p>
       <small>Module ${version} · Bridge protocol ${protocol}</small>
-      <button style="margin-top:16px;width:100%" autofocus>Close</button>
+      <button type="button" class="pair">Pair this browser</button>\n      <button style="margin-top:16px;width:100%" autofocus>Close</button>
     </form>`;
+  if (!allowed()) {
+    dialog.querySelector<HTMLButtonElement>(".pair")!.hidden = true;
+    reason = "Ask a full GM to enable your account in Access & Permissions.";
+  }
+  dialog.querySelector<HTMLButtonElement>(".pair")!.onclick = () => { dialog.close(); pair?.(); };
   dialog.querySelector("h2")!.textContent = reason ? "Connection help" : "Connect your GM session";
   dialog.querySelector(".detail")!.textContent = reason ?? "You’ll need the Concordium companion app.";
   dialog.querySelector("b")!.textContent = location.origin;
@@ -50,7 +61,7 @@ Hooks.once?.("init", () => {
   });
 });
 Hooks.once?.("ready", async () => {
-  if (!game.user.isGM || game.settings.get("concordium", "welcomed")) return;
+  if (!allowed() || game.settings.get("concordium", "welcomed")) return;
   connectionHelp();
   await game.settings.set("concordium", "welcomed", true);
 });

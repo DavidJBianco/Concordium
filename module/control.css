@@ -33,3 +33,41 @@
 @keyframes concordium-connecting {
   to { transform: rotate(1turn); }
 }
+
+#concordium-storage {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+#concordium-storage label {
+  display: block;
+  margin: 6px 0;
+}
+#concordium-storage fieldset {
+  min-width: 0;
+  padding: 4px 12px;
+  border: 1px solid #657881;
+  border-radius: 6px;
+}
+#concordium-storage :is(select, input:not([type="checkbox"])) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  border: 1px solid #657881;
+  border-radius: 4px;
+  color: #f7f2e7;
+  background: #101c23;
+}
+#concordium-storage input[readonly] {
+  background: transparent;
+  border: 0;
+  color: #bdd2dc;
+}
+#concordium-storage button {
+  color: inherit;
+  background: #29424e;
+  margin-top: 6px;
+}
+#concordium-storage button:last-child:not(:disabled) { background: #126658; }
+#concordium-storage [hidden], #concordium-storage p:empty { display: none; }
+#concordium-storage [role="status"] { color: #ffd282; }
+#concordium-storage summary { cursor: pointer; margin: 10px 0; }

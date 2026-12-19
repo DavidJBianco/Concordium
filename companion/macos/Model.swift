@@ -54,6 +54,7 @@ struct ConnectionStatus: Equatable {
     var foundryStatus: ConnectionStatus {
         guard let status else { return ConnectionStatus("Foundry status unknown") }
         guard status.running else { return ConnectionStatus("Foundry disconnected") }
+        if status.bridge?.pending != nil { return ConnectionStatus("Open Paired Worlds", .warning) }
         if status.bridge?.issue != nil { return ConnectionStatus("Foundry connection failed", .error) }
         if status.bridge?.connected == true { return ConnectionStatus("Foundry connected", .success) }
         return ConnectionStatus("Foundry disconnected", .warning)
@@ -113,7 +114,7 @@ struct ConnectionStatus: Equatable {
         message = ""
         failure = ""
         statusFailed = false
-        let keepEdits = (args.first == "workspace" || args.first == "stop" || args.first == "storage") && changed
+        let keepEdits = ["workspace", "stop", "storage", "pair", "forget"].contains(args.first ?? "") && changed
         var action = args.first ?? "settings"
         do {
             if !args.isEmpty { _ = try await cli.run(args, input: input) }

@@ -58,7 +58,7 @@ async function fixture(t) {
 }
 
 test("simultaneous stdio starts share a persistent GM session and bind each named target", { timeout: 30000 }, async t => {
-  const { tree, connect } = await fixture(t);
+  const { tree, connect, home } = await fixture(t);
   const a = await tree("checkout A");
   const profile = JSON.parse(await a.call("status")).profile;
   await a.call("setup");
@@ -79,6 +79,7 @@ test("simultaneous stdio starts share a persistent GM session and bind each name
   const context = client => client.callTool({ name: "campaign_context", arguments: { campaign: "Harbor" } });
   assert.equal((await context(first)).structuredContent.campaign, "Harbor");
   assert.equal((await context(other)).isError, true);
+  (await import("./helpers/native.mjs")).registerCLI("127.0.0.1:" + port, a.cli, profile, { HOME: home, PATH: process.env.PATH });
   const gm = await connectGM("127.0.0.1:" + port, { environment: bridge.environment, world: "live" });
   t.after(() => gm.terminate());
   gm.on("message", raw => {

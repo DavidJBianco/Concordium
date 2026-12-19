@@ -25,7 +25,7 @@ Unzip `dist/concordium.zip` into a folder named `concordium` under `Data/modules
 
 ### 3. Start the companion and connect an AI client
 
-From the checkout that produced the module, run the following with the Xcode command line tools installed.
+From your compatible checkout, run the following with the Xcode command line tools installed.
 
 ```sh
 npm run companion
@@ -40,7 +40,7 @@ The first launch opens **General Settings**. Turn on **Start with the window clo
 3. In **AI Apps**, select your app. Copy **File to edit** and **Settings** separately using their copy icons, or select just the text you need. Keep the absolute command and all arguments, including `--environment`. Moving or replacing a checkout requires updating the existing entry.
    - [ChatGPT desktop and Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=app) share `~/.codex/config.toml` by default. Open the file shown in **AI Apps** in a text editor. Add the settings at the end or replace the existing `[mcp_servers.concordium]` section. Alternatively, use **Settings → MCP servers → Add server** in ChatGPT. Name it `concordium`, select STDIO and enter the command and individual arguments. Restart ChatGPT.
    - In [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers), use **Settings → Developer → Edit Config** to open `~/Library/Application Support/Claude/claude_desktop_config.json`. Paste the full settings into an empty file. Otherwise, add or update `concordium` under `mcpServers`, preserving the other entries. Quit and reopen Claude. [Local Code sessions](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app) can load this entry too.
-4. Optionally, use **Storage** to [connect a DigitalOcean bucket](#guided-digitalocean-spaces-setup) for campaign assets.
+4. Use **Paired Worlds** to approve your browser. If the world uses S3, open **Storage** to [connect your own key](#use-s3-for-a-campaign).
 5. Open **Help & Troubleshooting** for setup, updates and connection fixes. **Open Server Log** opens the log file for this profile once the server has started from the companion or an AI app. Expand **Technical details** for the CLI, skills, profile, protocol and connections. **About Concordium** shows version, compatibility, copyright and the MIT license. See the [desktop verification record](docs/desktop-checks.md) for tested modes and remaining checks.
 
 For CLI-only setup, the equivalent is
@@ -55,7 +55,17 @@ The client runs `node dist/server/cli.js stdio` with those arguments. **The firs
 
 ### 4. Connect the GM tab
 
-Restart Foundry after installing the module. Open the world as GM and enable **Concordium** under **Settings → Module Management**. Allow local network access if prompted and keep the tab open. Foundry tries to connect automatically. Load a scene to see the anvil at the bottom of the leftmost toolbar. Scroll down that column if needed. [Foundry module installation](https://foundryvtt.com/article/modules/)
+Restart Foundry after installing the module. Open the world as GM and enable **Concordium** under **Settings → Module Management**. Allow local network access if prompted and keep the tab open. Load a scene to see the anvil at the bottom of the leftmost toolbar. Scroll down that column if needed. [Foundry module installation](https://foundryvtt.com/article/modules/)
+
+**Pair once per GM, browser and world.** Open Concordium on the same computer. Click **Pair this browser** in the Foundry welcome, or click the outlined anvil. In **Paired Worlds**, check the site, world and GM before entering the six digits displayed in Foundry. The code expires after five minutes or one attempt. Never send it to an AI app. Use HTTPS or localhost. After pairing, the anvil turns green and automatic reconnect is available.
+
+**Multiple GMs** can use the same world at once. Each GM uses their own computer, companion and GM login. One local server accepts one GM tab at a time. All AI apps using that server act through the same GM session. Another profile, browser, site, world or user requires a new pairing.
+
+**Settings → Game Settings → Concordium → Access & Permissions** lets full GMs grant or remove access and revoke a saved browser. Full GMs have access by default. Assistant GMs need explicit permission. Players and trusted players cannot connect. Online means signed into Foundry. Match the browser identifier and last connection time to **Paired Worlds**. In the companion, **Forget** ends access on that computer. Revoking a browser in Foundry disconnects it. Disable a GM to prevent new pairings. To start over, use **Setup and connection help → Pair this browser**.
+
+The browser and server use SRP-6a to prove both sides know the code, then a derived secret for future sessions. Commands and replies are encrypted and authenticated. The world stores permissions, browser identifiers, last connection times and library settings. Protect your browser profile and private server directory. Pairing trusts Foundry, other code running on its site, full GMs and the local account. It cannot protect against a compromised GM session. Revoking access leaves local files and independent S3 keys intact. Revoke those keys with the storage provider separately.
+
+For CLI use, inspect `status` for `bridge.pending` and `bridge.paired`. Supply a JSON object with the pending `id` and six-digit string `code` to `pair` via standard input, or only the saved `id` to `forget`. Keep codes out of arguments and shell history. Check `status` again for the authenticated connection. These controls are unavailable to MCP tools.
 
 | Anvil | Status | Click to |
 | --- | --- | --- |
@@ -63,7 +73,7 @@ Restart Foundry after installing the module. Open the world as GM and enable **C
 | Orange ring | Waiting for Concordium | Stop trying |
 | Solid green | Connected | Disconnect |
 
-Under **Settings → Game Settings → Concordium**, each GM can change **Connect when I open this world** and **Keep trying to connect** for that world. By default the bridge starts automatically and retries for five minutes after opening the world or losing a connection. After 30 seconds it shows a reminder and retries less often. Choose no retries, 1, 5, 15 or 30 minutes, or keep trying until you turn it off. A timeout ends the current attempt. Clicking to turn the anvil off also disables automatic connection for this GM and world in this browser until you turn it back on. Compatibility problems stop retries and open connection help. Reconnecting never repeats an interrupted command.
+Under **Settings → Game Settings → Concordium**, each GM can change **Connect when I open this world** and **Keep trying to connect** for that world. After pairing, the bridge starts automatically by default and retries for five minutes after opening the world or losing a connection. After 30 seconds it shows a reminder and retries less often. Choose no retries, 1, 5, 15 or 30 minutes, or keep trying until you turn it off. A timeout ends the current attempt. Clicking to turn the anvil off also disables automatic connection for this GM and world in this browser until you turn it back on. Compatibility problems stop retries and open connection help. Reconnecting never repeats an interrupted command.
 
 The welcome and connection settings are GM-only. Open **Settings → Game Settings → Concordium** to revisit the [setup guide](module/setup.html) included in the ZIP. Check the world and system in the companion and confirm them in a new MCP session before editing.
 
@@ -175,11 +185,11 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 
 ## Bridge updates
 
-The server and module have separate release numbers. Each connection checks the bridge protocol and development checkout before allowing Foundry commands. Compatible UI fixes can ship independently. Change the protocol in [the shared contract](shared/bridge-protocol.ts) when an older peer could misinterpret an operation. Missing optional capabilities leave other operations available.
+The server and module have separate release numbers. Module 0.5.0 requires bridge protocol 2. Upgrade both sides together from protocol 1, restart the server and pair each GM. Development GMs can share a world module built in a different checkout. Each pairing pins its module build identity and local environment. Local CLI and skills remain bound to the selected checkout. Compatible UI fixes can ship independently. Change the protocol in [the shared contract](shared/bridge-protocol.ts) when an older peer could misinterpret an operation. Missing optional capabilities leave other operations available.
 
 ### Update a development installation
 
-1. Run `npm run package:module` in the same checkout as the companion. Back up the installed module folder. A module built by a different checkout will be rejected even if its release number matches.
+1. Run `npm run package:module` in the same checkout as the companion. Back up the installed module folder. Replacing the world module with one built by a different checkout requires a fresh pairing for each GM.
 2. Finish pending writes and tell players before restarting. In Foundry, choose **Settings → Return to Setup**. This signs everyone out. Have administrator access ready to launch the world again.
 3. With the world closed, use the host’s file manager to replace the contents of `Data/modules/concordium` with the contents of `dist/concordium.zip`. Check that `module.json` sits directly in that folder. If you already verified the upload, skip this step.
 4. In **Setup → Game Worlds**, launch the same world and sign back in as GM. If the local server or bundled skills changed, stop the local server, quit the old companion and run `npm run companion` from the same checkout. Reconnect your AI app.
@@ -193,7 +203,7 @@ The server and module have separate release numbers. Each connection checks the 
 
 Run `node dist/server/cli.js status` with the same `--profile` as the client. It reports the profile path even if the server is stopped. Check `server.log` there for background startup errors. For a stale registration, run `client-config` again in the intended checkout. For HTTP, check `--http` and the current profile’s credential. Stop the server after editing settings, then reconnect the client and GM tab. After source changes, rebuild and restart, then reinstall the module if its files changed.
 
-If the client lists tools but reports a disconnected GM, check the anvil in Foundry. Click it if it’s outlined without a ring. The server accepts one GM tab at a time. If the connection fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors. [Chrome local network access guide](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
+If the client lists tools but reports a disconnected GM, check the anvil in Foundry. Click it if it’s outlined without a ring. Each local server accepts one GM tab at a time. If the connection fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors. [Chrome local network access guide](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 
 ## Build and test
 
@@ -225,18 +235,61 @@ Identical uploads reuse the existing file. On a conflict, show the GM the curren
 
 ### Use S3 for a campaign
 
+Foundry files are the default. For a shared S3 library, set up the bucket once on the Foundry server, choose it once per world, then give each GM a separate limited key. Keep the server key, GM keys and backups out of chat and source control.
+
+#### Connect Foundry’s File Browser
+
+1. Check whether **Amazon S3** in Foundry’s File Browser already lists the bucket. If it does, skip to [Choose the world library](#choose-the-world-library).
+2. Give Foundry its own key limited to this bucket. Allow listing and reading, plus uploads if needed. Restrict anonymous listing and writes. For browser delivery, allow the Foundry site’s exact origin (scheme, hostname and optional port) to use GET and HEAD in the bucket’s CORS settings. This does not make private objects readable.
+3. Follow [Foundry’s S3 setup](https://foundryvtt.com/article/aws-s3/). Back up the server configuration first. Create **`Config/aws.json`** privately, or preserve the existing entries if the server already uses S3. **Never overwrite `options.json` with this file.** Use the provider’s signing region and service address. Omit `endpoint` for standard AWS. Include the explicit bucket list so a limited key can work without listing the entire account.
+
+```json
+{
+  "buckets": ["example-harbor"],
+  "region": "us-east-1",
+  "endpoint": "https://storage.example.com",
+  "credentials": {
+    "accessKeyId": "FOUNDRY_KEY_ID",
+    "secretAccessKey": "FOUNDRY_SECRET"
+  }
+}
+```
+
+4. In Foundry Setup, set **AWS Configuration Path** to `aws.json`. Save, restart the Foundry **server** using your host’s controls, then rejoin as GM. A world reload alone may leave the old settings active. Check that **File Browser → Amazon S3** lists the bucket and opens its contents. An empty folder is fine.
+
+#### Choose the world library
+
+1. A full GM opens **Game Settings → Concordium → Campaign Storage** and selects **S3 in Foundry**. Concordium reads the service address and offers the buckets in Foundry’s File Browser. It preselects a single bucket on first setup. Only the selected library goes to paired companions.
+2. Enter the **signing region** from the provider. Foundry does not share this with the module. Optionally choose a folder within the bucket, such as `harbor/maps`. Under **Advanced settings**, set a custom public address or enable path-style addresses only if the provider requires them.
+3. Leave link sharing off unless the GM wants new uploads to be public. With sharing off, the bucket’s own defaults apply. Anyone with a public link can open it even if the image appears only in private GM notes. Click **Save**. Concordium checks that Foundry can open the folder before reconnecting GMs. Existing files stay where they are. If a saved bucket disappears, Concordium keeps the choice until a GM selects a replacement.
+
+#### Connect each GM
+
+In the paired companion, open **Storage**. The shared details appear automatically on first setup. If you already have saved libraries, choose **Use World Details**. Check the read-only address and bucket with your provider before entering credentials. Supply your local campaign folder name and your own limited key for that bucket. Local folder names can differ between GMs. Choose **Test Bucket**, then **Save**. Finish work before accepting a server restart. Saved matching keys are checked on reconnect. To update a working key, choose **Replace My Keys**.
+
+The test checks authenticated listing and denial of anonymous listing. To verify the full setup, ask your AI app to check the world and asset library. Look for `provider` set to `s3` and `pickerAccess` set to `readable`. Upload a disposable image, open its folder in the native File Browser and verify player delivery separately if intended.
+
+**Troubleshooting**
+
+- **No Amazon S3 tab** — Check the configuration filename, JSON and server restart. If Foundry logs “Failed to determine S3 endpoint”, check the service address, bucket name and Foundry key.
+- **Bucket or folder missing** — Check the list in `aws.json` and Foundry’s permission to browse it. Reopen Campaign Storage or click **Try again**. Avoid granting account-wide access.
+- **Signature mismatch** — Verify the signing region and recopy the matching ID and secret for the affected connection. A File Browser failure involves Foundry’s key. A failed companion test involves that GM’s key. Regenerate only a lost or compromised secret, then update the affected connection.
+- **Players see a blank image** — Check the actual image URL, read permissions and CORS from a player browser. A successful GM listing alone does not verify delivery.
+
+If the settings differ or the access check fails, shared asset operations are unavailable. There is no fallback to another bucket or Foundry files. Resolve the mismatch in Storage. Journal work, local campaign notes, recordings, transcripts and private backups stay separate. Listing and checking existing local backups works offline. Storage policy applies to Concordium’s asset tools. It cannot restrict what a GM does directly in Foundry or through their provider.
+
 #### Guided DigitalOcean Spaces setup
 
 For instructions and your copyable Foundry origin, open **Help & Troubleshooting → Set up DigitalOcean Spaces**. You can also ask your AI app to read `concordium://skills/concordium-storage/SKILL.md` and walk you through the steps. Keep your keys out of chat.
 
 1. In the intended team and project, [create a Standard Storage bucket](https://docs.digitalocean.com/products/spaces/how-to/create/). Choose a nearby region and a unique name. For a test, leave the CDN off and keep file listing restricted. Review [pricing](https://docs.digitalocean.com/products/spaces/details/pricing/) before creating it.
 2. In the bucket’s [CORS settings](https://docs.digitalocean.com/products/spaces/how-to/configure-cors/), add the **Origin** copied from Concordium and allow GET and HEAD. This lets browsers request assets from your Foundry site. Save your Foundry address under **General Settings** if the origin is missing.
-3. [Create a limited access key](https://docs.digitalocean.com/products/spaces/how-to/manage-access/) with **Read/Write/Delete** for this bucket alone. Keep the page open. DigitalOcean shows the secret once.
-4. Open **Storage**. The first time, the form opens directly. If you already have a saved bucket, choose **Enter Bucket Details** to add another campaign. Enter your campaign folder name, bucket name, region code (such as `nyc3`) and both parts of the key. Click an eye to review one field at a time. Both keys hide when you switch apps, test or save. Uploads default to private. For player-facing assets, turn on link sharing only if anyone with a link may view them. A GM-only journal does not protect a linked public image.
-5. Select **Test Bucket**. Concordium checks that the key can list files and anonymous visitors cannot. Editing any detail requires a new test. After a successful test, finish pending work and stop the server if it is running. Choose **Save**. Concordium repeats the checks before saving the key in your private profile’s owner-only settings file, outside the campaign folder. It leaves existing mappings intact and makes no changes to the bucket. Leave [object versioning](https://docs.digitalocean.com/products/spaces/how-to/enable-versioning/) off for a disposable test. For a real campaign, consider enabling it separately through the Spaces API so you can recover overwritten or deleted assets.
+3. [Create a limited access key](https://docs.digitalocean.com/products/spaces/how-to/manage-access/) for Foundry with **Read/Write/Delete** on this bucket alone. Save both parts privately. Follow [Connect Foundry’s File Browser](#connect-foundrys-file-browser) with your regional service address (for example, `https://nyc3.digitaloceanspaces.com`) and signing region `us-east-1`. Choose the same bucket and signing region in Campaign Storage.
+4. Issue a separate limited key for each GM. On each computer, open **Storage** and choose **Use World Details** if needed. Verify the address and enter the local campaign folder name and that GM’s key pair. The eye icons reveal one field at a time. Both keys hide when you switch apps, test or save.
+5. Select **Test Bucket**. Concordium checks that the key can list files and anonymous visitors cannot. Editing any detail requires a new test. After a successful test, finish pending work and choose **Save**. Confirm the restart if prompted. Concordium repeats the checks before saving the key in your private profile’s owner-only settings file, outside the campaign folder. It leaves existing mappings intact and makes no changes to the bucket. Leave [object versioning](https://docs.digitalocean.com/products/spaces/how-to/enable-versioning/) off for a disposable test. For a real campaign, consider enabling it separately through the Spaces API so you can recover overwritten or deleted assets.
 6. **Storage** now shows a read-only summary for each saved campaign. Both keys appear as `<configured>`. Use **Test Bucket** to retest a saved connection while the server is running. Reconnect your AI app or choose **Help & Troubleshooting → Start Server**. Wait for a solid green anvil. If it’s outlined without a ring, click it. Ask the app to verify the intended world and check the campaign’s asset library. With a non-sensitive test image, verify uploads and, if sharing is on, player access. The initial check cannot verify write access, the key’s complete permissions or browser delivery.
 
-The companion uses `storage test CAMPAIGN` for saved connections. For new connections it runs `storage test-spaces` to test and `storage connect-spaces` to verify and save, each with a JSON object on standard input containing `campaign`, `bucket`, `region`, `accessKeyId`, `secretAccessKey` and a Boolean `publicUploads`. Keep credentials out of command arguments and shell history. No administrative key or API token is needed.
+The companion uses `storage test CAMPAIGN` for saved connections. For new connections it runs `storage test-bucket` to test and `storage connect-bucket` to verify and save, each with a JSON object on standard input containing `campaign`, `bucket`, `region`, `accessKeyId`, `secretAccessKey` and a Boolean `publicUploads`. Include `endpoint` for a custom service and supply `prefix`, `publicBaseUrl` and `forcePathStyle` when needed. Use the signing region for `region`. Keep credentials out of command arguments and shell history. No administrative key or API token is needed.
 
 #### Manual configuration
 
@@ -258,15 +311,15 @@ Run `node dist/server/cli.js setup` and add a top-level `storage` entry to the p
 }
 ```
 
-For Spaces, the endpoint selects the datacenter. The [JavaScript SDK](https://docs.digitalocean.com/products/spaces/how-to/use-aws-sdks/) uses `us-east-1` for signing in this example. For AWS, omit `endpoint` and `objectPublicRead`, set the AWS region and grant public object reads through a scoped policy. Prefer one bucket per campaign. A shared bucket requires disjoint `prefix` values. Optional `publicBaseUrl` is the bucket URL before that prefix. Strongly restrict each application's credentials to its required bucket or prefix. Deny anonymous listing and writing. **Anyone who knows or guesses an asset URL can read it**, even when its Foundry document is GM-only. Keep confidential files and backups elsewhere.
+For Spaces, the endpoint selects the datacenter. The [JavaScript SDK](https://docs.digitalocean.com/products/spaces/how-to/use-aws-sdks/) uses `us-east-1` for signing in this example. For AWS, use the service address shown in Campaign Storage or omit `endpoint` for the matching regional default. Use a scoped read policy only for assets intended to be public. Prefer one bucket per campaign. A shared bucket requires disjoint `prefix` values. Optional `publicBaseUrl` is the bucket URL before that prefix. Strongly restrict each application's credentials to its required bucket or prefix. Deny anonymous listing and writing. **Anyone who knows or guesses an asset URL can read it**, even when its Foundry document is GM-only. Keep confidential files and backups elsewhere.
 
-Every startup loads the profile’s storage configuration alongside its campaign workspace. Restart after config changes. Specify `campaign` on calls when using multiple libraries. Direct S3 works independently of the GM picker. If the picker can access the same location, both see current objects on the next listing. There is no resync step.
+Every startup loads the profile’s storage configuration alongside its campaign workspace. Restart after config changes. Specify `campaign` on calls when using multiple libraries. Direct S3 requires a paired GM and the matching world library. If the picker can access the same location, both see current objects on the next listing. There is no resync step.
 
 The [storage setup and maintenance skill](skills/concordium-storage/SKILL.md) covers provisioning, checking access and rotating keys with the native CLI. Run `node dist/server/cli.js storage check Harbor` to audit a configured library. Neither cloud CLI is required.
 
-With the GM connected, `asset_library` capabilities uses [FilePicker.browse](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) on the configured S3 bucket and prefix. `pickerAccess` reports `readable` for a successful listing, `unavailable` for a failed listing, or `unverified` without a compatible GM connection. This checks browsing only. Direct S3 access works independently.
+With the GM connected, `asset_library` capabilities uses [FilePicker.browse](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) on the configured S3 bucket and prefix. `pickerAccess` reports `readable` for a successful listing, `unavailable` for a failed listing, or `unverified` without a compatible GM connection. This checks browsing only. The paired server can use its own matching S3 key even if Foundry’s picker cannot browse that bucket.
 
-The read-only audit compares anonymous listing, a sample asset read and optional versioning expectations. Review `differences` and `unverified` separately. Guided setup records your sharing choice. Manual configurations expect anonymous reads by default. Set `expectedPublicRead` or `expectedVersioning` in the campaign storage settings to customize the audit. The audit tests the configured delivery URL and reports a separate origin read when using a custom hostname. Results cover only the tested requests and sample object.
+The read-only audit compares anonymous listing, a sample asset read and optional versioning expectations. Review `differences` and `unverified` separately. Set an explicit read expectation when the bucket’s policy differs from the audit default of anonymous reads. Set `expectedPublicRead` or `expectedVersioning` in the campaign storage settings to customize the audit. The audit tests the configured delivery URL and reports a separate origin read when using a custom hostname. Results cover only the tested requests and sample object.
 
 Only with approval to test writes, run `node dist/server/cli.js storage check-write Harbor`. This also attempts an unsigned, create-only PUT of a unique empty object at the bucket endpoint. If accepted, it checks the object's identity before conditional cleanup. Check `writeProbe.cleanup` for any object requiring inspection. A versioned bucket may retain the probe version. The default `check` never attempts a write.
 
@@ -408,7 +461,7 @@ media staging script also checks the selected files and their resolved paths.
 
 **Publish and rehearse.** Generate a separate registration with `node dist/server/cli.js client-config --target harbor-live`. Give each registration a distinct name in the client. Named stdio sessions share one server while keeping their campaign instructions and target checks separate. With optional HTTP enabled, use `http://127.0.0.1:8765/mcp/harbor-live` with the same environment’s bearer credential. Named endpoints
 verify the GM tab's server origin and world before dispatch. One GM tab can
-connect at a time. Disconnect it before connecting a different server or world. The original
+connect to each local server at a time. Disconnect it before connecting a different server or world. The original
 `/mcp` endpoint remains available for the configured `FOUNDRY_ORIGIN`.
 Stage a selected image, then use its returned Foundry path to prepare a private
 journal or map. Verify the destination's effective permissions before writing,

@@ -106,10 +106,20 @@ test("an in-flight S3 operation survives an MCP disconnect and postpones the cou
     { mode: 0o600 });
   const server = await startNative(t, { profile, http: false });
   const client = await server.connect("assets");
+  const {accessKeyId,secretAccessKey,...library} = storage.Test;
+  bucket.once("request", (req,res) => {
+    res.end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
+    bucket.once("request", (_,anon) => { anon.writeHead(403); anon.end(); });
+  });
+  const gm = await connectGM(server.address, {}, library);
+  t.after(() => gm.terminate());
+  while ((await status(server)).bridge.storageState === "checking") await wait(30);
+  assert.equal((await status(server)).bridge.storageState,"ready");
   const requestStarted = once(bucket, "request");
   const listing = client.callTool({ name: "asset_library", arguments: { operation: "list", campaign: "Test" } })
     .catch(error => error);
   const [, response] = await requestStarted;
+  gm.close();
   await client.close();
   await wait(1200);
   const busy = await status(server);

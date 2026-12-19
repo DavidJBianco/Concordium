@@ -59,6 +59,7 @@ export async function requestServer(endpoint: string, profile: string, request: 
     }
     if (!socket) throw new Error("Server did not become ready. Check the profile's server.log.");
   }
+  if (!socket && ["pair", "forget"].includes(request.command)) throw new Error("Start Concordium first.");
   if (!socket) return console.log(JSON.stringify({ running: false, profile }));
   socket.on("error", () => { process.exitCode = 1; });
   try {

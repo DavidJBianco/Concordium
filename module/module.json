@@ -2,7 +2,7 @@
   "id": "concordium",
   "title": "Concordium",
   "description": "Prepare journals, build scenes, and run encounters in Foundry through a local MCP server.",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "compatibility": { "minimum": "14", "maximum": "14" },
   "styles": ["control.css"],
   "esmodules": ["bridge.js"]

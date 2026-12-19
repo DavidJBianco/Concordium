@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 
 // Minimal v14 layer list. Render through the same hook as a scene change.
-export async function sceneControls() {
+export async function sceneControls(onCode) {
+  globalThis.location = {origin:"https://foundry.example"};
+  globalThis.CONST = {...globalThis.CONST, USER_ROLES:{GAMEMASTER:4,ASSISTANT:3}};
+  Object.assign(game.user, {role:4, name:"Gamemaster", getFlag(){}, async setFlag(){}});
+  const events = {};
   let render, ready, item;
   const settings = new Map();
   globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
@@ -27,14 +31,18 @@ export async function sceneControls() {
     return layers;
   } };
   globalThis.Hooks = {
-    on(name, fn) { assert.equal(name, "renderSceneControls"); render = fn; },
+    on(name, fn) { events[name] = fn; if(name === "renderSceneControls") render = fn; },
     once(name, fn) {
       if (name === "ready") ready = fn;
       if (name === "init") fn();
     }
   };
   globalThis.document = {
+    body: { append() {} },
     createElement(tag) {
+      if (tag === "h2") return { style: {} };
+      if (tag === "dialog") return {append(){},style:{}, addEventListener(){},removeEventListener(){},showModal(){},close(){},
+        querySelector(s){ return s === "strong" ? {set textContent(code){onCode?.(code);}} : {}; }};
       if (tag === "li") return {
         append(child) { this.button = child; },
         querySelector() { return this.button; },
@@ -52,14 +60,15 @@ export async function sceneControls() {
       };
     }
   };
-  const choices = new Map();
+  const choices = new Map(), secrets = new Map();
+  const store = k => k.includes("concordium-pair") ? secrets : choices;
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
-    getItem: key => choices.get(key), setItem: (key, value) => choices.set(key, value),
-    removeItem: key => choices.delete(key)
+    getItem: key => store(key).get(key), setItem: (key, value) => store(key).set(key, value),
+    removeItem: key => store(key).delete(key)
   } });
   await import("../../dist/module/bridge.js");
   return {
-    ready, choices,
+    ready, choices, secrets, events,
     render() { render({}, root); return item?.button; }
   };
 }

@@ -1,3 +1,4 @@
+import { challenge, binding } from "../dist/shared/pairing-wire.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sceneControls } from "./helpers/scene-controls.mjs";
@@ -10,17 +11,24 @@ test("the GM toggle survives rerenders, backs off, reconnects and cancels pendin
   globalThis.ui = { notifications: { info() {}, warn(message) { warnings.push(message); } } };
   globalThis.WebSocket = class {
     constructor() { sockets.push(this); }
-    send(data) { this.last = JSON.parse(data); }
+    send(data) { if (data.startsWith("{")) this.last = JSON.parse(data); }
     close() { this.onclose(); }
     async confirm() {
       this.onopen();
-      const { environment, protocol, version } = this.last;
-      await this.onmessage({ data: JSON.stringify({ type: "welcome", environment, protocol, version, nonce: "a" }) });
-      await this.onmessage({ data: JSON.stringify({ type: "ready", nonce: "a" }) });
+      const auth = await challenge(binding(location.origin,this.last),"test-secret");
+      await this.onmessage({data:JSON.stringify(auth.message)});
+      const {message,channel} = await auth.verify(this.last);
+      await this.onmessage({data:JSON.stringify(message)});
+      let data;
+      await channel.send(t => data=t,{type:"ready"});
+      await this.onmessage({data});
     }
   };
 
   const controls = await sceneControls();
+  const {pairKey} = await import("../dist/module/world.js");
+  const save = () => controls.secrets.set(pairKey(),JSON.stringify({id:crypto.randomUUID(),secret:"test-secret"}));
+  save();
   const button = controls.render();
   assert.equal(button["aria-pressed"], "false");
   controls.ready();
@@ -63,12 +71,12 @@ test("the GM toggle survives rerenders, backs off, reconnects and cancels pendin
   assert.equal(controls.choices.get(key), "off");
   controls.ready();
   assert.equal(sockets.length, 13);
-  game.world.id = "two";
+  game.world.id = "two"; save();
   controls.ready();
   assert.equal(sockets.length, 14);
   button.click();
   game.world.id = "one";
-  game.user.id = "other";
+  game.user.id = "other"; save();
   game.user.isGM = false;
   assert.equal(controls.render(), undefined);
   controls.ready();

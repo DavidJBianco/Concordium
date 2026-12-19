@@ -1,6 +1,7 @@
 import { validateOrigin } from "./campaign-paths.js";
 import { readFileSync } from "node:fs";
 import { bridgePath } from "../shared/bridge-protocol.js";
+import { pairs } from "./pairs.js";
 import { Negotiation } from "./negotiation.js";
 import { cli, treeId } from "./environment.js";
 import {registerAssetTools, allowsImage} from "./asset-tools.js";
@@ -76,7 +77,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
   registerCampaignTools(server, workspace, idle);
   registerAssetTools(server, bridge, { backups, workspace, idle });
   const imageSource=z.union([imagePageInput.shape.src,z.string().url().regex(/^https:\/\/.*\.(?:png|webp|jpe?g|gif)$/i)])
-    .refine(ref=>allowsImage(workspace.config.storage,ref),"Select a configured campaign image.");
+    .refine(ref=>(!ref.startsWith("https://") || bridge.storageState === "ready") && allowsImage(workspace.config.storage,ref,bridge.library),"Select a configured campaign image.");
   server.registerTool("read_journal_title", {
     description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
     annotations: { readOnlyHint: true }
@@ -305,7 +306,7 @@ export async function serve(runtime: Runtime) {
   validateOrigin(origin);
   const allowedOrigins = new Set([origin, ...Object.values(settings.targets).map(t => t.origin)]);
   const bridge = new FoundryBridge(origin);
-  const negotiation = new Negotiation(bridge, await treeId(), version, idle);
+  const negotiation = new Negotiation(bridge, await treeId(), version, idle, await pairs(runtime.profile, runtime.environment), workspace.config.storage);
   const client = () => idle.track(() => createServerForClient(bridge, runtime, idle));
   const mcpHandler = toNodeHandler(createMcpHandler(client, bodyLimits), bodyLimits);
   const validateHost = localhostHostValidation();
@@ -334,7 +335,7 @@ export async function serve(runtime: Runtime) {
     response.once("close", release);
     targetContext.run(scope, () => void mcpHandler(request, response));
   });
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
   httpServer.on("upgrade", (request, socket, head) => {
     const address = httpServer.address();
     if (!allowedOrigins.has(request.headers.origin ?? "") ||
@@ -366,6 +367,13 @@ export async function serve(runtime: Runtime) {
         sessions.delete(socket);
         stop();
         return socket.end(JSON.stringify({ ok: true, status: { running: false } }) + "\n");
+      }
+      if (request.command === "pair" || request.command === "forget") {
+        if (!request.id) return refuse("Choose a world.");
+        if (request.command === "pair") {
+          if (!request.code || !negotiation.approve(request.id, request.code)) return refuse("Request expired. Click the anvil to try again.");
+        } else negotiation.forget(request.id);
+        return socket.end(JSON.stringify({ ok: true, status: { accepted: true } }) + "\n");
       }
       if (request.command === "status") {
         const address = httpServer.address();

@@ -22,7 +22,9 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   stdio [--target NAME]                Start or join this checkout's MCP server
   client-config [--target NAME]        Print a pinned stdio client registration
   keep-alive                           Keep the server running while the companion holds stdin open
+  pair | forget                        Read a pending ID and code, or a saved ID, as JSON from stdin
   status | stop                        Inspect or stop this environment's server
+  storage test-bucket|connect-bucket  Check or save S3-compatible settings from standard input
   storage test-spaces                  Test unsaved details from JSON on standard input
   storage connect-spaces               Recheck and save a bucket from JSON on standard input
   storage test CAMPAIGN                Test a saved bucket without changing it
@@ -59,7 +61,7 @@ async function main() {
     ["setup", ["root"]], ["serve", process.send ? [...startup, "target"] : startup], ["stdio", [...startup, "target"]],
     ["client-config", [...startup, "target"]], ["keep-alive", startup], ["storage", []], ["workspace", []],
     ["settings", []], ["configure", ["origin", "idle-timeout", "http", "no-http"]],
-    ["status", []], ["stop", []]
+    ["pair", []], ["forget", []], ["status", []], ["stop", []]
   ]);
   const flags = valid.get(command);
   if (!flags || Object.keys(values).some(k => !["profile", "environment", ...flags].includes(k)) ||
@@ -119,7 +121,7 @@ async function main() {
     return;
   }
   if (command === "storage") {
-    if (["test-spaces", "connect-spaces"].includes(args[0]) && args.length === 1) {
+    if (["test-spaces", "connect-spaces", "test-bucket", "connect-bucket"].includes(args[0]) && args.length === 1) {
       if (process.stdin.isTTY) throw new Error("Use Storage in the companion to enter your key privately.");
       let input = "";
       process.stdin.setEncoding("utf8");
@@ -127,14 +129,18 @@ async function main() {
         input += chunk;
         if (input.length > 4096) throw new Error("Invalid storage settings.");
       }
-      const { connectSpaces } = await import("./storage-admin.js");
+      const { connectSpaces, connectBucket } = await import("./storage-admin.js");
+      if (args[0] === "test-bucket") {
+        console.log(JSON.stringify(await connectBucket(profile, JSON.parse(input), false)));
+        return;
+      }
       if (args[0] === "test-spaces") {
         console.log(JSON.stringify(await connectSpaces(profile, JSON.parse(input), "test")));
         return;
       }
       const lock = await claimEndpoint(await localEndpoint());
       if (!lock) throw new Error("Stop the active Concordium server before changing settings.");
-      try { console.log(JSON.stringify(await connectSpaces(profile, JSON.parse(input)))); }
+      try { console.log(JSON.stringify(args[0] === "connect-bucket" ? await connectBucket(profile, JSON.parse(input), true) : await connectSpaces(profile, JSON.parse(input)))); }
       finally { lock.close(); }
       return;
     }
@@ -144,6 +150,19 @@ async function main() {
     return administer([args[0], configFile(profile), args[1]]);
   }
 
+  if (command === "pair" || command === "forget") {
+    if (process.stdin.isTTY) throw new Error("Open Paired Worlds in the companion.");
+    let input = "";
+    for await (const part of process.stdin) {
+      input += part;
+      if (input.length > 512) throw new Error("Invalid pairing details.");
+    }
+    let details;
+    try {
+      details = z.strictObject({ id: z.uuid(), code: command === "pair" ? z.string().regex(/^\d{6}$/) : z.undefined().optional() }).parse(JSON.parse(input));
+    } catch { throw new Error("Check the pairing request and six-digit code."); }
+    return requestServer(await localEndpoint(), profile, { command, version: 1, environment, ...details }, []);
+  }
   if (command === "status" || command === "stop")
     return requestServer(await localEndpoint(), profile, { command, version: 1, environment }, []);
 

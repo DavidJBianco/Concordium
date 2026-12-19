@@ -1,3 +1,4 @@
+import { matchesLibrary } from "./storage-config.js";
 import { randomUUID } from "node:crypto";
 import { constants, copyFile, lstat, mkdir, readdir, realpath, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -146,12 +147,17 @@ export async function preferences(profile: string) {
   return { origin: settings.origin, idleTimeout: settings.idleTimeout, http: settings.http ?? false, libraries };
 }
 
-// Only add a new mapping. Keep the original snapshot through the network
+// Add a mapping or replace credentials for an identical library. Keep the original snapshot through the network
 // check so a concurrent edit cannot be overwritten when the key is saved.
-export async function prepareLibrary(profile: string, campaign: string, library: S3Config) {
+export async function prepareLibrary(profile: string, campaign: string, library: S3Config, rotate = false) {
   const saved = await current(profile);
   const config = saved?.config ?? { campaignRoot: await defaultCampaignRoot(profile) };
-  if (Object.hasOwn(config.storage ?? {}, campaign)) throw new Error("Campaign already has storage.");
+  if (Object.hasOwn(config.storage ?? {}, campaign)) {
+    const old = config.storage![campaign];
+    if (!rotate || old.provider !== "s3" || !matchesLibrary(library, old))
+      throw new Error("Campaign already has storage.");
+    library = { ...old, accessKeyId: library.accessKeyId, secretAccessKey: library.secretAccessKey };
+  }
   const storage = { ...config.storage, [campaign]: library };
   validateConfig({ ...config, storage });
   return async function commit() {

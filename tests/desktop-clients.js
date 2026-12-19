@@ -100,6 +100,7 @@ ${settings.chatgpt}
   t.after(() => hold.stdin.end());
   const server = await until(() => { const s = status(); return s.running && s; }, "Server did not start");
   assert.equal(server.http, false);
+  (await import("./helpers/native.mjs")).registerCLI("127.0.0.1:" + server.port, cli, server.profile, env);
   const gm = await openGMTab(t, "127.0.0.1:" + server.port);
 
   const chat = runtime(codex, ["app-server"], opts);

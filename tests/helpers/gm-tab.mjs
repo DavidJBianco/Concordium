@@ -2,7 +2,7 @@ import { sceneControls } from "./scene-controls.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { WebSocket } from "ws";
-import { origin } from "./native.mjs";
+import { origin, control } from "./native.mjs";
 
 // Run the compiled module against a minimal Foundry fixture. Only the test
 // server address changes. Use the GM's actual toolbar button for both transitions.
@@ -25,7 +25,10 @@ export async function openGMTab(t, address) {
     toggle();
     return ready.promise;
   }
-  const controls = await sceneControls();
+  const controls = await sceneControls(async code => {
+    const {bridge} = await control(address, "status");
+    await control(address, "pair", {id:bridge.pending.id,code});
+  });
   assert.equal(controls.render(), undefined);
   game.user.isGM = true;
   const button = controls.render();

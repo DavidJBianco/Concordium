@@ -19,7 +19,7 @@ import {
   type Store,
   type Info,
 } from "./asset-store.js";
-import { publicRoot, type StorageConfig } from "./storage-config.js";
+import { publicRoot, matchesLibrary, type SharedLibrary, type StorageConfig } from "./storage-config.js";
 import type { DependencyScan } from "../shared/assets.js";
 import { archiveDir, archives, backup, unpack } from "./asset-archives.js";
 
@@ -62,10 +62,11 @@ function problem(error: unknown) {
     };
   return { status: "error", message: error instanceof Error ? error.message : "Operation failed" };
 }
-export function allowsImage(storage: Record<string, StorageConfig> | undefined, ref: string) {
+export function allowsImage(storage: Record<string, StorageConfig> | undefined, ref: string, required?: SharedLibrary) {
   if (!ref.startsWith("https://")) return true;
   const campaign = targetContext.getStore()?.campaign;
   for (const [key, c] of Object.entries(storage ?? {})) {
+    if (required && !matchesLibrary(required, c)) continue;
     if (c.provider !== "s3" || (campaign && key !== campaign)) continue;
     const root = publicRoot(c);
     if (ref.startsWith(root) && new URL(ref).href === ref && !/[?#]/.test(ref)) {
@@ -83,6 +84,7 @@ class Context {
   gm?: GM;
   campaign: string;
   config: StorageConfig;
+  private readonly session: number;
   constructor(
     readonly bridge: FoundryBridge,
     readonly backups: string,
@@ -90,17 +92,30 @@ class Context {
     campaign?: string,
     readonly signal?: AbortSignal,
     readonly progress?: (progress: number, total: number, message: string) => Promise<void>,
+    localOnly = false,
   ) {
+    this.session = bridge.session;
     const bound = targetContext.getStore()?.campaign;
     if (bound && campaign && campaign !== bound) throw new Error("Wrong campaign for this endpoint");
     const storage = ws.config.storage;
-    const names = Object.keys(storage);
+    const required = localOnly ? undefined : bridge.library;
+    if (required?.provider === "filepicker") {
+      this.campaign = segment(bound ?? campaign ?? "default");
+      const local = storage[this.campaign];
+      this.config = local?.provider === "filepicker" ? local : required;
+      return;
+    }
+    const names = Object.keys(storage).filter(k => !required || matchesLibrary(required, storage[k]));
     if (!bound && !campaign && names.length > 1)
       throw new Error("Specify the campaign for this asset library.");
     this.campaign = segment(bound ?? campaign ?? names[0] ?? "default");
     this.config = Object.hasOwn(storage, this.campaign) ? storage[this.campaign] : { provider: "filepicker" };
+    if (required && !matchesLibrary(required, this.config))
+      throw new DeliveryError("Open Storage in Concordium and connect this world’s shared bucket.", "not_started");
   }
   async connect() {
+    if (this.bridge.session !== this.session)
+      throw new DeliveryError("The GM connection changed. Reopen the intended world.", "not_started");
     const gm = (this.gm ??= await GM.connect(this.bridge));
     const targets = Object.values(this.ws.config.targets).filter((t) => t.campaign === this.campaign);
     if (
@@ -115,9 +130,17 @@ class Context {
     return gm;
   }
   async store(): Promise<Store> {
-    return this.config.provider === "s3"
-      ? new Bucket(this.config)
-      : new Picker(await this.connect(), this.config);
+    if (this.config.provider !== "s3") return new Picker(await this.connect(), this.config);
+    const bucket = new Bucket(this.config);
+    // A bulk operation may span multiple requests. Never start the next one
+    // under a different pairing or after a world storage change.
+    bucket.client.middlewareStack.add(next => async args => {
+      if (this.session !== this.bridge.session)
+        throw new DeliveryError("The GM connection changed. Check the files before continuing.", "not_started");
+      this.bridge.assetScope?.();
+      return next(args);
+    }, { step: "initialize", name: "checkWorldLibrary" });
+    return bucket;
   }
   scope() {
     return token(targetContext.getStore(), this.campaign, this.gm?.world, this.gm?.session);
@@ -312,7 +335,7 @@ async function manage(c: Context, i: z.infer<typeof manageSchema>, dir: string) 
           pickerAccess = probe.access === "readable" ? "readable" : "unavailable";
         }
       } catch {
-        /* S3 works independently of the GM session. */
+        /* A failed picker probe does not disable verified bucket access. */
       }
     }
     return {
@@ -744,6 +767,9 @@ export function registerAssetTools(
           const i = schema.parse(input);
           const req = ctx?.mcpReq;
           const progressToken = req?._meta?.progressToken;
+          const localOnly = (name === "asset_backup" && ["list", "verify"].includes((i as { operation: string }).operation))
+            || (name === "restore_assets" && (i as { scope: string }).scope === "workspace");
+          if (!localOnly) bridge.assetScope?.();
           const c = new Context(
             bridge,
             backups,
@@ -759,6 +785,7 @@ export function registerAssetTools(
                   })
                   .catch(() => {});
             },
+            localOnly,
           );
           const run = () => scratch((dir) => execute(c, i, dir));
           const result = await (idle ? idle.track(run) : run());

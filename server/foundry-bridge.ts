@@ -1,7 +1,9 @@
+import type { Channel } from "../shared/pairing-wire.js";
+import type { SharedLibrary } from "./storage-config.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
-import { features, type Feature } from "../shared/bridge-protocol.js";
+import type { Feature } from "../shared/bridge-protocol.js";
 import { bridgeReply, type BridgeCommand, type JournalResult } from "../shared/journal.js";
 
 type Result = JournalResult | { data: Record<string, unknown> };
@@ -15,6 +17,21 @@ export class FoundryBridge {
   constructor(readonly defaultOrigin: string) {}
 
   private socket?: WebSocket;
+  library?: SharedLibrary;
+  storageState?: "checking" | "missing" | "ready" | "failed";
+  campaign?: string;
+  private world?: string;
+  assetScope() {
+    const scope = targetContext.getStore();
+    if (!this.library || this.socket?.readyState !== WebSocket.OPEN || (scope?.world && scope.world !== this.world) ||
+        this.origin !== (scope?.origin ?? this.defaultOrigin))
+      throw new DeliveryError("Connect the paired GM tab for this world.", "not_started");
+    if (this.storageState !== "ready")
+      throw new DeliveryError(this.storageState === "checking" ? "Checking the shared bucket. Try again shortly." :
+        "Open Storage in Concordium and connect this world’s shared bucket.", "not_started");
+  }
+  private channel?: Pick<Channel, "send">;
+  disconnect() { this.socket?.terminate(); }
   session = 0;
   private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
 
@@ -27,25 +44,30 @@ export class FoundryBridge {
       throw new DeliveryError("This module lacks " + name + ". Rebuild and reinstall the Concordium bridge to enable it.", "not_started");
   }
 
-  connect(socket: WebSocket, origin: string, capabilities: readonly string[] = features) {
+  connect(socket: WebSocket, origin: string, capabilities: readonly string[],
+    channel: Pick<Channel, "send" | "read">, library: SharedLibrary, world: string) {
     socket.on("error", () => socket.terminate());
     if (this.socket) {
       socket.close(1008, "Another GM tab is connected.");
       return false;
     }
     this.session++;
+    this.channel = channel;
+    this.library = library;
+    this.world = world;
     this.supported = new Set(capabilities);
     this.socket = socket;
     this.origin = origin;
     socket.on("close", () => {
       this.socket = undefined;
+      this.library = this.channel = this.storageState = this.campaign = this.world = undefined;
       this.supported.clear();
       for (const call of this.pending.values()) call.reject(new DeliveryError("The GM tab disconnected before replying. Inspect the world before retrying.", "unknown"));
       this.pending.clear();
     });
-    socket.on("message", (data) => {
+    socket.on("message", async (data) => {
       try {
-        const reply = bridgeReply.parse(JSON.parse(data.toString()));
+        const reply = bridgeReply.parse(await channel.read(data.toString()));
         const call = this.pending.get(reply.id);
         if ("error" in reply) call?.reject(new Error(reply.error));
         else call?.resolve(reply.result);
@@ -58,6 +80,9 @@ export class FoundryBridge {
 
   async run(command: BridgeCommand, session = this.session): Promise<Result> {
     if (!this.socket) throw new DeliveryError(this.unavailable ?? "GM session unavailable. Connect the intended world.", "not_started");
+    if (this.library?.provider === "s3" && (["browse_assets", "upload_asset", "create_asset_folder"].includes(command.action)
+        || (command.action === "asset_io" && (command.op === "folder" || (command.op === "finish" && !command.download)))))
+      throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
     const scope = targetContext.getStore();
     if (this.origin !== (scope?.origin ?? this.defaultOrigin)) throw new DeliveryError("Connect the GM tab for the intended server.", "not_started");
@@ -72,7 +97,8 @@ export class FoundryBridge {
 
   private async dispatch(command: BridgeCommand, session: number): Promise<Result> {
     const socket = this.socket;
-    if (socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
+    const channel = this.channel;
+    if (!channel || socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();
     const request = { ...command, id };
     const timeoutMs = request.action.startsWith("asset_") ? 120_000 : ["upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
@@ -81,7 +107,10 @@ export class FoundryBridge {
       return await new Promise<Result>((resolve, reject) => {
         this.pending.set(id, { resolve, reject });
         timeout = setTimeout(() => reject(new DeliveryError("The GM tab did not reply in time. Inspect the world before retrying.", "unknown")), timeoutMs);
-        socket.send(JSON.stringify(request), (error) => { if (error) reject(new DeliveryError(error.message, "unknown")); });
+        const write = (text: string) => socket.send(text, error => {
+          if (error) reject(new DeliveryError(error.message, "unknown"));
+        });
+        void channel.send(write, request).catch(() => socket.terminate());
       });
     } finally {
       clearTimeout(timeout);

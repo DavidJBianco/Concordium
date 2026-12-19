@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case general = "General Settings", apps = "AI Apps", storage = "Storage", help = "Help & Troubleshooting"
+    case general = "General Settings", apps = "AI Apps", worlds = "Paired Worlds", storage = "Storage", help = "Help & Troubleshooting"
     var id: Self { self }
     var icon: String {
         switch self {
         case .general: "gearshape"
         case .apps: "bubble.left.and.bubble.right"
+        case .worlds: "link"
         case .storage: "externaldrive.badge.icloud"
         case .help: "questionmark.circle"
         }
@@ -262,6 +263,7 @@ struct Dashboard: View {
                         case .general:
                             if let info = model.settings { GeneralSettings(model: model, info: info) }
                         case .apps: AIApps(model: model)
+                        case .worlds: PairedWorlds(model: model)
                         case .storage:
                             if let info = model.settings { StorageView(model: model, info: info) }
                         case .help: HelpView(model: model)

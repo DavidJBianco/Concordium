@@ -37,7 +37,9 @@ export async function claimEndpoint(endpoint: string) {
 export const requestSchema = z.strictObject({
   version: z.literal(1),
   environment: z.string(),
-  command: z.enum(["stdio", "keep-alive", "status", "stop"]),
+  command: z.enum(["stdio", "keep-alive", "status", "stop", "pair", "forget"]),
+  id: z.uuid().optional(),
+  code: z.string().regex(/^\d{6}$/).optional(),
   build: z.string().optional(),
   target: z.string().min(1).optional(),
   origin: z.string().optional(),
@@ -67,7 +69,7 @@ export function readControl(socket: Socket): Promise<unknown> {
       const end = chunk.indexOf(10);
       const part = end < 0 ? chunk : chunk.subarray(0, end);
       length += part.length;
-      if (length > 16384) return finish(new Error("Local request too large."));
+      if (length > 262144) return finish(new Error("Local request too large."));
       line.push(part);
       if (end < 0) return;
       finish();

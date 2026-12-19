@@ -15,13 +15,14 @@ import SwiftUI
         let model = Model(cli, defaults: defaults, serverPort: 0)
         if CommandLine.arguments.dropFirst(2).first == "--storage" {
             precondition(ProcessInfo.processInfo.environment["NODE_OPTIONS"]?.hasSuffix("/spaces-connection.mjs") == true)
-            let form = SpacesConnection(campaign: "Harbor", bucket: "test-harbor", region: "NYC3",
+            var form = BucketConnection(campaign: "Harbor", bucket: "test-harbor", region: "us-east-1",
                                        accessKeyId: "limited-id", secretAccessKey: "hidden-secret")
+            form.endpoint = "https://nyc3.digitaloceanspaces.com"
             let input = try JSONEncoder().encode(form)
-            _ = try await cli.run(["storage", "test-spaces"], input: input)
+            _ = try await cli.run(["storage", "test-bucket"], input: input)
             await model.update()
             precondition(model.settings?.libraries.isEmpty == true)
-            await model.update(["storage", "connect-spaces"], success: "Bucket saved.", input: input)
+            await model.update(["storage", "connect-bucket"], success: "Bucket saved.", input: input)
             precondition(model.message == "Bucket saved." && model.settings?.libraries.count == 1, model.failure)
             let saved = model.settings!.libraries[0]
             precondition(saved.campaign == form.campaign && saved.bucket == form.bucket && saved.region == "nyc3")
@@ -137,7 +138,7 @@ import SwiftUI
         precondition(model.settings?.origin == "https://foundry.example")
         precondition(!model.changed && model.preferences.unit == .seconds)
         precondition(model.settings?.libraries.isEmpty == true)
-        var form = SpacesConnection()
+        var form = BucketConnection()
         precondition(form.problem?.field == .campaign && !form.publicUploads)
         form.campaign = "Harbor"
         precondition(form.problem?.field == .bucket)
@@ -150,12 +151,12 @@ import SwiftUI
         precondition(form.problem?.field == .secretAccessKey)
         form.secretAccessKey = " test-only "
         precondition(form.problem?.field == .accessKeyId)
-        form = SpacesConnection(campaign: "Harbor", bucket: "test-bucket", region: "invalid.example",
+        form = BucketConnection(campaign: "Harbor", bucket: "test-bucket", region: "invalid.example",
                                 accessKeyId: "test-only", secretAccessKey: "never-display-this")
         precondition(form.problem == nil)
         var draft = BucketDraft(form: form)
         precondition(!draft.tested)
-        for field in [\SpacesConnection.campaign, \.bucket, \.region, \.accessKeyId, \.secretAccessKey] {
+        for field in [\BucketConnection.campaign, \.bucket, \.region, \.accessKeyId, \.secretAccessKey] {
             draft.tested = true
             draft.form[keyPath: field] += "x"
             precondition(!draft.tested)
@@ -176,6 +177,29 @@ import SwiftUI
             let json = #"{"running":true,"build":"\#(model.settings!.build)","bridge":{"serverVersion":"0.2.0","features":[],\#(bridge)}}"#
             return try JSONDecoder().decode(Status.self, from: Data(json.utf8))
         }
+        model.status = try liveStatus(#""connected":false,"pending":{"id":"browser","origin":"https://foundry.example","name":"GM","world":"harbor"}"#)
+        precondition(model.foundryStatus == ConnectionStatus("Open Paired Worlds", .warning))
+        precondition(model.status?.bridge?.pending?.world == "harbor")
+        model.status = try liveStatus(#""connected":true,"library":{"provider":"s3","region":"test-1","bucket":"harbor"},"storageState":"missing""#)
+        precondition(model.status?.bridge?.library?.bucket == "harbor")
+        precondition(model.status?.bridge?.storageState == "missing")
+        var shared = BucketConnection()
+        shared.bucket = "harbor"
+        shared.region = "test-1"
+        precondition(shared.matches(model.status!.bridge!.library!))
+        shared.endpoint = "https://other.example"
+        precondition(!shared.matches(model.status!.bridge!.library!))
+        let inherited = try liveStatus(#""connected":true,"id":"one","world":"bay","library":{"provider":"s3","region":"test-1","bucket":"harbor","endpoint":"https://store.example","prefix":"maps","forcePathStyle":true,"objectPublicRead":true,"publicBaseUrl":"https://media.example"}"#)
+        var pinned = BucketDraft.shared(inherited.bridge!)!
+        precondition(pinned.current(inherited.bridge))
+        precondition(pinned.form.publicUploads && pinned.form.forcePathStyle == true)
+        precondition(pinned.form.publicBaseUrl == "https://media.example" && pinned.form.prefix == "maps")
+        precondition(pinned.form.accessKeyId.isEmpty && pinned.form.secretAccessKey.isEmpty)
+        pinned.form.secretAccessKey = "test"
+        precondition(!pinned.current(nil) && !pinned.current(model.status?.bridge))
+        let switched = try liveStatus(#""connected":true,"id":"one","world":"bay","library":{"provider":"s3","bucket":"other","region":"test-1"}"#)
+        precondition(!pinned.current(switched.bridge))
+        precondition(pinned.form.endpoint == "https://store.example")
         model.status = try liveStatus(#""connected":false,"issue":"module""#)
         precondition(model.serverStatus == ConnectionStatus("Server running", .success))
         precondition(model.foundryStatus == ConnectionStatus("Foundry connection failed", .error))

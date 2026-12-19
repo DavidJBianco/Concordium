@@ -146,3 +146,23 @@ test("a second profile cannot add storage while another server owns the local co
     spawnSync(process.execPath, [cli, "stop", "--profile", second], { env: { HOME: path.dirname(profile) } });
   }
 });
+
+test("generic S3 details support custom services and recheck before rotating keys", async t => {
+  const { run, file } = await fixture(t);
+  const input = {...request,endpoint:"https://nyc3.digitaloceanspaces.com",region:"us-east-1",prefix:""};
+  const test = () => run(["storage","test-bucket"],input);
+  const save = (scenario="") => run(["storage","connect-bucket"],input,scenario);
+  assert.equal(test().status,0);
+  await assert.rejects(stat(file), {code:"ENOENT"});
+  assert.equal(save().status,0);
+  const original = await readFile(file,"utf8");
+  input.secretAccessKey = "replacement-key";
+  const denied = save("error:InvalidAccessKeyId");
+  assert.equal(denied.status,1);
+  assert.doesNotMatch(denied.stderr,/digitalocean|replacement-key/i);
+  assert.equal(await readFile(file,"utf8"),original);
+  assert.equal(save().status,0);
+  assert.equal(JSON.parse(await readFile(file)).storage.Harbor.secretAccessKey,input.secretAccessKey);
+  input.endpoint = "https://different.example";
+  assert.match(save().stderr,/already has storage/);
+});

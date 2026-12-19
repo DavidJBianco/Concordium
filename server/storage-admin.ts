@@ -26,6 +26,7 @@ import {
 import { s3Client, Bucket } from "./asset-store.js";
 import { s3Config, publicRoot, type S3Config } from "./storage-config.js";
 import { validateConfig, segment } from "./campaign-paths.js";
+import { unsigned, allowed, verifyListing, type Observation } from "./bucket-check.js";
 import { prepareLibrary } from "./workspace-admin.js";
 
 const request = z.strictObject({
@@ -92,19 +93,27 @@ async function absent<T>(p: Promise<T>, name: string) {
     throw e;
   }
 }
-type Observation = boolean | "unknown" | "not tested";
-function allowed(response?: Response): Observation {
-  if (response?.ok) return true;
-  return response && [401, 403].includes(response.status) ? false : "unknown";
-}
-async function unsigned(url: string, init: RequestInit = {}) {
-  try {
-    const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(10000) });
-    await response.body?.cancel();
-    return response;
-  } catch {
-    return undefined;
-  }
+
+const bucketConnection = z.strictObject({
+    campaign: z.string().trim().min(1).max(255),
+    bucket: s3Config.shape.bucket, region: s3Config.shape.region,
+    prefix: s3Config.shape.prefix, endpoint: s3Config.shape.endpoint,
+    publicBaseUrl: s3Config.shape.publicBaseUrl,
+    accessKeyId: z.string().trim().min(1).max(256).regex(/^\S+$/),
+    secretAccessKey: z.string().trim().min(1).max(512).regex(/^\S+$/),
+    publicUploads: z.boolean(), forcePathStyle: z.boolean().default(false)
+});
+export async function connectBucket(profile: string, input: unknown, save: boolean) {
+  const { campaign: name, publicUploads, ...details } = bucketConnection.parse(input);
+  if (details.accessKeyId === details.secretAccessKey) throw new Error("Duplicate accessKey fields.");
+  const campaign = segment(name);
+  if (["__proto__", "constructor", "prototype"].includes(campaign)) throw new Error("Invalid campaign");
+  if (details.endpoint && new URL(details.endpoint).pathname !== "/") throw new Error("Invalid service address");
+  const library = s3Config.parse({ ...details, provider: "s3", objectPublicRead: publicUploads });
+  const commit = await prepareLibrary(profile, campaign, library, true);
+  await verifyListing(library);
+  if (save) await commit();
+  return { campaign, bucket: details.bucket, authenticatedList: true, anonymousListDenied: true };
 }
 
 // Guided setup uses only a bucket key. Never accept a user-supplied host,
@@ -133,39 +142,6 @@ export async function connectSpaces(profile: string, input: unknown, mode: "save
   await verifyListing(library);
   if (mode === "save") await commit();
   return { campaign, bucket: r.bucket, authenticatedList: true, anonymousListDenied: true };
-}
-
-// Both drafts and saved libraries get the same read-only check. Use the
-// bucket endpoint and configured prefix even when assets use a custom CDN.
-async function verifyListing(library: S3Config) {
-  const prefix = library.prefix ? library.prefix + "/" : "";
-  const client = s3Client(library);
-  try {
-    await client.send(new ListObjectsV2Command({ Bucket: library.bucket, Prefix: prefix, MaxKeys: 1 }),
-      { abortSignal: AbortSignal.timeout(15000) });
-  } catch (error) {
-    // Use only known error codes. Service messages may include credential details.
-    switch (error instanceof Error ? error.name : "") {
-      case "InvalidAccessKeyId":
-        throw new Error("Unknown accessKey ID. Copy the access key ID from DigitalOcean.");
-      case "SignatureDoesNotMatch":
-        throw new Error("Signature mismatch. Check that the secret matches the accessKey ID.");
-      case "AccessDenied":
-        throw new Error("Access denied. Check that the limited key can list this bucket.");
-      case "NoSuchBucket":
-        throw new Error("Bucket not found. Check the bucket name and region.");
-      case "TimeoutError":
-      case "AbortError":
-        throw new Error("DigitalOcean timed out. Check your connection and try again.");
-    }
-    throw new Error("Cannot list this bucket. Check the region and key.");
-  } finally {
-    client.destroy();
-  }
-  const root = publicRoot({ ...library, publicBaseUrl: undefined, prefix: "" });
-  const listing = allowed(await unsigned(root + "?list-type=2&max-keys=1&prefix=" + encodeURIComponent(prefix)));
-  if (listing === true) throw new Error("Public listing enabled. Restrict file listing for this bucket.");
-  if (listing === "unknown") throw new Error("Could not verify restricted listing. Try again.");
 }
 
 // Use the origin endpoint for LIST and PUT. A custom delivery hostname can hide bucket policy errors.

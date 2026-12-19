@@ -16,11 +16,14 @@
 <h1>Connect Foundry to Concordium</h1>
 <p>Run the companion on the computer where you open your GM tab. Foundry can be hosted elsewhere. This development build requires a checkout. Check the README for supported systems and build requirements.</p>
 <ol>
-<li>From the checkout that built this module, run <code>npm ci</code> and <code>npm run companion</code>.</li>
+<li>From a compatible checkout, run <code>npm ci</code> and <code>npm run companion</code>.</li>
 <li>In <strong>General Settings</strong>, paste the link from your Foundry game tab. Review the campaign folder and save. By default, the server starts now and whenever you open Concordium. Only connect apps you trust with these files and your GM permissions.</li>
 <li>In <strong>AI Apps</strong>, copy the settings for ChatGPT or Claude Desktop. Follow the steps in <strong>Help &amp; Troubleshooting</strong> and restart your AI app. It starts the server automatically when it connects.</li>
-<li>Load a scene as GM. Foundry tries to connect automatically. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
+<li>Load a scene as GM. Click <strong>Pair this browser</strong> or the outlined anvil. In <strong>Paired Worlds</strong>, check the site, world and GM. Enter the six digits within five minutes. Keep the code private. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
 </ol>
+<h2>Share a world</h2>
+<p>In Game Settings → Concordium, full GMs can enable assistant GMs or revoke browsers under <strong>Access &amp; Permissions</strong>. Players cannot connect. Each GM pairs their browser with their own companion. Choose <strong>Forget</strong> in Paired Worlds to disconnect a saved browser.</p>
+<p><strong>Campaign Storage</strong> sets the world’s asset library. For a shared bucket, open Storage in the companion, check the service address and test your own key. Keep keys out of Foundry and chat.</p>
 <h2>Check the anvil</h2>
 <p>Look at the bottom of the left toolbar. Scroll down if needed.</p>
 <ul>
@@ -28,7 +31,7 @@
 <li><strong>Orange ring</strong> · Waiting for Concordium. Click to stop trying.</li>
 <li><strong>Solid green</strong> · Connected. Click to disconnect.</li>
 </ul>
-<p>In <strong>Settings → Game Settings → Concordium</strong>, each GM can change <strong>Connect when I open this world</strong> and <strong>Keep trying to connect</strong>. By default, Foundry tries for five minutes when you open the world or lose the connection. After a timeout, click the anvil to try again. Turning it off yourself keeps it off for this world in this browser until you turn it back on.</p>
+<p>In <strong>Settings → Game Settings → Concordium</strong>, each GM can change <strong>Connect when I open this world</strong> and <strong>Keep trying to connect</strong>. Once paired, Foundry tries for five minutes when you open the world or lose the connection. After a timeout, click the anvil to try again. Turning it off yourself keeps it off for this world in this browser until you turn it back on.</p>
 <p>If you’re waiting, open Concordium or choose <strong>Help &amp; Troubleshooting → Start Server</strong>. Check your Foundry address, browser permissions and any other connected GM tabs. Disconnecting Foundry leaves campaign file access available. To prevent automatic server startup, disable both the companion’s startup switch and the AI app registration.</p>
 <h2 id="updates">Bridge updates</h2>
 <p>Check <strong>Settings → Module Management</strong> in Foundry and <strong>Help &amp; Troubleshooting → Technical details → Module</strong> in the connected companion. Both module versions should match. The server can have a different version if the bridge protocols match.</p>
