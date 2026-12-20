@@ -5,6 +5,7 @@ import path from "node:path";
 
 const home = mkdtempSync(path.join(tmpdir(), "concordium-mac-"));
 const env = { ...process.env, HOME: home, FOUNDRY_ORIGIN: "" };
+delete env.CODEX_HOME;
 const cli = args => execFileSync(process.execPath, ["dist/server/cli.js", ...args], { env, encoding: "utf8" });
 try {
   const registration = cli(["client-config"]);

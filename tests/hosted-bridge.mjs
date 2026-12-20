@@ -12,7 +12,7 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
     "apply_actor_damage", "apply_document_batch", "asset_backup", "asset_library", "asset_references", "browse_assets", "campaign_context", "check_scene_readiness",
     "control_playlist", "create_asset_folder", "create_image_page", "create_journal_page", "create_markdown_page",
-    "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership",
+    "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership", "get_skill",
     "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "inspect_actor", "inspect_encounter",
     "invoke_action", "list_campaign_files", "list_chat_recipients", "list_compendiums", "list_handout_recipients", "locate_campaign_file", "migrate_assets",
     "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "read_campaign_text", "read_document",

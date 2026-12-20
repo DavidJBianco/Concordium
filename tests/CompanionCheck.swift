@@ -98,6 +98,19 @@ import SwiftUI
         let claude = AIApps(model: model, claude: true)
         precondition(chatGPT.settingsFile == "~/.codex/config.toml")
         precondition(claude.settingsFile == "~/Library/Application Support/Claude/claude_desktop_config.json")
+        // Only run configuration mutations in the disposable companion test home.
+        let home = ProcessInfo.processInfo.environment["HOME"]!
+        precondition(URL(fileURLWithPath: home).lastPathComponent.hasPrefix("concordium-mac-"))
+        for useClaude in [false, true] {
+            let before = try await cli.clientSettings(.status, claude: useClaude)
+            precondition(before.state == .missing && !before.changed && before.file.hasPrefix(home + "/"))
+            let installed = try await cli.clientSettings(.configure, claude: useClaude)
+            precondition(installed.state == .configured && installed.changed)
+            let again = try await cli.clientSettings(.configure, claude: useClaude)
+            precondition(again.state == .configured && !again.changed)
+            let removed = try await cli.clientSettings(.remove, claude: useClaude)
+            precondition(removed.state == .missing && removed.changed)
+        }
         let profile = model.settings!.profile
         let missing = HelpView.openLog(in: profile) { _ in preconditionFailure("No log before first startup") }
         precondition(missing?.contains("no log yet") == true)

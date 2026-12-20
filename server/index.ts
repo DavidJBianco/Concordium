@@ -67,11 +67,30 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
 const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
 async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, idle: IdleShutdown) {
   const runTool = (command: BridgeCommand, markdown = false) => idle.track(() => dispatch(bridge, command, markdown));
-  const server = new McpServer({ name: "concordium", version }, {
-    instructions: await campaignInstructions(workspace, targetContext.getStore()?.campaign)
+  const guideSummary = (s: Bundle["skills"][number]) => `skill="${s.id}" — ${s.description}`;
+  const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Follow the guidance and skip unrelated guides.";
+  const instructions = [
+    "Concordium helps game masters (GMs) prepare and run tabletop RPGs in Foundry VTT. It works with local campaign files and connects to the live world through the GM’s open Foundry tab. Its built-in guides are available even when no game is connected.",
+    guidance,
+    ...bundle.skills.map(s => `- ${guideSummary(s)} ${s.uri}`),
+    "If get_skill is unavailable, use resources/read with the corresponding URI instead.",
+    "If a guide is unavailable, say so. Do not substitute a skill from a different installation.",
+    await campaignInstructions(workspace, targetContext.getStore()?.campaign)
+  ].join("\n");
+  const server = new McpServer({ name: "concordium", version }, { instructions });
+  server.registerTool("get_skill", {
+    description: [
+      "Read Concordium’s built-in Foundry VTT help without accessing a game, personal files or the web.",
+      guidance, ...bundle.skills.map(guideSummary)
+    ].join("\n"),
+    inputSchema: z.strictObject({ skill: z.enum(bundle.skills.map(s => s.id)) }),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, ({ skill }) => {
+    const guide = bundle.skills.find(s => s.id === skill)!;
+    return { content: [{ type: "text" as const, text: guide.text }] };
   });
-  for (const { name, text } of bundle.skills) {
-    server.registerResource(name, "concordium://skills/" + name, { mimeType: "text/markdown" },
+  for (const { name, uri, description, text } of bundle.skills) {
+    server.registerResource(name, uri, { mimeType: "text/markdown", description },
       uri => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text }] }));
   }
   registerCampaignTools(server, workspace, idle);

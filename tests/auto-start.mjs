@@ -76,6 +76,7 @@ test("simultaneous stdio starts share a persistent GM session and bind each name
   assert.equal((await stat(path.join(profile, "server.log"))).mode & 0o777, 0o600);
   assert.match(first.getInstructions(), /Selected campaign: Harbor/);
   assert.match(other.getInstructions(), /Selected campaign: Practice/);
+  assert.match(first.getInstructions(), /concordium:\/\/skills\/concordium-session\/SKILL.md/);
   const context = client => client.callTool({ name: "campaign_context", arguments: { campaign: "Harbor" } });
   assert.equal((await context(first)).structuredContent.campaign, "Harbor");
   assert.equal((await context(other)).isError, true);
@@ -105,6 +106,43 @@ test("simultaneous stdio starts share a persistent GM session and bind each name
   assert.equal(JSON.parse(await a.call("status")).running, false);
 });
 
+test("MCP instructions route to readable guides before a GM connects, without embedding their contents", async t => {
+  const { tree, connect } = await fixture(t);
+  const checkout = await tree("guides");
+  const client = await connect(await checkout.config());
+  const instructions = client.getInstructions();
+  assert.match(instructions, /^Concordium .*game masters.*Foundry VTT/);
+  assert.match(instructions, /get_skill for each relevant guide.*advice-only/);
+  assert.match(instructions, /resources\/read/);
+  assert.match(instructions, /campaign_context/);
+  const tool = (await client.listTools()).tools.find(t => t.name === "get_skill");
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.equal(tool.annotations.openWorldHint, false);
+  const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
+  const { resources } = await client.listResources();
+  const guides = [
+    ["session", "concordium-session/SKILL.md", ["recaps", "transcripts", "party abilities", "vision"]],
+    ["delivery", "concordium-session/references/delivery.md", ["handouts", "Dungeon Alchemist", "journal permissions", "audio"]],
+    ["storage", "concordium-storage/SKILL.md", ["S3", "File Browser", "GM keys", "CORS", "restore assets and worlds"]]
+  ];
+  assert.deepEqual(tool.inputSchema.properties.skill.enum, guides.map(([skill]) => skill));
+  for (const [skill, name, topics] of guides) {
+    const uri = "concordium://skills/" + name;
+    const resource = resources.find(r => r.uri === uri);
+    for (const topic of topics) assert.ok(resource.description.includes(topic), `${skill} should mention ${topic}`);
+    const summary = `skill="${skill}" — ${resource.description}`;
+    assert.ok(instructions.includes(`${summary} ${uri}`));
+    assert.ok(tool.description.includes(summary));
+    const text = await readFile(path.join(checkout.directory, "skills", name), "utf8");
+    assert.ok(!instructions.includes(text));
+    assert.equal((await client.readResource({ uri })).contents[0].text, text);
+    assert.deepEqual((await getSkill({ skill })).content, [{ type: "text", text }]);
+  }
+  for (const args of [{}, { skill: "../.env" }, { skill: "storage", path: ".env" }]) {
+    assert.equal((await getSkill(args)).isError, true);
+  }
+});
+
 test("independent trees cannot attach, stop, reuse registrations or mix skills even with a shared profile", { timeout: 30000 }, async t => {
   const { home, tree, connect } = await fixture(t);
   const a = await tree("checkout A");
@@ -112,7 +150,12 @@ test("independent trees cannot attach, stop, reuse registrations or mix skills e
   const profile = ["--profile", path.join(home, "shared")];
   const aConfig = await a.config(...profile, "--http");
   const client = await connect(aConfig);
-  const skill = async client => (await client.readResource({ uri: "concordium://" + sessionSkill })).contents[0].text;
+  const skill = async client => {
+    const text = (await client.readResource({ uri: "concordium://" + sessionSkill })).contents[0].text;
+    const result = await client.callTool({ name: "get_skill", arguments: { skill: "session" } });
+    assert.equal(result.content[0].text, text);
+    return text;
+  };
   assert.equal(await skill(client), "Skill for checkout A");
   const status = JSON.parse(await a.call("status", ...profile));
   const token = (await readFile(status.tokenFile, "utf8")).trim();

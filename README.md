@@ -37,7 +37,9 @@ The first launch opens **General Settings**. Turn on **Start with the window clo
 
 1. In **General Settings**, review **Campaign folder**. The standard profile uses `~/Documents/Concordium/Campaigns`. **Choose Folder** switches folders immediately and leaves files in place. The **…** menu lets you choose **Show Folder Location**, move campaigns or use the default folder. Close editors before moving. Concordium verifies the copy before removing originals.
 2. Paste the address from your Foundry game tab. The app saves only the site address, such as `https://game.example.com` or `http://127.0.0.1:30000`. Choose how long to wait before stopping an idle server and click **Save Changes**. **Start server automatically** is on by default. The companion starts the server when you first save the address and on later launches. Your AI app can also start it independently.
-3. In **AI Apps**, select your app. Copy **File to edit** and **Settings** separately using their copy icons, or select just the text you need. Keep the absolute command and all arguments, including `--environment`. Moving or replacing a checkout requires updating the existing entry.
+3. In **AI Apps**, choose ChatGPT or Claude Desktop and click **Configure**. Quit and reopen that AI app. Repeat for the other app if you use both. **Needs updating** means the saved registration differs from the settings shown. **Configure** replaces the complete Concordium entry with this copy’s settings, even if it points to another checkout or profile. **Remove Configuration** removes only that entry. Neither action stops a running server.
+
+   For manual setup, **File to edit**, **Settings** and **Test question** stay visible and copyable. Keep the absolute command and all arguments, including `--environment`. After manual edits, use the refresh button to check your settings.
    - [ChatGPT desktop and Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=app) share `~/.codex/config.toml` by default. Open the file shown in **AI Apps** in a text editor. Add the settings at the end or replace the existing `[mcp_servers.concordium]` section. Alternatively, use **Settings → MCP servers → Add server** in ChatGPT. Name it `concordium`, select STDIO and enter the command and individual arguments. Restart ChatGPT.
    - In [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers), use **Settings → Developer → Edit Config** to open `~/Library/Application Support/Claude/claude_desktop_config.json`. Paste the full settings into an empty file. Otherwise, add or update `concordium` under `mcpServers`, preserving the other entries. Quit and reopen Claude. [Local Code sessions](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app) can load this entry too.
 4. Use **Paired Worlds** to approve your browser. If the world uses S3, open **Storage** to [connect your own key](#use-s3-for-a-campaign).
@@ -48,8 +50,13 @@ For CLI-only setup, the equivalent is
 ```sh
 node dist/server/cli.js configure --origin http://127.0.0.1:30000 --idle-timeout 5m --no-http
 node dist/server/cli.js settings
-node dist/server/cli.js client-config
+node dist/server/cli.js client-config configure chatgpt
+node dist/server/cli.js client-config configure claude
 ```
+
+Run only the line for each AI app you use. Replace `configure` with `status` to check the registration or `remove` to remove it. For a custom ChatGPT settings folder, launch Concordium with the same absolute `CODEX_HOME` as ChatGPT. The plain `client-config` command still prints the registration for manual setup.
+
+Concordium checks the entire JSON or TOML file before saving. It leaves matching registrations alone. Before replacing an existing file it keeps a private copy under `client-backups` in the profile shown in **Help & Troubleshooting → Technical details**. Treat these backups as sensitive because they can contain other apps’ credentials. If the settings are invalid or change during the check, review the file and retry.
 
 The client runs `node dist/server/cli.js stdio` with those arguments. **The first connection starts the server automatically.** Other sessions share the same GM connection. No terminal needs to stay open. Reserve stdout for MCP traffic and use the direct Node command in the client. The server checks `--origin` first, then the saved profile origin, then `FOUNDRY_ORIGIN` in the environment or checkout’s `.env`. Concordium creates a private [campaign workspace](#manage-campaign-files) on first startup. Every connected client can use its local files. S3 is optional.
 
@@ -102,7 +109,11 @@ Closing the window leaves the companion running in the background. Its anvil is 
 
 Only one environment can run per user. Before switching, disable or close clients that might reconnect, stop the current server and open the new client registration. A client from a different checkout or profile cannot join, replace or stop the active server. Explicit startup options that conflict with a running server are rejected. For foreground debugging use `npm start` or `node dist/server/cli.js serve`, then Ctrl+C to stop. A client that connects afterwards can start the server again.
 
-The server offers the session and storage skills and delivery reference as MCP resources under `concordium://skills/`. It reads them from its own tree at startup. Changes to compiled server code or skills require a restart. A separate installation of a skill in an AI client is outside Concordium’s control.
+Concordium includes a [session guide](skills/concordium-session/SKILL.md), [delivery reference](skills/concordium-session/references/delivery.md) and [storage guide](skills/concordium-storage/SKILL.md). Your AI app can read them before a GM connects, without installing skills separately. [Automatic selection varies by app and tab](docs/desktop-checks.md#automatic-guide-selection). In Claude Chat, try “Use Concordium’s built-in help. How do I prepare a spoiler-safe recap for a returning player?”
+
+The server asks the app to call the read-only `get_skill` tool with `skill` set to `session`, `delivery` or `storage`. For example, an app can read `delivery` before checking handout recipients with `list_handout_recipients`. Reading a guide never accesses your campaign or sends anything to players. The same guides remain available as MCP resources under `concordium://skills/`.
+
+The server loads these files from its own checkout at startup. Restart it and reconnect your AI app after changing the compiled server or guides. Concordium leaves any skills installed separately in the AI app untouched.
 
 **Optional Streamable HTTP.** Off by default. Save a preference in the companion or with `configure --http` or `configure --no-http`. Use `client-config --http` for automatic startup with HTTP, or `serve --http` to start it manually. Configure `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <token>`. Read the token from the private file named by `tokenFile` in `status`. Each checkout and profile has a separate credential. If upgrading from a build that used `http.token`, update the client with the new credential. Keep it out of chat, URLs and version control. To rotate, stop the server, remove that credential file and restart with `--http`. The Foundry module uses a separate WebSocket on the same loopback port in both modes.
 
@@ -280,7 +291,7 @@ If the settings differ or the access check fails, shared asset operations are un
 
 #### Guided DigitalOcean Spaces setup
 
-For instructions and your copyable Foundry origin, open **Help & Troubleshooting → Set up DigitalOcean Spaces**. You can also ask your AI app to read `concordium://skills/concordium-storage/SKILL.md` and walk you through the steps. Keep your keys out of chat.
+For instructions and your copyable Foundry origin, open **Help & Troubleshooting → Set up DigitalOcean Spaces**. You can also ask your AI app, “Use Concordium’s built-in help to walk me through setting up shared storage.” Keep your keys out of chat.
 
 1. In the intended team and project, [create a Standard Storage bucket](https://docs.digitalocean.com/products/spaces/how-to/create/). Choose a nearby region and a unique name. For a test, leave the CDN off and keep file listing restricted. Review [pricing](https://docs.digitalocean.com/products/spaces/details/pricing/) before creating it.
 2. In the bucket’s [CORS settings](https://docs.digitalocean.com/products/spaces/how-to/configure-cors/), add the **Origin** copied from Concordium and allow GET and HEAD. This lets browsers request assets from your Foundry site. Save your Foundry address under **General Settings** if the origin is missing.

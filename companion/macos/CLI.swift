@@ -56,6 +56,14 @@ struct CLIError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+struct ClientSettings: Decodable {
+    enum State: String, Decodable { case configured, missing, different }
+    enum Action: String { case status, configure, remove }
+    let state: State
+    let file: String
+    let changed: Bool
+}
+
 // The launcher supplies a single pinned registration. Never resolve a CLI via PATH.
 struct CLI: Sendable {
     struct Registration: Decodable {
@@ -146,5 +154,9 @@ struct CLI: Sendable {
     }
     func read<T: Decodable>(_ type: T.Type, _ command: String) async throws -> T {
         try JSONDecoder().decode(type, from: await run([command]))
+    }
+    func clientSettings(_ action: ClientSettings.Action, claude: Bool) async throws -> ClientSettings {
+        let data = try await run(["client-config", action.rawValue, claude ? "claude" : "chatgpt"])
+        return try JSONDecoder().decode(ClientSettings.self, from: data)
     }
 }

@@ -8,10 +8,19 @@ import { checkout } from "./profile.js";
 const root = path.resolve(checkout);
 export const cli = path.join(root, "dist", "server", "cli.js");
 const skillFiles = [
-  "concordium-session/SKILL.md",
-  "concordium-session/references/delivery.md",
-  "concordium-storage/SKILL.md",
-];
+  {
+    id: "session", name: "concordium-session/SKILL.md",
+    description: "Prepare, run or resume play from notes, journals or transcripts. Write recaps, track clues and what players know, plan encounters around party abilities, or check scene readiness, rosters, token placement, control and vision."
+  },
+  {
+    id: "delivery", name: "concordium-session/references/delivery.md",
+    description: "Stage or upload media, import Dungeon Alchemist maps, set portraits or token art, check journal permissions, share handouts, whisper clues, or time reveals, scene changes and audio for the intended audience."
+  },
+  {
+    id: "storage", name: "concordium-storage/SKILL.md",
+    description: "Set up, audit or troubleshoot shared campaign assets, Foundry’s File Browser, S3 buckets, GM keys, public links, CORS or images players can’t load. Rotate credentials, back up or restore assets and worlds, or repair broken asset links."
+  },
+] as const;
 
 async function localFile(file: string) {
   if (await realpath(file) !== file || !(await stat(file)).isFile())
@@ -44,8 +53,8 @@ export async function loadBundle() {
       hash.update(JSON.stringify([directory, name, await localFile(path.join(folder, name))]));
     }
   }
-  const skills = await Promise.all(skillFiles.map(async name => ({
-    name, text: await localFile(path.join(root, "skills", name))
+  const skills = await Promise.all(skillFiles.map(async skill => ({
+    ...skill, uri: "concordium://skills/" + skill.name, text: await localFile(path.join(root, "skills", skill.name))
   })));
   const build = hash.update(JSON.stringify(skills)).digest("hex");
   return { build, skills };

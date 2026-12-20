@@ -24,11 +24,11 @@ struct HelpView: View {
         }
         Divider()
         DisclosureGroup("Set up ChatGPT") {
-            Text("Choose AI Apps → ChatGPT. Open the file shown under File to edit in a text editor. Add the settings at the end or replace the existing Concordium entry. Save and restart ChatGPT.")
+            Text("Choose AI Apps → ChatGPT → Configure, then quit and reopen ChatGPT. This also sets up Codex. To set up manually, copy the settings shown in AI Apps and add or replace only the Concordium entry in the file shown there.")
             Text("If you can’t find the file, use ChatGPT → Settings → MCP servers → Add server. Choose STDIO, name it concordium and enter the command and each argument separately. Restart ChatGPT.")
         }
         DisclosureGroup("Set up Claude Desktop") {
-            Text("In Claude, open Settings → Developer → Edit Config. Choose AI Apps → Claude Desktop in Concordium to see the file path and settings. Paste everything into an empty file. If you already have settings, keep them and add or update the concordium entry under mcpServers. Save and restart Claude.")
+            Text("Choose AI Apps → Claude Desktop → Configure, then quit and reopen Claude. This covers Chat and local Code sessions. To set up manually, open Claude → Settings → Developer → Edit Config. Paste the settings shown in AI Apps into an empty file. In an existing file, add or replace only concordium under mcpServers.")
         }
         DisclosureGroup("Share campaign assets") {
             VStack(alignment: .leading, spacing: 10) {

@@ -21,6 +21,8 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   serve                                Run in the foreground until stopped or idle
   stdio [--target NAME]                Start or join this checkout's MCP server
   client-config [--target NAME]        Print a pinned stdio client registration
+  client-config status|configure|remove chatgpt|claude
+                                       Check or change this app's Concordium entry
   keep-alive                           Keep the server running while the companion holds stdin open
   pair | forget                        Read a pending ID and code, or a saved ID, as JSON from stdin
   status | stop                        Inspect or stop this environment's server
@@ -65,7 +67,7 @@ async function main() {
   ]);
   const flags = valid.get(command);
   if (!flags || Object.keys(values).some(k => !["profile", "environment", ...flags].includes(k)) ||
-      (command !== "storage" && command !== "workspace" && args.length))
+      (command !== "storage" && command !== "workspace" && command !== "client-config" && args.length))
     throw new Error(usage);
 
   const profile = await privateDirectory(path.resolve(values.profile ?? profileDirectory()));
@@ -182,6 +184,14 @@ async function main() {
     if (target) launch.push("--target", target);
     if (command === "client-config") {
       const registration = { command: process.execPath, args: [cli, "stdio", ...launch] };
+      if (args.length) {
+        const [action, client] = args;
+        if (args.length !== 2 || launch.length !== 4 || values.workspace ||
+            (action !== "status" && action !== "configure" && action !== "remove") ||
+            (client !== "chatgpt" && client !== "claude")) throw new Error(usage);
+        const { clientSettings } = await import("./client-settings.js");
+        return console.log(JSON.stringify(await clientSettings(client, action, registration, profile)));
+      }
       return console.log(JSON.stringify({ mcpServers: { concordium: registration } }, null, 2));
     }
     return requestServer(await localEndpoint(), profile, {

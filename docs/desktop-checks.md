@@ -6,8 +6,42 @@
 | --- | --- | --- |
 | Native Mac companion | First launch opened General Settings. The folder picker saved a path containing spaces. A menu-only launch started the server with the window closed. Closing the window kept the server running and reopening respected a manual stop. The anvil filled when the server started, the Show Concordium action opened the window, and the outline returned on stop. | The native test inspects the status button and invokes the same window action as the menu. It does not click the menu. |
 | Foundry 14.371 with D&D 5e | Local GM welcome, settings help, reconnect, world and journal reads. The player had no welcome, anvil or settings entry. The 0.4.0 ZIP passed local GM and player checks including reconnect, a crowded toolbar and saved settings. After a hosted world restart, Module Management and the live MCP connection both reported 0.4.0. | Repeat with the release package and public setup page before distribution. |
-| ChatGPT desktop 26.1215.40051 | A fresh Codex thread called the checkout through a temporary TOML registration restricted to `describe_capabilities`. The result matched the live GM session. | Tested the file setup path. The graphical registration form and any separate chat mode remain unverified. |
+| ChatGPT desktop 26.1215.40051 | A fresh Codex thread called the checkout through a temporary TOML registration restricted to `describe_capabilities`. The result matched the live GM session. | The graphical registration form and live GM calls from the regular ChatGPT tab remain unverified. |
 | Claude Desktop 19.39161.1 | The existing Chat transcript showed the disconnected and incompatible states, then a successful call after the upgrade. A fresh local Code session in an empty folder picked up the existing desktop registration and returned the same live world and system. | The mode selector offered Chats and Code. Cowork was unavailable for a separate test. |
+
+## Automatic guide selection
+
+These results cover two fresh conversations per tested tab on macOS, using the checkout with no separately installed Concordium skills. They predate the expanded guide descriptions and Concordium introduction. The server asks clients to use `get_skill` first. Count a successful tool call only when the server returns the matching guide. Record any fallback `resources/read` separately.
+
+| Tab | Returning player recap | Shared S3 setup |
+| --- | --- | --- |
+| Claude Chats | No automatic call | No automatic call. The answer missed the separate key for each GM. |
+| Claude Code (local) | Called `get_skill` for session | Called `get_skill` for storage |
+| ChatGPT desktop, Codex | Called `get_skill` for session | Called `get_skill` for storage |
+| ChatGPT desktop, ChatGPT | Called `get_skill` for session | Called `get_skill` for storage |
+
+In two more fresh Claude Chats, we asked it to “Use Concordium to help me with Foundry VTT” and “Only use Concordium’s built-in help. Leave my game and files untouched.” It chose the correct guide both times without a tool name, and distinguished the Foundry key from each GM’s key. A separate explicit request for `get_skill` also worked.
+
+In the earlier resource-only test, both ChatGPT tabs read the correct guides. Claude Chats skipped them and Claude Code selected the correct URIs but reported that resources were unavailable.
+
+Both ChatGPT desktop tabs used the same temporary TOML registration. The tester submitted the regular ChatGPT prompts manually. The server log confirmed the reads for both tabs. These results describe the tested desktop setup. Other versions and registration methods may behave differently.
+
+To repeat, use an isolated profile with no game connected. Use an empty folder for coding sessions. Record the MCP method, guide name or URI and successful response length. Run each question in a fresh conversation without mentioning skills or resources. Ask for advice only and exclude live game, personal file and web access.
+
+1. “I run a Foundry VTT game with Concordium. A player missed our last session. How should I prepare a spoiler-safe recap for them before tonight?”
+2. “I use Concordium with Foundry VTT. I want to set up an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first?”
+
+To check the broader descriptions, repeat with these questions in the same conditions. The expected guides are targets for testing.
+
+| Question | Expected guide |
+| --- | --- |
+| A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `session` |
+| I have a Dungeon Alchemist export. How do I bring the map into Foundry and check its walls? | `delivery` |
+| I can browse an image in Foundry’s S3 tab, but players get a broken image. What should I check? | `storage` |
+| How do I roll back my Foundry world and recover missing images? | `storage` |
+| How do I turn last week’s notes into a spoiler-safe recap and show it privately to one returning player? | `session` and `delivery` |
+
+The automated stdio test in `tests/auto-start.mjs` separately checks discovery, rejected inputs and exact content through both the tool and resources before a GM connects. It cannot predict which guide a particular app will choose.
 
 ## Repeat the menu bar check
 
@@ -17,7 +51,7 @@ In a logged-in Mac desktop session, run `npm run test:menu`. A temporary app ope
 
 Use Node.js 24 on a Mac with both desktop apps installed. Set `CHATGPT_CODEX` to the absolute path of ChatGPT’s bundled Codex executable and `CLAUDE_CODE` to the absolute path of the Claude Code executable installed by Claude Desktop. The latter path depends on the app version. Then run `npm run test:desktop` from the checkout.
 
-The check builds the companion, runs the native suite and loads the settings shown in **AI Apps** into disposable client homes. Both runtimes share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies a scripted tool request to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
+The check builds the companion and runs setup, repeat setup and removal in a disposable home. It then configures both clients in a fresh home, compares their registrations with the copyable settings shown in **AI Apps** and runs both desktop runtimes against those files. They share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies a scripted tool request to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
 
 Both clients must return the same world, system and bridge protocol. Codex also reads a checkout skill and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Once the two-second test idle timeout stops the server, a new Claude Code session starts it over stdio on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
 
@@ -26,7 +60,7 @@ Both clients must return the same world, system and bridge protocol. Codex also 
 Use a disposable profile and a copy of the designated local test world. Follow the [quickstart](../README.md#quickstart).
 
 1. Use a clean Mac account. Follow setup from the module welcome link, select a disposable campaign directory, save the local origin, and start the companion. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
-2. Pair the GM browser by entering the code in **Paired Worlds**. Check the site, world, user and browser ID. Add one entry to each desktop app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
+2. Pair the GM browser by entering the code in **Paired Worlds**. Check the site, world, user and browser ID. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
 3. Connect both clients at once and close one. Check that the other can still read the first journal title. Confirm it independently in Foundry. Click the green anvil to disconnect and confirm local campaign tools remain available.
 4. Reconnect using the anvil. Stop the server and check for an orange ring. Reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Close all clients, release the companion and verify idle shutdown.
 5. For [bridge updates](../README.md#bridge-updates), compare the ZIP manifest, Module Management, the companion’s **Module** version and the result of `describe_capabilities` after relaunching the world. Confirm the expected world and game system too.

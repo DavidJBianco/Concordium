@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { parse as parseToml } from "@decimalturn/toml-patch";
 import { setTimeout as wait } from "node:timers/promises";
 import { cli, origin } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
@@ -90,10 +91,12 @@ test("desktop coding runtimes share the companion's GM session", { timeout: 4500
 name = "Offline"
 base_url = "http://127.0.0.1:1"
 wire_api = "responses"
-${settings.chatgpt}
 `);
-  const config = path.join(home, "claude_desktop_config.json");
-  await writeFile(config, settings.claude);
+  const configure = client => JSON.parse(run("client-config", "configure", client)).file;
+  const toml = configure("chatgpt");
+  const config = configure("claude");
+  assert.deepEqual(parseToml(await readFile(toml, "utf8")).mcp_servers, parseToml(settings.chatgpt).mcp_servers);
+  assert.deepEqual(JSON.parse(await readFile(config, "utf8")), JSON.parse(settings.claude));
   // Use a free port so this check can run while the GM uses the normal one.
   const hold = spawn(process.execPath, [cli, "keep-alive", "--port", "0"], opts);
   const released = once(hold, "close");
@@ -125,6 +128,7 @@ ${settings.chatgpt}
     threadId, server: "concordium", uri: "concordium://skills/" + skill
   });
   assert.equal(resource.contents[0].text, await readFile(path.join("skills", skill), "utf8"));
+  assert.equal((await call("get_skill", { skill: "session" })).content[0].text, resource.contents[0].text);
 
   async function connectClaude() {
     const local = await claudeMessages(t);
@@ -138,7 +142,8 @@ ${settings.chatgpt}
       const { mcpServers } = await code.control("mcp_status");
       const matches = mcpServers.filter(s => s.name === "concordium");
       assert.equal(matches.length, 1);
-      return matches[0].status === "connected" && matches[0].tools?.some(t => t.name === "describe_capabilities");
+      return matches[0].status === "connected" &&
+        ["describe_capabilities", "get_skill"].every(name => matches[0].tools?.some(t => t.name === name));
     }, "Claude Code did not discover Concordium");
     return async () => {
       code.send({ type: "user", session_id: "", parent_tool_use_id: null,
