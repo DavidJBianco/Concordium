@@ -123,18 +123,24 @@ wire_api = "responses"
   assert.equal(world.world, "test-world");
   assert.equal(world.system, "dnd5e");
   assert.equal(world.bridgeProtocol, server.bridge.protocol);
-  const skill = "concordium-session/SKILL.md";
-  const resource = await chat.rpc("mcpServer/resource/read", {
-    threadId, server: "concordium", uri: "concordium://skills/" + skill
-  });
-  assert.equal(resource.contents[0].text, await readFile(path.join("skills", skill), "utf8"));
-  assert.equal((await call("get_skill", { skill: "session" })).content[0].text, resource.contents[0].text);
+  const skills = ["setup", "content", "delivery", "combat", "storage"];
+  for (const skill of skills) {
+    const name = `concordium-${skill}/SKILL.md`;
+    const resource = await chat.rpc("mcpServer/resource/read", {
+      threadId, server: "concordium", uri: "concordium://skills/" + name
+    });
+    assert.equal(resource.contents[0].text, await readFile(path.join("skills", name), "utf8"));
+    assert.equal((await call("get_skill", { skill })).content[0].text, resource.contents[0].text);
+  }
 
-  async function connectClaude() {
-    const local = await claudeMessages(t);
+  async function connectClaude(guides = []) {
+    const local = await claudeMessages(t, [
+      { tool: "describe_capabilities", input: {} },
+      ...guides.map(skill => ({ tool: "get_skill", input: { skill } }))
+    ]);
     const code = runtime(claude, ["--bare", "-p", "--verbose", "--input-format", "stream-json",
       "--output-format", "stream-json", "--strict-mcp-config", "--mcp-config", config,
-      "--no-session-persistence", "--tools", "", "--allowedTools", "mcp__concordium__describe_capabilities"],
+      "--no-session-persistence", "--tools", "", "--allowedTools", "mcp__concordium__describe_capabilities,mcp__concordium__get_skill"],
       { ...opts, env: { ...env, ANTHROPIC_BASE_URL: local.url, ANTHROPIC_API_KEY: "test-only" } });
     clients.add(code);
     await code.control("initialize");
@@ -150,19 +156,24 @@ wire_api = "responses"
         message: { role: "user", content: "Check the test world." } });
       const turn = await code.receive(m => m.type === "result");
       assert.equal(turn.is_error, false, turn.result);
-      const reply = local.result;
-      assert.ok(reply && !reply.is_error, "Claude Code did not return a successful tool result");
-      const text = typeof reply.content === "string" ? reply.content : reply.content[0].text;
-      const capabilities = JSON.parse(text);
+      assert.equal(local.results.length, guides.length + 1);
+      const results = local.results.map(reply => {
+        assert.ok(!reply.is_error, "Claude Code did not return a successful tool result");
+        return typeof reply.content === "string" ? reply.content : reply.content[0].text;
+      });
+      const capabilities = JSON.parse(results[0]);
       assert.equal(capabilities.world, world.world);
       assert.equal(capabilities.system, world.system);
       assert.equal(capabilities.bridgeProtocol, world.bridgeProtocol);
+      for (const [index, skill] of guides.entries()) {
+        assert.equal(results[index + 1], await readFile(`skills/concordium-${skill}/SKILL.md`, "utf8"));
+      }
       await code.close();
       clients.delete(code);
     };
   }
 
-  const checkClaude = await connectClaude();
+  const checkClaude = await connectClaude(skills);
   hold.stdin.end();
   await released;
   const shared = status();

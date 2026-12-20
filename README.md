@@ -109,13 +109,27 @@ Closing the window leaves the companion running in the background. Its anvil is 
 
 Only one environment can run per user. Before switching, disable or close clients that might reconnect, stop the current server and open the new client registration. A client from a different checkout or profile cannot join, replace or stop the active server. Explicit startup options that conflict with a running server are rejected. For foreground debugging use `npm start` or `node dist/server/cli.js serve`, then Ctrl+C to stop. A client that connects afterwards can start the server again.
 
-Concordium includes a [session guide](skills/concordium-session/SKILL.md), [delivery reference](skills/concordium-session/references/delivery.md) and [storage guide](skills/concordium-storage/SKILL.md). Your AI app can read them before a GM connects, without installing skills separately. [Automatic selection varies by app and tab](docs/desktop-checks.md#automatic-guide-selection). In Claude Chat, try “Use Concordium’s built-in help. How do I prepare a spoiler-safe recap for a returning player?”
+### Built-in Foundry guides
 
-The server asks the app to call the read-only `get_skill` tool with `skill` set to `session`, `delivery` or `storage`. For example, an app can read `delivery` before checking handout recipients with `list_handout_recipients`. Reading a guide never accesses your campaign or sends anything to players. The same guides remain available as MCP resources under `concordium://skills/`.
+Your AI app can read these five guides before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
+
+| Guide | Use it for |
+| --- | --- |
+| [Setup](skills/concordium-setup/SKILL.md) | Starting or adopting a world, pairing a GM browser and assessing existing content |
+| [Content Management](skills/concordium-content/SKILL.md) | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
+| [Maps, Media & Handouts](skills/concordium-delivery/SKILL.md) | Maps, handouts, player access, scene activation and audio |
+| [Combat & Gameplay](skills/concordium-combat/SKILL.md) | Initiative, checks, HP, conditions, token placement and scene transitions |
+| [Storage, Backup & Recovery](skills/concordium-storage/SKILL.md) | Shared libraries, asset changes, S3 setup, backups and recovery |
+
+The server asks the client to call the read-only `get_skill` tool for each relevant guide. The example above uses `setup` and `content`. The other IDs are `delivery`, `combat` and `storage`. The same files are available as MCP resources under `concordium://skills/`. Guide reads leave your world and campaign files alone. [Automatic selection varies by client](docs/desktop-checks.md#automatic-guide-selection).
+
+The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Concordium cannot yet send character-specific native roll prompts.
 
 The server loads these files from its own checkout at startup. Restart it and reconnect your AI app after changing the compiled server or guides. Concordium leaves any skills installed separately in the AI app untouched.
 
-**Optional Streamable HTTP.** Off by default. Save a preference in the companion or with `configure --http` or `configure --no-http`. Use `client-config --http` for automatic startup with HTTP, or `serve --http` to start it manually. Configure `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <token>`. Read the token from the private file named by `tokenFile` in `status`. Each checkout and profile has a separate credential. If upgrading from a build that used `http.token`, update the client with the new credential. Keep it out of chat, URLs and version control. To rotate, stop the server, remove that credential file and restart with `--http`. The Foundry module uses a separate WebSocket on the same loopback port in both modes.
+### Optional Streamable HTTP
+
+Off by default. Save a preference in the companion or with `configure --http` or `configure --no-http`. Use `client-config --http` for automatic startup with HTTP, or `serve --http` to start it manually. Configure `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <token>`. Read the token from the private file named by `tokenFile` in `status`. Each checkout and profile has a separate credential. If upgrading from a build that used `http.token`, update the client with the new credential. Keep it out of chat, URLs and version control. To rotate, stop the server, remove that credential file and restart with `--http`. The Foundry module uses a separate WebSocket on the same loopback port in both modes.
 
 ## Journal pages
 
@@ -130,6 +144,8 @@ Use `create_markdown_page` with a world journal's `journalUuid`, a `title`, and 
 To edit that page through MCP, call `update_markdown_page` with the same `pageUuid`, the source you just read as `expectedMarkdown`, and the revised source as `markdown`. The GM tab checks the expected source before submitting the update to Foundry.
 
 ## Show a handout to selected players
+
+The delivery guide recommends lasting access for all campaign players unless you specify otherwise. For a single image, use a dedicated player-safe entry. Review its audience, including offline players, before approving any permission changes. The display operation below only contacts connected players. It never grants lasting access.
 
 Find the journal or page UUID with `find_documents`, then call `list_handout_recipients` with that `handoutUuid`. It returns connected players, their IDs, and whether each can already observe the handout. Pass the UUID and your selected `userIds` to `show_handout`. Use a page UUID to reveal one clue from a larger journal.
 
@@ -173,7 +189,7 @@ For individual transfers and backups, start with [Manage the asset library](#man
 2. **Equip an actor.** Use `give_actor_item` with a world actor UUID and a world or compendium item UUID to make an inventory copy. Each call creates one item. List/edit that inventory with the document tools using type `Item` and the actor UUID as its parent. In D&D5e you can set quantity and equipped state on item types that support them. `inspect_actor` returns the carried items, current HP, AC and available check keys. A scene token UUID selects that token’s effective actor.
 3. **Place and register the participants.** Call `stage_encounter` with the scene UUID, name, stable key, and an ordered array of placements. Each placement needs a world actor UUID and scene pixel coordinates. Optional fields include `name`, `levelId`, `hidden`, and `actorLink`. Omitted settings come from the actor prototype and Foundry defaults. Set `actorLink: false` for independently woundable scouts. The response pairs each token UUID with its combatant UUID. The encounter waits for the GM to start it. If staging is interrupted, retry the same key with the original placements. The module finds completed placements and fills in the missing tokens or roster entries.
 4. **Check the scene.** `check_scene_readiness` inspects journal and page targets, enabled teleport behaviors, and combatant references. Add `readers: [{noteUuid, userIds}]` to check who can open a particular clue. Results identify the affected document and the missing reference, disabled player, or permission. Run it again after a fix. Use a canvas playtest to verify token travel, walls, lighting and line of sight.
-5. **Roll and share.** `roll_dice` takes a Foundry formula. `roll_actor_check` takes a D&D5e actor or token UUID, a kind (`skill`, `ability`, or `save`), and a key such as `prc` or `wis`. Both return privately to MCP by default. To share a roll, supply an explicit `audience`. To share only a clue from a private table draw, pass the selected text to `post_chat`. Use `{"kind":"public"}`, `{"kind":"gm"}`, or `{"kind":"whisper","userIds":["…"]}`. `list_chat_recipients` returns user IDs and connection status. Foundry’s chat history retains whispers for offline players.
+5. **Roll and share.** `roll_dice` takes a Foundry formula. `roll_actor_check` takes a D&D5e actor or token UUID, a kind (`skill`, `ability`, or `save`), and a key such as `prc` or `wis`. The combat guide recommends an explicit public audience for ordinary GM rolls and confirmation before revealing hidden creatures. Both tools roll immediately and return privately to MCP if the caller omits `audience`. To share only a clue from a private table draw, pass the selected text to `post_chat`. Use `{"kind":"public"}`, `{"kind":"gm"}`, or `{"kind":"whisper","userIds":["…"]}`. `list_chat_recipients` returns user IDs and connection status. Foundry’s chat history retains whispers for offline players.
 
 For example, stage three placements with the same `actorUuid`, distinct coordinates, `hidden: true` and `actorLink: false`. Inspect the first returned token and pass its `subjectUuid`, observed `expectedHP`, and desired `hp` to `set_actor_hp`. A linked token shares the world actor’s HP.
 
@@ -218,7 +234,7 @@ If the client lists tools but reports a disconnected GM, check the anvil in Foun
 
 ## Build and test
 
-For planned work, see the [design decisions for the five proposed skills](docs/skill-decisions.md) and the [implementation gap analysis](docs/skill-gaps.md). The [bundled guides](skills/) reflect current behavior.
+See the [skill design decisions](docs/skill-decisions.md) and [implementation gap analysis](docs/skill-gaps.md) for the planned capabilities and the limits of the current tools.
 
 Run `npm run build` to compile the server and module, or `npm run package:module` to also produce `dist/concordium.zip`. For the full source suite, install `rclone` with `serve s3` on the test runner’s PATH (on macOS, `brew install rclone`), then run `npm test`. Only the disposable S3 test fixture needs this program. Tests use temporary profiles, loopback ports and simulated Foundry globals. No live game or cloud account is required. Run `npm run test:companion` on macOS to compile the SwiftUI app and exercise its settings and server lifecycle with a temporary profile. The macOS GitHub Actions workflow runs both suites.
 
@@ -226,9 +242,9 @@ Run `npm run test:menu` in a logged-in Mac session to check menu-only launch, bo
 
 On a Mac with ChatGPT and Claude Desktop installed, the optional [desktop runtime check](docs/desktop-checks.md#repeat-the-desktop-runtime-check) runs both coding clients against the compiled bridge with a simulated game. Set the two executable paths as described there and run `npm run test:desktop`. Both clients check the world and system. Claude Code also restarts the server after idle shutdown. The test uses temporary settings and a local simulated model, leaving your existing connections alone.
 
-## Prepare or resume a session
+## Check a scene or roster
 
-The [Concordium session skill](skills/concordium-session/SKILL.md) includes recipes for a private pickup note, a returning player's recap, party-specific prep, roster checks, and timed reveals. Use the skill from the same checkout as the CLI. Give it the notes you use at your table. For example, “Use these notes and tonight's roster to get the inn ready. Draft a private opening for me and a catch-up for the returning player.”
+Ask for a specific Foundry check, such as “Can the substitute player control the familiar and see through its token?” Your AI app handles session plans and recaps. The [content guide](skills/concordium-content/SKILL.md) covers permissions and the [combat guide](skills/concordium-combat/SKILL.md) covers party placement.
 
 `check_scene_readiness` accepts an optional `levelId` and `roster`. Each entry pairs a `userId` with a `subjectUuid` for a PC or companion. An actor UUID considers all copies in the scene. A token UUID checks exactly that copy. Set `needsControl` or `needsVision` to false for an NPC or prop when appropriate. Inspect each candidate's issues and the player's connection state. Place a missing PC or familiar with `place_actor_token` using the scene UUID, actor UUID, coordinates, optional level and a stable key. A retry with the original arguments returns that same token, including any later GM movement. A ready candidate meets the requested document checks. Confirm actual lighting and sight on a player canvas. In D&D5e, `inspect_actor` also reports effective passive scores, senses and spells with the system's preparation value and casting method.
 
@@ -370,7 +386,7 @@ node scripts/stage-media.mjs --world my-world --directory props seal.png "Inn at
 
 Add `--upload` to stage missing files. The helper prints their Foundry paths, reuses files previously staged by content in that directory, and flags unsupported files or files above 16 MiB. Inspect the destination after an interrupted upload. For media already on the host, use its path from `browse_assets`.
 
-- Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery recipe](skills/concordium-session/references/delivery.md) covers temporary reveals, persistent references, and private messages.
+- Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery guide](skills/concordium-delivery/SKILL.md) covers temporary reveals, persistent references, and private messages.
 - Preview an actor update to `prototypeToken.texture.src` for future tokens or a token update to `texture.src` for that placement. Set the actor's portrait separately with `img`.
 - Pass `import_dungeon_alchemist_map` a stable `key`, the staged `background` path and the export object as `map`. It supports the single-level, square-grid legacy Foundry export with numeric grid size, zero padding, wall segments, doors, and point lights. It creates an inactive scene with one level in one write. Inspect the resulting scene and use its UUID and level ID for a map preview. Repeating the original arguments returns the existing scene and preserves later GM edits. A different export under the same key reports a conflict. Use the native importer for other export formats.
 
@@ -422,14 +438,7 @@ Named targets are optional. For a live world, add a target to the config, preser
 }
 ```
 
-**Select a campaign.** As soon as the GM selects or switches campaigns, use
-`campaign_context` with its directory name. It reads the current root `AGENTS.md`
-and returns the campaign’s targets and layout defaults. A named endpoint also
-includes that campaign’s instructions in MCP discovery. Apply them from the
-first task, including questions, recaps and live play. For example, they might
-identify the source of canon or which players know a secret. Replace the
-previous campaign’s guidance on a switch. A missing `AGENTS.md` is normal.
-The GM’s current instructions take precedence.
+**Select a local campaign.** A named endpoint identifies the configured campaign during MCP discovery. Its files stay unread until a tool requests them. When you authorize local campaign work, the AI should call `campaign_context` with the selected folder name. This reads the campaign’s root `AGENTS.md` if present and returns the available targets and layout defaults. On a switch, use the new campaign’s guidance. Your current instructions take precedence.
 
 **Prepare locally.** Local prep works without a target or an open GM tab. Use the call’s `path` for a one-off location. Save a standing exception in the campaign instructions when requested.
 
@@ -442,8 +451,7 @@ The GM’s current instructions take precedence.
 | deck, macro, export, extra | `decks/<subject>/`, `macros/`, `exports/`, `extras/` |
 | source | Add `source: true` to keep originals beside their subject. Use kind `source` for a general generator or master reference. |
 
-Keep an NPC’s portrait, token art and character notes in the same character
-folder. A map folder holds the background, scene JSON, tile art and optional
+These defaults are optional. For example, a character folder can hold an NPC’s portrait, token art and notes. A map folder holds the background, scene JSON, tile art and optional
 `source/` project. Put a playlist definition beside its music or ambience in
 `audio/`, a card deck beside its faces and backs in `decks/<subject>/`, and
 journal artwork beside its handout. Use `exports/` for portable Foundry documents

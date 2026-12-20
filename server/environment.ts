@@ -9,16 +9,24 @@ const root = path.resolve(checkout);
 export const cli = path.join(root, "dist", "server", "cli.js");
 const skillFiles = [
   {
-    id: "session", name: "concordium-session/SKILL.md",
-    description: "Prepare, run or resume play from notes, journals or transcripts. Write recaps, track clues and what players know, plan encounters around party abilities, or check scene readiness, rosters, token placement, control and vision."
+    id: "setup", name: "concordium-setup/SKILL.md",
+    description: "Get started, create a new Foundry world, load an existing campaign, assess or adopt a world, choose settings, pair a GM browser or troubleshoot the bridge."
   },
   {
-    id: "delivery", name: "concordium-session/references/delivery.md",
-    description: "Stage or upload media, import Dungeon Alchemist maps, set portraits or token art, check journal permissions, share handouts, whisper clues, or time reveals, scene changes and audio for the intended audience."
+    id: "content", name: "concordium-content/SKILL.md",
+    description: "Import or update campaign content, journals, NPCs, actors, items, folders, compendiums and roll tables. Format read-aloud text, protect secrets, check ownership, token art and vision."
+  },
+  {
+    id: "delivery", name: "concordium-delivery/SKILL.md",
+    description: "Stage media, import maps from Dungeon Alchemist, align grids, place pins, share handouts, check journal permissions, reveal scenes or control playlists and audio."
+  },
+  {
+    id: "combat", name: "concordium-combat/SKILL.md",
+    description: "Operate Foundry combat, initiative, turns, player requests, rolls, checks, saves, damage, HP, conditions, item use, token movement and party transitions."
   },
   {
     id: "storage", name: "concordium-storage/SKILL.md",
-    description: "Set up, audit or troubleshoot shared campaign assets, Foundry’s File Browser, S3 buckets, GM keys, public links, CORS or images players can’t load. Rotate credentials, back up or restore assets and worlds, or repair broken asset links."
+    description: "Manage campaign assets and the File Browser, connect S3, check GM keys, CORS and player access, migrate files, repair links, back up or restore assets and worlds."
   },
 ] as const;
 

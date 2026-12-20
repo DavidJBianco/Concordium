@@ -70,12 +70,14 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
   const guideSummary = (s: Bundle["skills"][number]) => `skill="${s.id}" — ${s.description}`;
   const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Follow the guidance and skip unrelated guides.";
   const instructions = [
-    "Concordium helps game masters (GMs) prepare and run tabletop RPGs in Foundry VTT. It works with local campaign files and connects to the live world through the GM’s open Foundry tab. Its built-in guides are available even when no game is connected.",
+    "Concordium helps game masters (GMs) operate Foundry VTT through an open GM tab. Local campaign materials are optional. Built-in help works offline without personal files.",
     guidance,
     ...bundle.skills.map(s => `- ${guideSummary(s)} ${s.uri}`),
+    "For advice only, use built-in help and supplied details. Do not open the world, read campaign files or make changes. A campaign can already exist before a world does. For creating a world and importing material, read setup and content.",
+    "For authorized live work, call describe_capabilities first and confirm the world, system and available operations. Preserve exact targets and the GM’s audience. If a write is unconfirmed, report unknown and inspect before retrying.",
     "If get_skill is unavailable, use resources/read with the corresponding URI instead.",
     "If a guide is unavailable, say so. Do not substitute a skill from a different installation.",
-    await campaignInstructions(workspace, targetContext.getStore()?.campaign)
+    campaignInstructions(targetContext.getStore()?.campaign)
   ].join("\n");
   const server = new McpServer({ name: "concordium", version }, { instructions });
   server.registerTool("get_skill", {
@@ -240,11 +242,11 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: chatInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "post_chat", ...input }));
   server.registerTool("roll_dice", {
-    description: "Roll a Foundry dice formula privately. Supply an audience only when you want a chat roll.",
+    description: "Roll a Foundry dice formula immediately. Follow the combat guide for audience and hidden creatures. Supply an explicit audience for chat. Omission keeps the result in MCP.",
     inputSchema: diceInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "roll_dice", ...input }));
   server.registerTool("roll_actor_check", {
-    description: "Make a D&D5e ability check, saving throw or skill check using the selected actor or token. Omit audience to keep the result in MCP.",
+    description: "Roll a D&D5e check or save immediately for an actor or token. This does not prompt the player. Follow the combat guide for audience and player authorization. Omit audience to keep the result in MCP.",
     inputSchema: checkInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "roll_actor_check", ...input }));
   server.registerTool("search_campaign", {

@@ -75,21 +75,18 @@ test("campaign operations reject traversal, unsafe roots and symlinks before cre
   assert.deepEqual((await ws.context("Harbor")).targets, ["live", "rehearsal"]);
   assert.deepEqual((await ws.list({ campaign: "Harbor" })).files, []);
 });
-test("campaign selection loads current table guidance before any file or Foundry task and isolates switches", async t => {
+test("explicit campaign context reads fresh local guidance and isolates switches", async t => {
   const { ws, root } = await fixture(t);
-  const { campaignInstructions } = await import("../dist/server/campaign-tools.js");
   for (const [campaign, guidance] of [["Harbor", "Keep the captain’s identity private."], ["Mountain", "Begin recaps in character."]]) {
     await mkdir(path.join(root, campaign));
     await writeFile(path.join(root, campaign, "AGENTS.md"), guidance);
   }
-  assert.match(await campaignInstructions(ws, "Harbor"), /captain’s identity/);
-  const second = await campaignInstructions(ws, "Mountain");
+  assert.match((await ws.context("Harbor")).instructions, /captain’s identity/);
+  const second = (await ws.context("Mountain")).instructions;
   assert.match(second, /Begin recaps/);
   assert.doesNotMatch(second, /captain/);
-  assert.doesNotMatch(await campaignInstructions(ws), /captain|Begin recaps/);
   await writeFile(path.join(root, "Harbor/AGENTS.md"), "Use the new spoiler boundary.");
   assert.equal((await ws.context("Harbor")).instructions, "Use the new spoiler boundary.");
-  assert.match(await campaignInstructions(ws, "Harbor"), /new spoiler boundary/);
   assert.equal((await ws.context("Empty")).instructions, null);
   assert.deepEqual((await readdir(root)).sort(), ["Harbor", "Mountain"]);
 });

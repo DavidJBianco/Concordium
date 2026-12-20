@@ -5,12 +5,10 @@ import { CampaignWorkspace } from "./campaign-files.js";
 import { placement } from "./campaign-paths.js";
 import { targetContext } from "./foundry-bridge.js";
 
-export async function campaignInstructions(workspace: CampaignWorkspace, campaign?: string) {
-  const selection = "When the GM selects or switches campaigns, call campaign_context immediately. Apply the selected campaign's guidance to all work, including questions and live play. The GM's current request takes precedence. Keep optional session recordings and transcripts local. Never upload or paste them into Foundry.";
-  if (!campaign) return selection;
-  const { instructions } = await workspace.context(campaign);
-  const heading = "Selected campaign: " + campaign;
-  return [heading, selection, instructions && ("Campaign AGENTS.md:\n" + instructions)].filter(Boolean).join("\n\n");
+// Discovery must work even when a named target's local campaign cannot be read.
+export function campaignInstructions(campaign?: string) {
+  const selection = "Only for authorized local campaign work, call campaign_context on selection or switch. Replace prior campaign guidance with the current instructions, subject to the GM’s request. Keep recordings and transcripts local, including excerpts.";
+  return campaign ? "Selected campaign: " + campaign + "\n" + selection : selection;
 }
 
 export function registerCampaignTools(server: McpServer, workspace: CampaignWorkspace, idle: IdleShutdown) {
@@ -26,7 +24,7 @@ export function registerCampaignTools(server: McpServer, workspace: CampaignWork
     }
   }
   const readOnly = { readOnlyHint: true };
-  server.registerTool("campaign_context", {description: "Select or switch campaigns. Read this campaign’s standing instructions immediately for all tasks, including questions and live play. Also returns default folders and available targets.", inputSchema: campaign, annotations: readOnly},
+  server.registerTool("campaign_context", {description: "Read the selected local campaign’s AGENTS.md, default folders and targets when the GM authorizes local campaign access. Skip for built-in help or world-only work.", inputSchema: campaign, annotations: readOnly},
     input => run(input, ws => ws.context(input.campaign)));
   server.registerTool("locate_campaign_file", {description: "Resolve a campaign-relative path and its host path for an authoring tool.", inputSchema: placement, annotations: readOnly},
     input => run(input, ws => ws.locate(input)));

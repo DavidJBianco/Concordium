@@ -14,7 +14,7 @@ import { connectGM, origin } from "./helpers/native.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const run = promisify(execFile);
-const sessionSkill = "skills/concordium-session/SKILL.md";
+const setupSkill = "skills/concordium-setup/SKILL.md";
 
 async function fixture(t) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), "concordium-clients-")));
@@ -36,7 +36,6 @@ async function fixture(t) {
       await cp(path.join(root, sub), path.join(directory, sub), { recursive: true });
     await cp(path.join(root, "package.json"), path.join(directory, "package.json"));
     await symlink(path.join(root, "node_modules"), path.join(directory, "node_modules"));
-    await writeFile(path.join(directory, sessionSkill), "Skill for " + label);
     await writeFile(path.join(directory, ".env"), "FOUNDRY_ORIGIN=" + origin + "\n");
     const cli = path.join(directory, "dist/server/cli.js");
     const call = async (...args) => (await run(process.execPath, [cli, ...args],
@@ -68,6 +67,11 @@ test("simultaneous stdio starts share a persistent GM session and bind each name
     rehearsal: { origin, world: "sandbox", campaign: "Practice" }
   };
   await writeFile(path.join(profile, "config.json"), JSON.stringify(settings));
+  await mkdir(path.join(settings.campaignRoot, "Harbor"), { recursive: true });
+  const privateNote = "Only the admiral knows the password.";
+  await writeFile(path.join(settings.campaignRoot, "Harbor", "AGENTS.md"), privateNote);
+  // An unreadable campaign context must not prevent discovery or built-in help.
+  await mkdir(path.join(settings.campaignRoot, "Practice", "AGENTS.md"), { recursive: true });
   const config = await a.config("--target", "live");
   const practice = await a.config("--target", "rehearsal");
   const [first, second, other] = await Promise.all([connect(config), connect(config), connect(practice)]);
@@ -76,10 +80,17 @@ test("simultaneous stdio starts share a persistent GM session and bind each name
   assert.equal((await stat(path.join(profile, "server.log"))).mode & 0o777, 0o600);
   assert.match(first.getInstructions(), /Selected campaign: Harbor/);
   assert.match(other.getInstructions(), /Selected campaign: Practice/);
-  assert.match(first.getInstructions(), /concordium:\/\/skills\/concordium-session\/SKILL.md/);
+  assert.match(first.getInstructions(), /concordium:\/\/skills\/concordium-setup\/SKILL.md/);
   const context = client => client.callTool({ name: "campaign_context", arguments: { campaign: "Harbor" } });
-  assert.equal((await context(first)).structuredContent.campaign, "Harbor");
+  assert.ok(!first.getInstructions().includes(privateNote));
+  const setup = await first.callTool({ name: "get_skill", arguments: { skill: "setup" } });
+  assert.equal(setup.content[0].text, await readFile(path.join(a.directory, setupSkill), "utf8"));
+  const selected = (await context(first)).structuredContent;
+  assert.equal(selected.campaign, "Harbor");
+  assert.equal(selected.instructions, privateNote);
   assert.equal((await context(other)).isError, true);
+  assert.equal((await other.callTool({ name: "campaign_context", arguments: { campaign: "Practice" } })).isError, true);
+  assert.equal((await other.callTool({ name: "get_skill", arguments: { skill: "setup" } })).content[0].text, setup.content[0].text);
   (await import("./helpers/native.mjs")).registerCLI("127.0.0.1:" + port, a.cli, profile, { HOME: home, PATH: process.env.PATH });
   const gm = await connectGM("127.0.0.1:" + port, { environment: bridge.environment, world: "live" });
   t.after(() => gm.terminate());
@@ -120,16 +131,15 @@ test("MCP instructions route to readable guides before a GM connects, without em
   assert.equal(tool.annotations.openWorldHint, false);
   const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
   const { resources } = await client.listResources();
-  const guides = [
-    ["session", "concordium-session/SKILL.md", ["recaps", "transcripts", "party abilities", "vision"]],
-    ["delivery", "concordium-session/references/delivery.md", ["handouts", "Dungeon Alchemist", "journal permissions", "audio"]],
-    ["storage", "concordium-storage/SKILL.md", ["S3", "File Browser", "GM keys", "CORS", "restore assets and worlds"]]
-  ];
-  assert.deepEqual(tool.inputSchema.properties.skill.enum, guides.map(([skill]) => skill));
-  for (const [skill, name, topics] of guides) {
+  const guides = ["setup", "content", "delivery", "combat", "storage"];
+  assert.deepEqual(tool.inputSchema.properties.skill.enum, guides);
+  assert.deepEqual(resources.map(r => r.uri).sort(),
+    guides.map(id => `concordium://skills/concordium-${id}/SKILL.md`).sort());
+  for (const skill of guides) {
+    const name = `concordium-${skill}/SKILL.md`;
     const uri = "concordium://skills/" + name;
     const resource = resources.find(r => r.uri === uri);
-    for (const topic of topics) assert.ok(resource.description.includes(topic), `${skill} should mention ${topic}`);
+    assert.ok(resource.description);
     const summary = `skill="${skill}" — ${resource.description}`;
     assert.ok(instructions.includes(`${summary} ${uri}`));
     assert.ok(tool.description.includes(summary));
@@ -138,7 +148,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
     assert.equal((await client.readResource({ uri })).contents[0].text, text);
     assert.deepEqual((await getSkill({ skill })).content, [{ type: "text", text }]);
   }
-  for (const args of [{}, { skill: "../.env" }, { skill: "storage", path: ".env" }]) {
+  for (const args of [{}, { skill: "session" }, { skill: "../.env" }, { skill: "storage", path: ".env" }]) {
     assert.equal((await getSkill(args)).isError, true);
   }
 });
@@ -147,12 +157,14 @@ test("independent trees cannot attach, stop, reuse registrations or mix skills e
   const { home, tree, connect } = await fixture(t);
   const a = await tree("checkout A");
   const b = await tree("checkout B");
+  await writeFile(path.join(a.directory, setupSkill), "Skill for checkout A");
+  await writeFile(path.join(b.directory, setupSkill), "Skill for checkout B");
   const profile = ["--profile", path.join(home, "shared")];
   const aConfig = await a.config(...profile, "--http");
   const client = await connect(aConfig);
   const skill = async client => {
-    const text = (await client.readResource({ uri: "concordium://" + sessionSkill })).contents[0].text;
-    const result = await client.callTool({ name: "get_skill", arguments: { skill: "session" } });
+    const text = (await client.readResource({ uri: "concordium://" + setupSkill })).contents[0].text;
+    const result = await client.callTool({ name: "get_skill", arguments: { skill: "setup" } });
     assert.equal(result.content[0].text, text);
     return text;
   };
@@ -167,7 +179,7 @@ test("independent trees cannot attach, stop, reuse registrations or mix skills e
   await assert.rejects(b.call(...aConfig.args.slice(1)), /Stale registration/);
   assert.equal(JSON.parse(await a.call("status", ...profile)).pid, status.pid);
   assert.equal(await skill(client), "Skill for checkout A");
-  await writeFile(path.join(a.directory, sessionSkill), "changed");
+  await writeFile(path.join(a.directory, setupSkill), "changed");
   await assert.rejects(a.call("stdio", ...profile), /skills have changed/);
   assert.equal(await skill(client), "Skill for checkout A");
   await a.call("stop", ...profile);
@@ -212,7 +224,7 @@ test("startup errors leave stdout clean and replacing a checkout invalidates the
   const replacement = await tree("replacement");
   await assert.rejects(replacement.call(...saved.args.slice(1)), /Stale registration/);
   const client = await connect(await replacement.config());
-  assert.ok((await client.listResources()).resources.some(r => r.uri === "concordium://" + sessionSkill));
+  assert.ok((await client.listResources()).resources.some(r => r.uri === "concordium://" + setupSkill));
 });
 
 test("a configured idle timeout releases the active environment and can be overridden by a registration", { timeout: 20000 }, async t => {

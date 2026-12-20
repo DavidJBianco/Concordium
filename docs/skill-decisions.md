@@ -1,6 +1,6 @@
 # Concordium skill decisions
 
-**Design record for the five proposed guides.** This captures the final choices from the GM interview. The [gap analysis](skill-gaps.md) distinguishes existing capabilities from work still needed. The [README](../README.md) describes the running software.
+**Design record for the five built-in guides and planned tool support.** This captures the final choices from the GM interview. The [gap analysis](skill-gaps.md) distinguishes existing capabilities from work still needed. The [README](../README.md) describes the running software.
 
 | Guide | Use it for |
 | --- | --- |

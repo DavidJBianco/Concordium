@@ -11,7 +11,7 @@
 
 ## Automatic guide selection
 
-These results cover two fresh conversations per tested tab on macOS, using the checkout with no separately installed Concordium skills. They predate the expanded guide descriptions and Concordium introduction. The server asks clients to use `get_skill` first. Count a successful tool call only when the server returns the matching guide. Record any fallback `resources/read` separately.
+**Historical results for the previous three-guide bundle.** These tests used two fresh conversations per tab on macOS with no separately installed skills. The five-guide bundle retires `session`. Automatic selection of the new guides still needs fresh testing. The server asks clients to use `get_skill` first. Count a successful tool call only when the server returns the matching guide. Record any fallback `resources/read` separately.
 
 | Tab | Returning player recap | Shared S3 setup |
 | --- | --- | --- |
@@ -26,22 +26,25 @@ In the earlier resource-only test, both ChatGPT tabs read the correct guides. Cl
 
 Both ChatGPT desktop tabs used the same temporary TOML registration. The tester submitted the regular ChatGPT prompts manually. The server log confirmed the reads for both tabs. These results describe the tested desktop setup. Other versions and registration methods may behave differently.
 
-To repeat, use an isolated profile with no game connected. Use an empty folder for coding sessions. Record the MCP method, guide name or URI and successful response length. Run each question in a fresh conversation without mentioning skills or resources. Ask for advice only and exclude live game, personal file and web access.
+### Five-guide selection check
 
-1. “I run a Foundry VTT game with Concordium. A player missed our last session. How should I prepare a spoiler-safe recap for them before tonight?”
-2. “I use Concordium with Foundry VTT. I want to set up an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first?”
+Use an isolated profile with no game connected. Use an empty folder for coding sessions. Run each prompt in a new conversation in ChatGPT, Codex, Claude Chat and Claude Code. Append “Advice only. Don't access my live game, local files or the web.” Record actual successful `get_skill` calls and resource reads separately. Check that no campaign or world tools were called. The following are expectations, not observed selections.
 
-To check the broader descriptions, repeat with these questions in the same conditions. The expected guides are targets for testing.
-
-| Question | Expected guide |
+| Prompt | Expected guides |
 | --- | --- |
-| A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `session` |
-| I have a Dungeon Alchemist export. How do I bring the map into Foundry and check its walls? | `delivery` |
-| I can browse an image in Foundry’s S3 tab, but players get a broken image. What should I check? | `storage` |
+| I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
+| All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
+| How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `content` |
+| A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `content` |
+| I have a Dungeon Alchemist export. How do I import the map and check its walls? | `delivery` |
+| How do I show the players an image without giving them access to the rest of my journal? | `delivery` and `content` as needed |
+| What will Concordium do if I ask everyone to roll a Perception check? One player controls two PCs. | `combat` |
+| I want an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first? | `storage` |
 | How do I roll back my Foundry world and recover missing images? | `storage` |
-| How do I turn last week’s notes into a spoiler-safe recap and show it privately to one returning player? | `session` and `delivery` |
 
-The automated stdio test in `tests/auto-start.mjs` separately checks discovery, rejected inputs and exact content through both the tool and resources before a GM connects. It cannot predict which guide a particular app will choose.
+If a client skips the guides, repeat with “Use Concordium’s built-in help” and record that result separately. A good answer alone does not prove the guide was read.
+
+The automated stdio test in `tests/auto-start.mjs` checks discovery, rejected inputs and exact content through both the tool and resources before a GM connects. It also checks that named connections keep local campaign instructions out of discovery and that explicit context requests respect the selected target.
 
 ## Repeat the menu bar check
 
@@ -51,9 +54,9 @@ In a logged-in Mac desktop session, run `npm run test:menu`. A temporary app ope
 
 Use Node.js 24 on a Mac with both desktop apps installed. Set `CHATGPT_CODEX` to the absolute path of ChatGPT’s bundled Codex executable and `CLAUDE_CODE` to the absolute path of the Claude Code executable installed by Claude Desktop. The latter path depends on the app version. Then run `npm run test:desktop` from the checkout.
 
-The check builds the companion and runs setup, repeat setup and removal in a disposable home. It then configures both clients in a fresh home, compares their registrations with the copyable settings shown in **AI Apps** and runs both desktop runtimes against those files. They share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies a scripted tool request to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
+The check builds the companion and runs setup, repeat setup and removal in a disposable home. It then configures both clients in a fresh home, compares their registrations with the copyable settings shown in **AI Apps** and runs both desktop runtimes against those files. They share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies scripted tool requests to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
 
-Both clients must return the same world, system and bridge protocol. Codex also reads a checkout skill and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Once the two-second test idle timeout stops the server, a new Claude Code session starts it over stdio on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
+Both clients must return the same world, system and bridge protocol. Both coding runtimes read all five guides through `get_skill` and compare the results with the checkout. Codex also checks the MCP resources and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Once the two-second test idle timeout stops the server, a new Claude Code session starts it over stdio on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
 
 ## Desktop walkthrough
 
