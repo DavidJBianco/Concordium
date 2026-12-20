@@ -218,6 +218,8 @@ If the client lists tools but reports a disconnected GM, check the anvil in Foun
 
 ## Build and test
 
+For planned work, see the [design decisions for the five proposed skills](docs/skill-decisions.md) and the [implementation gap analysis](docs/skill-gaps.md). The [bundled guides](skills/) reflect current behavior.
+
 Run `npm run build` to compile the server and module, or `npm run package:module` to also produce `dist/concordium.zip`. For the full source suite, install `rclone` with `serve s3` on the test runner’s PATH (on macOS, `brew install rclone`), then run `npm test`. Only the disposable S3 test fixture needs this program. Tests use temporary profiles, loopback ports and simulated Foundry globals. No live game or cloud account is required. Run `npm run test:companion` on macOS to compile the SwiftUI app and exercise its settings and server lifecycle with a temporary profile. The macOS GitHub Actions workflow runs both suites.
 
 Run `npm run test:menu` in a logged-in Mac session to check menu-only launch, both anvil icons and reopening the window. A temporary app window appears during the test.
