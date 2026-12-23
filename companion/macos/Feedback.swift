@@ -1,5 +1,37 @@
 import SwiftUI
 
+struct ConfirmationPanel<Content: View, Actions: View>: View {
+    let title: String
+    let icon: String
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let actions: () -> Actions
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label {
+                Text(title).font(.title2.bold())
+            } icon: {
+                Image(systemName: icon).font(.title2).foregroundStyle(.tint)
+            }
+            content()
+            Divider()
+            HStack(spacing: 10) {
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                actions()
+            }
+            .foregroundStyle(.tint)
+        }
+        .padding(22)
+        .frame(width: 510, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .tint(.companionTint(in: scheme))
+    }
+}
+
 enum FeedbackKind: CaseIterable {
     case success, warning, error
 
@@ -46,8 +78,6 @@ struct BriefFeedback: Identifiable {
     let id = UUID()
     let kind: FeedbackKind
     let message: String
-
-    static var testPassed: Self { Self(kind: .success, message: "Test successful") }
 
     static func copy(_ ok: Bool) -> Self {
         Self(kind: ok ? .success : .error, message: ok ? "Copied" : "Couldn’t copy")

@@ -9,7 +9,7 @@ struct PairedWorlds: View {
         let bridge = model.status?.bridge
         VStack(alignment: .leading, spacing: 14) {
             if !model.running {
-                FeedbackLabel(.warning, "Start the server in Help & Troubleshooting to manage paired worlds.")
+                FeedbackLabel(.warning, "Choose Start Server above to manage paired worlds.")
             } else if let request = bridge?.pending {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {

@@ -12,7 +12,7 @@ try {
   execFileSync("dist/companion-check", [registration], { env, stdio: "inherit", timeout: 30000 });
   const mock = new URL("./helpers/spaces-connection.mjs", import.meta.url);
   execFileSync("dist/companion-check", [registration, "--storage"], {
-    env: { ...env, NODE_OPTIONS: "--import=" + mock.href, SCENARIO: "" }, stdio: "inherit", timeout: 30000
+    env: { ...env, NODE_OPTIONS: "--import=" + mock.href, SCENARIO: "batch" }, stdio: "inherit", timeout: 30000
   });
 } finally {
   try { cli(["stop"]); }

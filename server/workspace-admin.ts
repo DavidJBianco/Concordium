@@ -1,8 +1,8 @@
 import { matchesLibrary } from "./storage-config.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { constants, copyFile, lstat, mkdir, readdir, realpath, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { missing, validateConfig } from "./campaign-paths.js";
+import { missing, segment, validateConfig } from "./campaign-paths.js";
 import { configFile, contains, defaultCampaignRoot, readPrivate, setup, workspacePath } from "./profile.js";
 import type { S3Config } from "./storage-config.js";
 
@@ -22,6 +22,30 @@ export async function workspaceInfo(profile: string) {
   const defaultRoot = await defaultCampaignRoot(profile);
   return { configFile: configFile(profile), configured: !!saved, defaultRoot,
     campaignRoot: saved?.campaignRoot ?? defaultRoot };
+}
+
+export function campaignName(value: string) {
+  if (["__proto__", "constructor", "prototype"].includes(value)) throw new Error("Invalid campaign");
+  return segment(value);
+}
+
+// Only enumerate folder names when the storage chooser is open.
+export async function campaignFolders(profile: string, create?: string) {
+  const { campaignRoot } = await workspaceInfo(profile);
+  if (create !== undefined) {
+    campaignName(create);
+    await mkdir(campaignRoot, { recursive: true, mode: 0o700 });
+  }
+  const root = await workspacePath(profile, campaignRoot).catch(error => {
+    if (create !== undefined || !missing(error)) throw error;
+  });
+  if (!root) return [];
+  if (create !== undefined) await mkdir(path.join(root, create), { mode: 0o700 });
+  const folders = await readdir(root, { withFileTypes: true });
+  return folders.flatMap(entry => {
+    if (!entry.isDirectory()) return [];
+    try { return [campaignName(entry.name)]; } catch { return []; }
+  }).sort((a, b) => a.localeCompare(b));
 }
 
 // Inventory the entire collection, including hidden files and empty directories.
@@ -107,14 +131,14 @@ export async function changeWorkspace(profile: string, action: "use" | "move" | 
 
 type Preferences = { origin?: string; idleTimeout?: string; http?: boolean };
 async function save(profile: string, saved: NonNullable<Awaited<ReturnType<typeof current>>>,
-  patch: Preferences & { campaignRoot?: string; storage?: unknown }) {
+  patch: Preferences & { campaignRoot?: string; storage?: unknown }, stillCurrent?: () => boolean) {
   const config = configFile(profile);
   const temp = config + "." + randomUUID();
   const updated = { ...saved.config, ...patch };
   validateConfig(updated);
   await writeFile(temp, JSON.stringify(updated, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   try {
-    if (await readPrivate(config) !== saved.raw) throw new Error("Settings changed. Check them before retrying.");
+    if (await readPrivate(config) !== saved.raw || (stillCurrent && !stillCurrent())) throw new Error("Settings changed. Check them before retrying.");
     await rename(temp, config);
   } catch (error) {
     await unlink(temp).catch(() => {});
@@ -133,6 +157,10 @@ export async function configure(profile: string, patch: Preferences) {
   await save(profile, saved, patch);
 }
 
+export function revision(campaign: string, c: S3Config) {
+  return createHash("sha256").update(JSON.stringify([campaign, c])).digest("hex");
+}
+
 export async function preferences(profile: string) {
   const saved = await current(profile);
   const settings = validateConfig(saved?.config ?? { campaignRoot: await defaultCampaignRoot(profile) });
@@ -140,11 +168,31 @@ export async function preferences(profile: string) {
   const libraries = Object.entries(settings.storage).flatMap(([campaign, c]) => {
     if (c.provider !== "s3") return [];
     const spacesRegion = c.endpoint && new URL(c.endpoint).hostname.match(/^([a-z0-9-]+)\.digitaloceanspaces\.com$/)?.[1];
-    return [{ campaign, bucket: c.bucket, prefix: c.prefix,
+    return [{ campaign, bucket: c.bucket, prefix: c.prefix, revision: revision(campaign, c),
+      endpoint: c.endpoint, signingRegion: c.region, publicBaseUrl: c.publicBaseUrl, forcePathStyle: c.forcePathStyle,
       provider: spacesRegion ? "spaces" : c.endpoint ? "s3" : "aws",
       region: spacesRegion || c.region, publicUploads: c.objectPublicRead ?? false }];
   });
   return { origin: settings.origin, idleTimeout: settings.idleTimeout, http: settings.http ?? false, libraries };
+}
+
+// Bind a reviewed edit (including retained keys) to the same profile snapshot
+// for testing and committing. Saving still checks for changes during the test.
+export async function reviewedLibrary(profile: string, campaign: string, expected: string) {
+  const saved = await current(profile);
+  const old = saved && validateConfig(saved.config).storage[campaignName(campaign)];
+  if (!saved || old?.provider !== "s3" || revision(campaign, old) !== expected)
+    throw new Error("Settings changed. Reopen Storage.");
+  return {
+    old,
+    prepare(next?: S3Config) {
+      const storage = { ...saved.config.storage };
+      if (next) storage[campaign] = next;
+      else delete storage[campaign];
+      validateConfig({ ...saved.config, storage });
+      return (stillCurrent?: () => boolean) => save(profile, saved, { storage }, stillCurrent);
+    }
+  };
 }
 
 // Add a mapping or replace credentials for an identical library. Keep the original snapshot through the network

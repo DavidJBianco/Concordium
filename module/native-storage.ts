@@ -11,6 +11,13 @@ export type NativePicker = {
 
 export class StorageProblem extends Error {}
 
+// Only use this for new choices. Older settings that omit the flag used bucket policy.
+export function uploadDefault(endpoint: string, saved?: { objectPublicRead?: boolean }) {
+  if (saved) return saved.objectPublicRead ?? false;
+  const host = new URL(endpoint).hostname;
+  return !/(^|\.)amazonaws\.com(\.cn)?$/.test(host);
+}
+
 function serviceAddress(files?: FoundryFiles) {
   if (!files?.storages?.includes("s3"))
     throw new StorageProblem("Set up S3 in Foundry, restart the server and check the File Browser.");

@@ -139,6 +139,9 @@ struct MenuControls: View {
         if let world = model.connectedWorld { Text(world) }
         Divider()
         Button("Show Concordium") { Self.show(openWindow) }
+        if model.running && !model.holding {
+            Button("Keep Running") { model.start() }.disabled(model.busy)
+        }
         Divider()
         AboutButton()
         Button("Quit Concordium") { model.release(); NSApp.terminate(nil) }
@@ -146,6 +149,12 @@ struct MenuControls: View {
 }
 
 private let accent = Color(red: 0.02, green: 0.43, blue: 0.45)
+
+extension Color {
+    static func companionTint(in scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.33, green: 0.84, blue: 0.81) : accent
+    }
+}
 
 struct ForgeMark: View {
     let size: CGFloat
@@ -219,9 +228,7 @@ struct Dashboard: View {
     var bundle: Bundle = .main
     @Environment(\.colorScheme) private var colorScheme
     @State private var section: SectionID = .general
-    private var tint: Color {
-        colorScheme == .dark ? Color(red: 0.33, green: 0.84, blue: 0.81) : accent
-    }
+    private var tint: Color { .companionTint(in: colorScheme) }
     @State private var confirmStop = false
 
     var body: some View {
@@ -273,11 +280,15 @@ struct Dashboard: View {
             }
         }
         .tint(tint)
-        .alert("Stop the server?", isPresented: $confirmStop) {
-            Button("Stop Server", role: .destructive) { Task { await model.stop() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This disconnects Foundry and your AI apps. Wait for any changes to finish saving first.")
+        .sheet(isPresented: $confirmStop) {
+            ConfirmationPanel(title: "Stop the server?", icon: "power") {
+                FeedbackLabel(.warning, "This disconnects Foundry and your AI apps. Wait for any changes to finish saving first.")
+            } actions: {
+                Button("Stop Server", role: .destructive) {
+                    confirmStop = false
+                    Task { await model.stop() }
+                }.disabled(model.busy || !model.running)
+            }
         }
     }
 
@@ -288,11 +299,13 @@ struct Dashboard: View {
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 if model.running {
-                    if !model.holding {
-                        Button("Keep Running") { model.start() }
-                            .help("Keep the server on until you quit Concordium.")
-                    }
                     Button("Stop Server") { confirmStop = true }.disabled(model.busy)
+                } else {
+                    Button("Start Server") { model.start() }
+                        .disabled(!model.canStart)
+                        .help(model.preferences.address.isEmpty || model.changed
+                              ? "Save your Foundry address and changes in General Settings first."
+                              : "Start Concordium and keep it running until you stop it or quit.")
                 }
             }
             HStack(spacing: 16) {

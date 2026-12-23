@@ -413,10 +413,25 @@ export async function serve(runtime: Runtime) {
         } else negotiation.forget(request.id);
         return socket.end(JSON.stringify({ ok: true, status: { accepted: true } }) + "\n");
       }
+      if (request.command === "match-uploads") {
+        const match = request.match;
+        if (!match) return refuse("Invalid settings.");
+        return void idle.track(() => negotiation.matchUploads(runtime.profile, match))
+          .then(() => socket.end(JSON.stringify({ ok: true, status: { matched: true } }) + "\n"))
+          .catch(error => refuse(error instanceof Error && error.message.startsWith("Settings changed")
+            ? "Settings changed. Review the current campaign." : "Cannot list this bucket. Test the saved connection."));
+      }
       if (request.command === "status") {
         const address = httpServer.address();
+        // A named target can suggest a folder even before storage matches. It
+        // must never grant access or override the bridge's actual campaign.
+        const peer = negotiation.status();
+        const site = peer.paired.find(device => device.id === peer.id)?.origin;
+        const hints = new Set(Object.values(settings.targets)
+          .filter(t => t.world === peer.world && t.origin === site).map(t => t.campaign));
         const status = { running: true, pid: process.pid, profile: runtime.profile, origin, access: "workspace",
-          bridge: negotiation.status(), cli, build: runtime.bundle.build, skills: runtime.bundle.skills.map(s => s.name),
+          bridge: { ...peer, campaignHint: hints.size === 1 ? [...hints][0] : undefined },
+          cli, build: runtime.bundle.build, skills: runtime.bundle.skills.map(s => s.name),
           campaignRoot: workspace.root, ...idle.status(),
           port: address && typeof address !== "string" ? address.port : undefined,
           http: !!token, tokenFile: runtime.tokenFile };

@@ -7,15 +7,10 @@ struct HelpView: View {
     var body: some View {
         Text("Connect Foundry").font(.headline)
         if !model.running {
-            HStack(spacing: 16) {
-                if model.preferences.address.isEmpty || model.changed {
-                    FeedbackLabel(.warning, "Save your Foundry address and changes in General Settings first.")
-                } else {
-                    Text("Start the server here or connect your AI app.")
-                }
-                Spacer()
-                Button("Start Server") { model.start() }
-                    .disabled(!model.editable || model.preferences.address.isEmpty || model.changed || model.holding)
+            if model.preferences.address.isEmpty || model.changed {
+                FeedbackLabel(.warning, "Save your Foundry address and changes in General Settings first.")
+            } else {
+                Text("Choose Start Server at the top of any panel or connect your AI app.")
             }
         }
         Text("Open a scene as GM. Click the anvil and enter the code in Paired Worlds. Keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
@@ -35,7 +30,9 @@ struct HelpView: View {
                 Link("Set up S3 in Foundry ↗", destination: URL(string: "https://foundryvtt.com/article/aws-s3/")!)
                 Text("Give Foundry its own limited key. Place aws.json in Config. Keep options.json intact. In Foundry Setup, set AWS Configuration Path to aws.json. Save and restart the server.")
                 Text("Check that the File Browser lists your bucket under Amazon S3. A full GM can then choose Game Settings → Concordium → Campaign Storage → S3 in Foundry. Select the bucket, enter the signing region and save.")
-                Text("In Storage, choose Use World Details if needed. Confirm the address with your provider. Enter your local campaign folder name and your own limited key. Choose Test Bucket, then Save.")
+                Text("In Storage, choose the campaign for your connected world. Confirm the address with your provider. Select or create a local campaign, then enter your own limited key. Choose Test Bucket, then Save.")
+                Text("If new uploads differ, choose Match Foundry Settings. Choose Fix Existing Files to make private assets readable by anyone with a link. Check the bucket and folder before confirming.")
+                Text("Use Edit to change connection details. Leave either key field blank to keep its saved value. Remove Configuration forgets only that connection and its keys in the companion.")
             }
         }
         DisclosureGroup("My bucket won’t connect") {
@@ -134,8 +131,8 @@ struct SpacesHelp: View {
             Text("In Spaces → Access Keys, give Foundry a limited Read/Write/Delete key for this bucket. Follow Share campaign assets above. Use the service address for your region, such as https://nyc3.digitaloceanspaces.com, and us-east-1 for signing.")
             Text("4. Connect your companion").font(.headline)
             Text("Create a separate limited key for each GM. Check the details in Storage, paste your own key, test the bucket and save.")
-            FeedbackLabel(.warning, "Private uploads may not load for players. Enable public links only for assets anyone with the link may see.")
-            Text("The test checks that you can list files and visitors can’t. It doesn’t upload files or check player access.").foregroundStyle(.secondary)
+            FeedbackLabel(.warning, "New Spaces connections request public reads for new uploads. Anyone with a link can open them. Keep private files elsewhere.")
+            Text("The test checks listing permissions and tries to open one existing file without a key. Verify player access in Foundry separately.").foregroundStyle(.secondary)
         }.fixedSize(horizontal: false, vertical: true)
     }
 }

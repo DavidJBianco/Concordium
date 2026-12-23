@@ -1,4 +1,4 @@
-import { discoverStorage, selectedBucket, verifyFolder, StorageProblem, type FoundryFiles, type NativePicker } from "./native-storage.js";
+import { discoverStorage, selectedBucket, verifyFolder, uploadDefault, StorageProblem, type FoundryFiles, type NativePicker } from "./native-storage.js";
 import { environment } from "./build-info.js";
 import type { SharedLibrary } from "../shared/storage.js";
 
@@ -154,11 +154,13 @@ function storagePanel() {
         <label>Service address<input name="endpoint" readonly></label>
         <label>Signing region<input name="region" placeholder="Region from your storage provider"></label>
         <label>Folder in bucket (optional)<input name="prefix" placeholder="Leave blank for the whole bucket"></label>
+        <p>Players need readable asset links. Anyone with a public link can open it, even for art in GM notes.</p>
+        <p data-access role="note"></p>
         <details><summary>Advanced settings</summary>
+          <label><input name="acl" type="checkbox"> Request public read on each new Concordium upload</label>
           <label>Public bucket address (optional)<input name="publicUrl" placeholder="https://…"></label>
           <label><input name="path" type="checkbox"> Put the bucket name in the address path</label>
         </details>
-        <label><input name="acl" type="checkbox"> Anyone with a link can open new Concordium uploads</label>
       </fieldset>
     </section>`);
   const choice = d.querySelector<HTMLSelectElement>('[name="library"]')!;
@@ -173,13 +175,21 @@ function storagePanel() {
   choice.value = initial.provider;
   let discovery: Awaited<ReturnType<typeof discoverStorage>> | undefined;
   let loading = false;
+  function explainAccess() {
+    const aws = discovery && !uploadDefault(discovery.endpoint);
+    d.querySelector<HTMLElement>("[data-access]")!.textContent = acl.checked
+      ? "New uploads request public read. " + (aws ? "AWS buckets with ACLs disabled will reject these uploads." : "Existing files keep their permissions.")
+      : "Using bucket policy. Players may be unable to load maps, tokens or audio unless the policy or delivery service allows public reads.";
+  }
+  acl.onchange = explainAccess;
   function selectBucket() {
     const current = saved?.bucket === bucket.value ? saved : undefined;
     region.value = current?.region ?? "";
     prefix.value = current?.prefix ?? "";
     publicUrl.value = current?.publicBaseUrl ?? "";
     path.checked = current?.forcePathStyle ?? false;
-    acl.checked = current?.objectPublicRead ?? false;
+    acl.checked = uploadDefault(discovery!.endpoint, current);
+    explainAccess();
     status.textContent = saved && !current ? "Current bucket: " + saved.bucket + ". Choose a replacement to switch." :
       current && (current.endpoint ?? "https://s3." + current.region + ".amazonaws.com").replace(/\/$/, "") !== discovery?.endpoint
         ? "Foundry’s service address has changed. Check it before saving." : "";

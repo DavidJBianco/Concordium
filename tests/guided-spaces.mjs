@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { cli } from "./helpers/native.mjs";
@@ -42,7 +42,7 @@ test("draft and saved bucket tests are read-only, and Save rechecks access", asy
   assert.equal(connect(request).status, 0);
   const saved = await readFile(file, "utf8");
   const check = ["storage", "test", "Harbor"];
-  assert.deepEqual(JSON.parse(run(check).stdout), { authenticatedList: true, anonymousListDenied: true });
+  assert.deepEqual(JSON.parse(run(check).stdout), { authenticatedList: true, anonymousListDenied: true, delivery: "not tested" });
   assert.equal(run(check, {}, "public").status, 1);
   assert.equal(run(check, {}, "denied").status, 1);
   assert.match(testDraft().stderr, /already has storage/);
@@ -63,8 +63,11 @@ test("guided Spaces connection checks listing without a write and saves only in 
   assert.equal(lib.secretAccessKey, request.secretAccessKey);
   assert.equal(lib.objectPublicRead, false);
   assert.equal(lib.expectedPublicRead, false);
-  assert.deepEqual(settings().libraries, [{ campaign: "Harbor", bucket: "test-harbor",
-    region: "nyc3", provider: "spaces", prefix: "", publicUploads: false }]);
+  const [summary] = settings().libraries;
+  assert.match(summary.revision, /^[a-f0-9]{64}$/);
+  assert.deepEqual(summary, { campaign: "Harbor", bucket: "test-harbor", revision: summary.revision,
+    signingRegion: "us-east-1", endpoint: lib.endpoint, forcePathStyle: false,
+    region: "nyc3", provider: "spaces", prefix: "", publicUploads: false });
   assert.match(connect(request).stderr, /already has storage/);
   assert.match(connect({ ...request, campaign: "Other" }).stderr, /separate buckets/);
   assert.deepEqual(JSON.parse(await readFile(file)), saved);
@@ -165,4 +168,84 @@ test("generic S3 details support custom services and recheck before rotating key
   assert.equal(JSON.parse(await readFile(file)).storage.Harbor.secretAccessKey,input.secretAccessKey);
   input.endpoint = "https://different.example";
   assert.match(save().stderr,/already has storage/);
+});
+
+test("chooser discovers only valid campaign directories, creates new ones and refreshes", async t => {
+  const { run, settings } = await fixture(t);
+  const list = (...names) => run(["storage", "campaigns", ...names]);
+  assert.deepEqual(JSON.parse(list().stdout), []);
+  assert.deepEqual(JSON.parse(list("The Harbor").stdout), ["The Harbor"]);
+  const {campaignRoot} = settings();
+  await mkdir(path.join(campaignRoot, "New"));
+  await mkdir(path.join(campaignRoot, ".hidden"));
+  await symlink(path.join(campaignRoot, "New"), path.join(campaignRoot, "Link"));
+  await writeFile(path.join(campaignRoot, "Readme"), "hello");
+  assert.deepEqual(JSON.parse(list().stdout), ["New", "The Harbor"]);
+  for (const name of ["New", "../outside", "constructor", ".hidden"]) assert.equal(list(name).status, 1);
+});
+
+test("reviewed storage edits keep keys, guard endpoint changes and remove only one mapping", async t => {
+  const { run, file, connect, settings } = await fixture(t);
+  assert.equal(connect(request).status, 0);
+  const original = JSON.parse(await readFile(file));
+  original.storage.Other = { provider: "s3", bucket: "sibling", region: "us-east-1",
+    accessKeyId: "other", secretAccessKey: "other-secret" };
+  Object.assign(original.storage.Harbor, { maxBytes: 8000, expectedVersioning: true });
+  await writeFile(file, JSON.stringify(original));
+  const revision = () => settings().libraries.find(l => l.campaign === "Harbor").revision;
+  const edit = { ...request, revision: revision(), region: "us-east-1", endpoint: "https://nyc3.digitaloceanspaces.com",
+    accessKeyId: "", secretAccessKey: "", publicUploads: true, publicBaseUrl: "https://cdn.example/content" };
+  const test = data => run(["storage","test-bucket"],data);
+  const save = (data,scenario) => run(["storage","connect-bucket"],data,scenario);
+  const remove = revision => run(["storage","remove-bucket"],{campaign:"Harbor",revision});
+  assert.match(test({...edit,endpoint:"https://new.example"}).stderr,/Confirm the new service/);
+  assert.match(test({...edit,endpoint:undefined,confirmedEndpoint:"https://new.example"}).stderr,/Confirm the new service/);
+  assert.equal(test({...edit,revision:undefined}).status,1);
+  assert.equal(test(edit).status,0);
+  assert.equal(save(edit,"denied").status,1);
+  assert.deepEqual(JSON.parse(await readFile(file)),original);
+  const result = save(edit);
+  assert.equal(result.status,0,result.stderr);
+  const edited = JSON.parse(await readFile(file)).storage.Harbor;
+  assert.deepEqual(edited,{...original.storage.Harbor,publicBaseUrl:edit.publicBaseUrl,objectPublicRead:true,expectedPublicRead:true});
+  assert.match(remove(edit.revision).stderr,/Settings changed/);
+  assert.match(save(edit).stderr,/Settings changed/);
+  assert.equal(save({...edit,revision:revision(),secretAccessKey:"new-secret"}).status,0);
+  const rotated = JSON.parse(await readFile(file)).storage.Harbor;
+  assert.deepEqual(rotated,{...edited,secretAccessKey:"new-secret"});
+  assert.equal(remove(revision()).status,0);
+  delete original.storage.Harbor;
+  assert.deepEqual(JSON.parse(await readFile(file)),original);
+});
+
+test("file review CLI requires the selected asset and saved connection review",async t=>{
+  const {run,settings,connect,file} = await fixture(t);
+  assert.equal(connect(request).status,0);
+  const before = await readFile(file,"utf8");
+  const {campaign,revision} = settings().libraries[0];
+  const scan = run(["storage","check-files"],{campaign,revision},"review");
+  assert.equal(scan.status,0,scan.stderr);
+  const [{access,path,review}] = JSON.parse(scan.stdout).files;
+  assert.equal(access,"private");
+  assert.equal(path,"maps/gate.webp");
+  const publish = data => run(["storage","publish-file"],data,"review");
+  assert.equal(publish({campaign,revision,path}).status,1);
+  const result = publish({campaign,revision,path,review});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(JSON.parse(result.stdout).outcome,"readable");
+  assert.equal(await readFile(file,"utf8"),before);
+});
+
+test("draft and saved tests report public delivery separately from listing", async t => {
+  const { run } = await fixture(t);
+  const data = {...request,region:"us-east-1",endpoint:"https://nyc3.digitaloceanspaces.com",
+    publicBaseUrl:"https://cdn.example/content"};
+  for (const [status,delivery] of [[206,"readable"],[403,"denied"],[302,"unknown"],[500,"unknown"]]) {
+    const result = run(["storage","test-bucket"], data, "asset:"+status);
+    assert.equal(result.status,0,result.stderr);
+    assert.equal(JSON.parse(result.stdout).delivery,delivery);
+    assert.equal(JSON.parse(result.stdout).sampleFile,"maps/my map #1.png");
+  }
+  assert.equal(run(["storage","connect-bucket"],data).status,0);
+  assert.equal(JSON.parse(run(["storage","test","Harbor"],{},"asset:403").stdout).delivery,"denied");
 });

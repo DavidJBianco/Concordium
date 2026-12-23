@@ -3,6 +3,9 @@ import Foundation
 struct Settings: Decodable {
     struct Library: Decodable {
         let campaign, bucket, prefix, provider, region: String
+        let revision, signingRegion: String
+        let endpoint, publicBaseUrl: String?
+        let forcePathStyle: Bool
         let publicUploads: Bool
 
         var providerName: String {
@@ -34,7 +37,7 @@ struct Status: Decodable {
         let forcePathStyle, objectPublicRead: Bool?
     }
     struct Bridge: Decodable {
-        let id, name, storageState, campaign: String?
+        let id, name, storageState, campaign, campaignHint: String?
         let library: Library?
         let pending: Device?
         let paired: [Device]?

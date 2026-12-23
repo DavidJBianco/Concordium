@@ -6,7 +6,7 @@ import { CampaignWorkspace } from "./campaign-files.js";
 import { checkout, configFile, httpToken, privateDirectory, profileDirectory,
   openWorkspace, setup } from "./profile.js";
 import { cli, environmentId, loadBundle } from "./environment.js";
-import { claimEndpoint, localEndpoint } from "./local.js";
+import { claimEndpoint, localEndpoint, uploadMatch } from "./local.js";
 import { idleMilliseconds } from "./idle.js";
 import { requestServer } from "./stdio.js";
 
@@ -27,6 +27,11 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   pair | forget                        Read a pending ID and code, or a saved ID, as JSON from stdin
   status | stop                        Inspect or stop this environment's server
   storage test-bucket|connect-bucket  Check or save S3-compatible settings from standard input
+  storage match-uploads              Match only the paired world's new upload setting
+  storage check-files|publish-file   Review a page or publish one reviewed asset
+  storage fix-files                  Repair one batch in the confirmed bucket or folder
+  storage remove-bucket              Remove one reviewed mapping from standard input
+  storage campaigns [NAME]           List campaign folders or create one and list folders
   storage test-spaces                  Test unsaved details from JSON on standard input
   storage connect-spaces               Recheck and save a bucket from JSON on standard input
   storage test CAMPAIGN                Test a saved bucket without changing it
@@ -123,7 +128,12 @@ async function main() {
     return;
   }
   if (command === "storage") {
-    if (["test-spaces", "connect-spaces", "test-bucket", "connect-bucket"].includes(args[0]) && args.length === 1) {
+    if (args[0] === "campaigns" && args.length <= 2) {
+      const { campaignFolders } = await import("./workspace-admin.js");
+      console.log(JSON.stringify(await campaignFolders(profile, args[1])));
+      return;
+    }
+    if (["test-spaces", "connect-spaces", "test-bucket", "connect-bucket", "remove-bucket", "match-uploads", "check-files", "publish-file", "fix-files"].includes(args[0]) && args.length === 1) {
       if (process.stdin.isTTY) throw new Error("Use Storage in the companion to enter your key privately.");
       let input = "";
       process.stdin.setEncoding("utf8");
@@ -131,7 +141,17 @@ async function main() {
         input += chunk;
         if (input.length > 4096) throw new Error("Invalid storage settings.");
       }
-      const { connectSpaces, connectBucket } = await import("./storage-admin.js");
+      if (args[0] === "match-uploads") {
+        const match = uploadMatch.parse(JSON.parse(input));
+        return requestServer(await localEndpoint(), profile, { command: "match-uploads", match, version: 1, environment }, []);
+      }
+      if (["check-files", "publish-file", "fix-files"].includes(args[0])) {
+        const { checkFiles, publishFile, fixFiles } = await import("./file-access.js");
+        const action = args[0] === "fix-files" ? fixFiles : args[0] === "check-files" ? checkFiles : publishFile;
+        console.log(JSON.stringify(await action(profile, JSON.parse(input))));
+        return;
+      }
+      const { connectSpaces, connectBucket, removeBucket } = await import("./storage-admin.js");
       if (args[0] === "test-bucket") {
         console.log(JSON.stringify(await connectBucket(profile, JSON.parse(input), false)));
         return;
@@ -142,7 +162,12 @@ async function main() {
       }
       const lock = await claimEndpoint(await localEndpoint());
       if (!lock) throw new Error("Stop the active Concordium server before changing settings.");
-      try { console.log(JSON.stringify(args[0] === "connect-bucket" ? await connectBucket(profile, JSON.parse(input), true) : await connectSpaces(profile, JSON.parse(input)))); }
+      try {
+        const data = JSON.parse(input);
+        const result = args[0] === "remove-bucket" ? await removeBucket(profile, data) :
+          args[0] === "connect-bucket" ? await connectBucket(profile, data, true) : await connectSpaces(profile, data);
+        console.log(JSON.stringify(result));
+      }
       finally { lock.close(); }
       return;
     }

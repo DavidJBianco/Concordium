@@ -113,6 +113,8 @@ enum Notice {
         switch action {
         case "pair", "forget": return "Request expired. Check Paired Worlds and try again."
         case "storage":
+            if reason.contains("eexist") { return "That campaign folder already exists. Select it from the list." }
+            if reason.contains("directory or file name") { return "Choose a campaign name without slashes." }
             if reason.contains("already has storage") { return "This campaign already has storage. Choose a different campaign." }
             if reason.contains("separate buckets") { return "Another campaign already uses this bucket." }
             if reason.contains("public listing") { return "Anyone can list these files. Restrict file listing in your bucket settings." }
@@ -129,7 +131,7 @@ enum Notice {
             if reason.contains("bucket") { return "Enter the bucket name without the web address." }
             if reason.contains("region") { return "Enter the region code." }
             if reason.contains("accesskey") { return "Copy both parts of the limited key from your storage provider." }
-            return "Couldn’t add storage. Check your details and try again."
+            return "Couldn’t update storage. Check your details and try again."
         case "workspace":
             if reason.contains("eexist") { return "That folder already exists. Choose a new name." }
             if reason.contains("cannot move") { return "Can’t move linked files. Choose a different folder." }

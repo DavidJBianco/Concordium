@@ -27,7 +27,7 @@ import { s3Client, Bucket } from "./asset-store.js";
 import { s3Config, publicRoot, type S3Config } from "./storage-config.js";
 import { validateConfig, segment } from "./campaign-paths.js";
 import { unsigned, allowed, verifyListing, type Observation } from "./bucket-check.js";
-import { prepareLibrary } from "./workspace-admin.js";
+import { campaignName, prepareLibrary, reviewedLibrary } from "./workspace-admin.js";
 
 const request = z.strictObject({
   campaign: z.string(),
@@ -99,21 +99,41 @@ const bucketConnection = z.strictObject({
     bucket: s3Config.shape.bucket, region: s3Config.shape.region,
     prefix: s3Config.shape.prefix, endpoint: s3Config.shape.endpoint,
     publicBaseUrl: s3Config.shape.publicBaseUrl,
-    accessKeyId: z.string().trim().min(1).max(256).regex(/^\S+$/),
-    secretAccessKey: z.string().trim().min(1).max(512).regex(/^\S+$/),
+    accessKeyId: z.string().trim().max(256).regex(/^\S*$/),
+    secretAccessKey: z.string().trim().max(512).regex(/^\S*$/),
+    revision: z.string().length(64).optional(),
+    confirmedEndpoint: z.string().optional(),
+    newOnly: z.boolean().optional(),
     publicUploads: z.boolean(), forcePathStyle: z.boolean().default(false)
 });
+export async function removeBucket(profile: string, input: unknown) {
+  const { campaign, revision } = bucketConnection.pick({ campaign: true, revision: true }).required().parse(input);
+  const edit = await reviewedLibrary(profile, campaign, revision);
+  await edit.prepare()();
+  return { campaign, removed: true };
+}
+
 export async function connectBucket(profile: string, input: unknown, save: boolean) {
-  const { campaign: name, publicUploads, ...details } = bucketConnection.parse(input);
-  if (details.accessKeyId === details.secretAccessKey) throw new Error("Duplicate accessKey fields.");
-  const campaign = segment(name);
-  if (["__proto__", "constructor", "prototype"].includes(campaign)) throw new Error("Invalid campaign");
+  const { campaign: name, publicUploads, revision, confirmedEndpoint, newOnly, ...details } = bucketConnection.parse(input);
+  const campaign = campaignName(name);
   if (details.endpoint && new URL(details.endpoint).pathname !== "/") throw new Error("Invalid service address");
-  const library = s3Config.parse({ ...details, provider: "s3", objectPublicRead: publicUploads });
-  const commit = await prepareLibrary(profile, campaign, library, true);
-  await verifyListing(library);
+  const edit = revision ? await reviewedLibrary(profile, campaign, revision) : undefined;
+  const old = edit?.old;
+  const endpoint = (c: typeof details | S3Config) => new URL(c.endpoint ?? "https://s3." + c.region + ".amazonaws.com").origin;
+  if (old && (!details.accessKeyId || !details.secretAccessKey) && endpoint(old) !== endpoint(details)
+      && confirmedEndpoint !== endpoint(details)) throw new Error("Confirm the new service address before using saved keys.");
+  const library = s3Config.parse({
+    ...details, provider: "s3", objectPublicRead: publicUploads,
+    accessKeyId: details.accessKeyId || old?.accessKeyId,
+    secretAccessKey: details.secretAccessKey || old?.secretAccessKey,
+    warnBytes: old?.warnBytes, maxBytes: old?.maxBytes, expectedVersioning: old?.expectedVersioning,
+    expectedPublicRead: publicUploads && old?.objectPublicRead === false ? true : old?.expectedPublicRead,
+  });
+  if (library.accessKeyId === library.secretAccessKey) throw new Error("Duplicate accessKey fields.");
+  const commit = edit ? edit.prepare(library) : await prepareLibrary(profile, campaign, library, !newOnly);
+  const sample = await verifyListing(library, !save);
   if (save) await commit();
-  return { campaign, bucket: details.bucket, authenticatedList: true, anonymousListDenied: true };
+  return { campaign, bucket: details.bucket, authenticatedList: true, anonymousListDenied: true, ...sample };
 }
 
 // Guided setup uses only a bucket key. Never accept a user-supplied host,
@@ -236,8 +256,8 @@ export async function main([mode, configFile, requestFile]: string[]) {
     const c = existing.storage[segment(requestFile)];
     if (c?.provider !== "s3") throw new Error("Choose an S3 campaign");
     if (mode === "test") {
-      await verifyListing(c);
-      console.log(JSON.stringify({ authenticatedList: true, anonymousListDenied: true }));
+      const sample = await verifyListing(c, true);
+      console.log(JSON.stringify({ authenticatedList: true, anonymousListDenied: true, ...sample }));
       return;
     }
     console.log(JSON.stringify(await check(c, mode === "check-write")));

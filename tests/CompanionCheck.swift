@@ -27,15 +27,56 @@ import SwiftUI
             let saved = model.settings!.libraries[0]
             precondition(saved.campaign == form.campaign && saved.bucket == form.bucket && saved.region == "nyc3")
             precondition(saved.providerName == "DigitalOcean Spaces" && !saved.publicUploads)
-            _ = try await cli.run(["storage", "test", saved.campaign])
+            let result = try await cli.run(["storage", "test", saved.campaign])
+            let delivery = try JSONDecoder().decode(BucketTest.self, from: result)
+            precondition(delivery.delivery == "not tested")
+            var edit = BucketConnection.saved(saved)
+            precondition(edit.problem == nil && edit.region == "us-east-1")
+            precondition(edit.accessKeyId.isEmpty && edit.secretAccessKey.isEmpty)
+            precondition(!edit.needsConfirmation(saved))
+            edit.endpoint = "https://different.example"
+            precondition(edit.needsConfirmation(saved))
+            edit.endpoint = saved.endpoint
+            edit.publicUploads = true
+            precondition(edit.differences(from: .saved(saved)).map(\.0) == ["New uploads"])
+            let world = BucketDraft(device: "one", form: edit)
+            precondition(world.currentLibrary([saved], hint: nil)?.revision == saved.revision)
+            var different = world
+            different.form.campaign = ""
+            different.form.bucket = "elsewhere"
+            precondition(different.currentLibrary([saved], hint: nil) == nil)
+            precondition(different.currentLibrary([saved], hint: saved.campaign)?.campaign == saved.campaign)
+            let denied = BucketTest(delivery: "denied", sampleFile: "map #1.webp")
+            precondition(denied.message.contains("map #1.webp"))
+            let editInput = try JSONEncoder().encode(edit)
+            _ = try await cli.run(["storage", "test-bucket"], input: editInput)
+            await model.update(["storage", "connect-bucket"], success: "Saved", input: editInput)
+            let updated = model.settings!.libraries[0]
+            precondition(updated.publicUploads && updated.revision != saved.revision, model.failure)
+            let repair = FileAccessRepair(updated, scope: .bucket)
+            await repair.run(cli)
+            precondition(repair.finished && repair.checked == 63 && repair.fixed == 62 && repair.alreadyPublic == 1, repair.interruption)
+            precondition(repair.issues.isEmpty && repair.interruption.isEmpty)
+            let cancelled = FileAccessRepair(updated, scope: .bucket)
+            cancelled.stopping = true
+            await cancelled.run(cli)
+            precondition(cancelled.finished && cancelled.checked == 0 && !cancelled.interruption.isEmpty)
             if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
                 _ = NSApplication.shared
+                try await preview(RepairProgress(cli: cli, job: repair), width: 530, height: 300, output: output + ".repair.png")
+                let paired = #"{"running":true,"build":"test","bridge":{"connected":true,"id":"one","world":"harbor","serverVersion":"test","storageState":"missing","library":{"provider":"s3","bucket":"test-harbor","region":"us-east-1","endpoint":"https://nyc3.digitaloceanspaces.com","objectPublicRead":false}}}"#
+                model.status = try JSONDecoder().decode(Status.self, from: Data(paired.utf8))
                 try await preview(VStack(alignment: .leading, spacing: 16) {
                     StorageView(model: model, info: model.settings!)
-                }.padding(22), width: 640, height: 460, output: output + ".summary.png")
+                }.padding(22), width: 600, height: 620, output: output + ".summary.png")
                 for scheme in [ColorScheme.light, .dark] {
+                    let confirmation = RepairConfirmation(bucket: updated.bucket, folder: scheme == .dark ? "harbor-adventures" : "") { _ in
+                        preconditionFailure("Opening the confirmation must never start a repair")
+                    }
+                    try await preview(confirmation.environment(\.colorScheme, scheme), width: 510, height: scheme == .dark ? 370 : 310,
+                                      output: output + (scheme == .light ? ".confirm.png" : ".confirm-dark.png"))
                     let sample = VStack(alignment: .leading, spacing: 14) {
-                        BucketSummary(cli: cli, library: saved, feedback: .testPassed)
+                        BucketSummary(cli: cli, library: saved, edit: {}, remove: {}) { EmptyView() }
                         FeedbackLabel(.warning, "Stop the server to save.")
                         FeedbackLabel(.error, "Check that the key has access to this bucket.")
                     }.padding(22).background(.background).environment(\.colorScheme, scheme)
@@ -43,12 +84,14 @@ import SwiftUI
                                       output: output + (scheme == .light ? ".feedback.png" : ".feedback-dark.png"))
                 }
             }
-            print("Companion tested an unsaved bucket, saved it and retested the summary with simulated Spaces.")
+            let removal = try JSONEncoder().encode(["campaign": saved.campaign, "revision": updated.revision])
+            await model.update(["storage", "remove-bucket"], input: removal)
+            precondition(model.settings!.libraries.isEmpty, model.failure)
+            print("Companion tested, saved, retested, edited and removed a simulated Spaces connection.")
             return
         }
         precondition(BriefFeedback.copy(true).kind == .success && BriefFeedback.copy(false).kind == .error)
-        precondition(BriefFeedback.testPassed.kind == .success && BriefFeedback.testPassed.message == "Test successful")
-        precondition(BriefFeedback.testPassed.id != BriefFeedback.testPassed.id)
+        precondition(BriefFeedback.copy(true).id != BriefFeedback.copy(true).id)
         precondition(Set(FeedbackKind.allCases.map(\.symbol)).count == 3)
         for scheme in [ColorScheme.light, .dark] {
             precondition(Set(FeedbackKind.allCases.map { $0.color(in: scheme) }).count == 3)
@@ -196,6 +239,10 @@ import SwiftUI
         model.status = try liveStatus(#""connected":true,"library":{"provider":"s3","region":"test-1","bucket":"harbor"},"storageState":"missing""#)
         precondition(model.status?.bridge?.library?.bucket == "harbor")
         precondition(model.status?.bridge?.storageState == "missing")
+        precondition(BucketConnection.usesPolicy(nil))
+        precondition(BucketConnection.usesPolicy("https://s3.us-east-1.amazonaws.com"))
+        precondition(!BucketConnection.usesPolicy("https://nyc3.digitaloceanspaces.com"))
+        precondition(!BucketConnection.usesPolicy("https://objects.example"))
         var shared = BucketConnection()
         shared.bucket = "harbor"
         shared.region = "test-1"
@@ -261,7 +308,7 @@ import SwiftUI
             try await preview(HelpView(model: model).padding(22), width: 600, height: 500, output: output + ".help.png")
             try await preview(VStack(alignment: .leading, spacing: 16) {
                 StorageView(model: model, info: model.settings!)
-            }.padding(22), width: 640, height: 500, output: output + ".storage.png")
+            }.padding(22), width: 640, height: 680, output: output + ".storage.png")
             try await preview(SpacesHelp(origin: model.settings!.origin).padding(22),
                               width: 640, height: 530, output: output + ".spaces.png")
             model.appearance = .dark
@@ -276,12 +323,15 @@ import SwiftUI
         precondition(!model.holding && model.editable)
         model.autoStart = true
         for iteration in 1...2 {
+            precondition(model.canStart)
             model.start()
+            precondition(!model.canStart)
             for _ in 1...30 {
                 await model.refresh()
                 if model.status?.activity?["companion"] == 1 { break }
                 try await Task.sleep(for: .milliseconds(100))
             }
+            precondition(!model.canStart)
             precondition(model.running && model.holding && model.status?.idleTimeoutMs == 30000, model.failure)
             precondition(model.status?.build == model.settings?.build)
             precondition(model.serverStatus == ConnectionStatus("Server running", .success))
@@ -301,7 +351,7 @@ import SwiftUI
                 precondition(model.running && model.status?.idleShutdownAt != nil)
             }
             await model.stop()
-            precondition(model.status?.running == false && model.failure.isEmpty, model.failure)
+            precondition(model.status?.running == false && model.failure.isEmpty && model.canStart, model.failure)
         }
         print("Companion launch and appearance preferences, About metadata, settings, start, release, idle countdown, stop and restart passed.")
     }

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { handshakeTimeout, mismatch, protocol, problems } from "../shared/bridge-protocol.js";
 import { binding, challenge, type Channel } from "../shared/pairing-wire.js";
 import { device, type pairs } from "./pairs.js";
+import { reviewedLibrary, revision } from "./workspace-admin.js";
+import type { uploadMatch } from "./local.js";
 import { verifyListing } from "./bucket-check.js";
 import { sharedLibrary, matchesLibrary, type StorageConfig } from "./storage-config.js";
 import type { FoundryBridge } from "./foundry-bridge.js";
@@ -24,6 +26,34 @@ export class Negotiation {
 
   constructor(private bridge: FoundryBridge, readonly environment: string,
     readonly version: string, private idle: IdleShutdown, private store: Awaited<ReturnType<typeof pairs>>, private storage: Record<string, StorageConfig>) {}
+
+  private matching = false;
+  async matchUploads(profile: string, request: z.infer<typeof uploadMatch>) {
+    const { campaign, device, publicUploads } = request;
+    const required = this.bridge.library, session = this.bridge.session;
+    const current = () => this.active?.id === device && this.bridge.session === session &&
+      this.bridge.library === required && this.bridge.storageState === "missing";
+    const old = this.storage[campaign];
+    if (this.matching || !current() || required?.provider !== "s3" || old?.provider !== "s3" ||
+        required.objectPublicRead !== publicUploads || old.objectPublicRead === publicUploads ||
+        revision(campaign, old) !== request.revision) throw new Error("Settings changed.");
+    // Never copy a destination or credentials from the connected world.
+    const next = { ...old, objectPublicRead: publicUploads };
+    if (publicUploads && next.expectedPublicRead === false) next.expectedPublicRead = true;
+    if (!matchesLibrary(required, next)) throw new Error("Settings changed.");
+    this.matching = true;
+    try {
+      const edit = await reviewedLibrary(profile, campaign, request.revision);
+      const commit = edit.prepare(next);
+      await verifyListing(next);
+      await commit(current);
+      this.storage[campaign] = next;
+      if (current()) {
+        this.bridge.campaign = campaign;
+        this.bridge.storageState = "ready";
+      }
+    } finally { this.matching = false; }
+  }
 
   status() {
     return { protocol, serverVersion: this.version, environment: this.environment,

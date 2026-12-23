@@ -34,10 +34,14 @@ export async function claimEndpoint(endpoint: string) {
   }
 }
 
+export const uploadMatch = z.strictObject({
+  device: z.uuid(), campaign: z.string().min(1).max(255), revision: z.string().length(64), publicUploads: z.boolean()
+});
 export const requestSchema = z.strictObject({
   version: z.literal(1),
   environment: z.string(),
-  command: z.enum(["stdio", "keep-alive", "status", "stop", "pair", "forget"]),
+  command: z.enum(["stdio", "keep-alive", "status", "stop", "pair", "forget", "match-uploads"]),
+  match: uploadMatch.optional(),
   id: z.uuid().optional(),
   code: z.string().regex(/^\d{6}$/).optional(),
   build: z.string().optional(),
@@ -50,11 +54,11 @@ export const requestSchema = z.strictObject({
 export type LocalRequest = z.infer<typeof requestSchema>;
 
 // Exchange one bounded control line before either side sends MCP data.
-export function readControl(socket: Socket): Promise<unknown> {
+export function readControl(socket: Socket, timeout = 5000): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const line: Buffer[] = [];
     let length = 0;
-    const timer = setTimeout(() => finish(new Error("Local server handshake timed out.")), 5000);
+    const timer = setTimeout(() => finish(new Error("Local server handshake timed out.")), timeout);
     function finish(error?: Error) {
       clearTimeout(timer);
       socket.off("data", data);

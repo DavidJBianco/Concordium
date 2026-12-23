@@ -2,13 +2,43 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { discoverStorage, selectedBucket, verifyFolder } from "../dist/module/native-storage.js";
-import { startNative, connectGM, control } from "./helpers/native.mjs";
+import { discoverStorage, selectedBucket, verifyFolder, uploadDefault } from "../dist/module/native-storage.js";
+import { startNative, connectGM, control, origin, cli } from "./helpers/native.mjs";
+
+test("new buckets use provider defaults and reopening preserves earlier choices", () => {
+  const spaces = "https://nyc3.digitaloceanspaces.com", aws = "https://s3.us-east-1.amazonaws.com";
+  assert.equal(uploadDefault(spaces), true);
+  assert.equal(uploadDefault("https://storage.example"), true);
+  assert.equal(uploadDefault(aws), false);
+  assert.equal(uploadDefault(spaces, {objectPublicRead:false}), false);
+  assert.equal(uploadDefault(spaces, {}), false);
+  assert.equal(uploadDefault(aws, {objectPublicRead:true}), true);
+});
+
+test("a unique target suggests a campaign without granting storage access", async t => {
+  const profile = await mkdtemp(path.join(tmpdir(), "concordium-target-folder-"));
+  t.after(() => rm(profile, {recursive:true,force:true}));
+  const campaignRoot = profile + "-campaigns";
+  await mkdir(campaignRoot);
+  t.after(() => rm(campaignRoot, {recursive:true,force:true}));
+  const targets = {
+    play: { origin, world: "test-world", campaign: "Harbor" },
+    other: { origin: "https://elsewhere.example", world: "test-world", campaign: "Other" }
+  };
+  await writeFile(path.join(profile, "config.json"), JSON.stringify({ campaignRoot, targets }), {mode:0o600});
+  const local = await startNative(t, {profile,http:false});
+  const peer = await connectGM(local.address, {}, {provider:"s3",bucket:"harbor",region:"us-east-1"});
+  t.after(() => peer.terminate());
+  const { bridge } = await control(local.address,"status");
+  assert.equal(bridge.campaignHint, "Harbor");
+  assert.equal(bridge.campaign, undefined);
+  assert.equal(bridge.storageState, "missing");
+});
 
 const files = {storages: ["data","public","s3"], s3: {
   endpoint: {protocol:"https:", host:"objects.example:8443", href:"do not copy"},
@@ -70,7 +100,7 @@ test("two paired GM servers share one S3 folder through stdio with independent k
     const profile = path.join(root,accessKeyId), campaignRoot = profile+"-files";
     await mkdir(profile,{mode:0o700});
     await mkdir(path.join(campaignRoot,campaign),{recursive:true});
-    const storage = {[campaign]:{...library,accessKeyId,secretAccessKey}};
+    const storage = {[campaign]:{...library,accessKeyId,secretAccessKey,objectPublicRead:accessKeyId === "first"}};
     await writeFile(path.join(profile,"config.json"),JSON.stringify({campaignRoot,storage}),{mode:0o600});
     const local = await startNative(t,{profile,http:false});
     const peer = await connectGM(local.address,{user:accessKeyId},library);
@@ -82,6 +112,25 @@ test("two paired GM servers share one S3 folder through stdio with independent k
       peer.send(JSON.stringify({id,result:{data}}));
     });
     const client = await local.connect(campaign);
+    if (accessKeyId === "first") {
+      const before = await control(local.address,"status");
+      assert.equal(before.bridge.storageState,"missing");
+      const { libraries } = await control(local.address,"settings");
+      const input = {device:before.bridge.id, campaign, revision:libraries[0].revision, publicUploads:false};
+      const match = (payload) => spawnSync(process.execPath,[cli,"storage","match-uploads","--profile",profile],
+        {env:local.env,input:JSON.stringify(payload),encoding:"utf8",timeout:10000});
+      for (const invalid of [{revision:"a".repeat(64)},{device:crypto.randomUUID()},{publicUploads:true}])
+        assert.equal(match({...input,...invalid}).status,1);
+      const result = match(input);
+      assert.equal(result.status,0,result.stderr);
+      const after = await control(local.address,"status");
+      assert.equal(after.pid,before.pid);
+      assert.equal(after.bridge.id,before.bridge.id);
+      assert.equal(after.bridge.storageState,"ready");
+      const persisted = JSON.parse(await readFile(path.join(profile,"config.json")));
+      assert.deepEqual(persisted.storage[campaign],{...storage[campaign],objectPublicRead:false});
+      assert.equal(match(input).status,1);
+    }
     for (let attempt=0;attempt<20;attempt++) {
       const status = await control(local.address,"status");
       assert(!JSON.stringify(status).includes(secretAccessKey));

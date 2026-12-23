@@ -44,6 +44,7 @@ struct ConnectionStatus: Equatable {
     var running: Bool { status?.running == true }
     var editable: Bool { !running && !holding && !busy && status != nil }
     var changed: Bool { settings.map { preferences != Preferences($0) } ?? false }
+    var canStart: Bool { editable && !preferences.address.isEmpty && !changed }
     var serverStatus: ConnectionStatus {
         guard let status else {
             return statusFailed ? ConnectionStatus("Server unavailable", .error) : ConnectionStatus("Checking server…")
