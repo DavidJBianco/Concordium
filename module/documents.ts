@@ -32,6 +32,7 @@ interface Encounter extends Doc {
   rollInitiative(ids: string[]): Promise<Doc>;
   startCombat(): Promise<Doc>;
   nextTurn(): Promise<Doc>;
+  endCombat(): Promise<Doc>;
   previousTurn(): Promise<Doc>;
 }
 interface Table extends Doc {
@@ -241,8 +242,8 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
     case "describe_capabilities":
       return { data: { world: game.world.id, bridgeProtocol: protocol, moduleVersion: version, bridgeFeatures: features, foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
         regionShapeTypes, regionBehaviorTypes: ["teleportToken"],
-        assetProtocol: 1, assetInventory: true, actions: ["create_image_page", "import_dungeon_alchemist_map", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
-          "post_chat", "roll_dice", ...(game.system.id === "dnd5e" ? ["roll_actor_check", "set_actor_hp"] : []), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", ...(game.system.id === "dnd5e" ? ["apply_actor_damage"] : []), "switch_scene", "control_playlist"] } };
+        assetProtocol: 1, assetInventory: true, actions: ["clone_scene", "inspect_token_selection", "set_token_selection", "combat.end", "create_image_page", "import_dungeon_alchemist_map", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
+          "post_chat", "roll_dice", ...(game.system.id === "dnd5e" ? ["roll_actor_check", "set_actor_hp", "use_activity"] : []), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", ...(game.system.id === "dnd5e" ? ["apply_actor_damage"] : []), "switch_scene", "control_playlist"] } };
     case "describe_document_type":
       return { data: describe(command.type) };
     case "get_document_ownership":
@@ -371,6 +372,16 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
       const doc = resolve(command.combatUuid);
       if (doc.documentName !== "Combat") throw new Error("Select a Combat UUID.");
       const combat = doc as Encounter;
+      if (command.name === "combat.end") {
+        if (command.combatantIds) throw new Error("End combat takes only an encounter UUID.");
+        try {
+          await combat.endCombat();
+          const saved = game.collections.get("Combat")?.get(combat.id);
+          return { data: { uuid: combat.uuid, status: saved ? "still_present" : "ended" } };
+        } catch {
+          return { data: { uuid: combat.uuid, status: "unknown", message: "Inspect the tracker before retrying." } };
+        }
+      }
       if (!combat.turns.length) throw new Error("Add combatants first.");
       if (command.name === "combat.roll_initiative") {
         const ids = command.combatantIds ?? combat.turns.filter(t => t.initiative === null).map(t => t.id);

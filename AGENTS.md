@@ -4,7 +4,9 @@ Concordium helps a GM prepare and run a game through an open Foundry VTT browser
 
 ## Start of session
 
-Check the working tree and preserve existing edits. Read the relevant workflow and tests before changing behavior. Use the [README](README.md) for setup, build commands, and worked examples. Check the [module manifest](module/module.json) for supported Foundry versions. Before live work, call `describe_capabilities` to identify the connected world and game system.
+Check the working tree and preserve existing edits. Read the [development roadmap](docs/roadmap.md) for the current priority, completed work and deferred items. When asked to continue, pick up the next unchecked item in the active work unless the user directs otherwise.
+
+Read the relevant workflow and tests before changing behavior. Use the [README](README.md) for GM setup and worked examples, and the [development checks](docs/desktop-checks.md#build-and-test) for build and test commands. Check the [module manifest](module/module.json) for supported Foundry versions. Before live work, call `describe_capabilities` to identify the connected world and game system.
 
 ## Choose the right tool
 
@@ -32,4 +34,6 @@ For player-visible behavior, check a player client when available and report whi
 
 ## Finish and hand off
 
-Update the README when a public workflow changes. Report what the GM can now do, what you verified, and any remaining limits. Specify whether you changed source, built a package, or installed and exercised that build. Keep session progress, local paths, fixture IDs, and tool counts out of these standing instructions.
+Update the [roadmap](docs/roadmap.md) when work advances. Record verification, remaining limits and the next step there. Keep the README user-facing and update it when a public workflow changes. Keep development plans and test records in `docs/`.
+
+Report what the GM can now do, what you verified, and any remaining limits. Specify whether you changed source, built a package, or installed and exercised that build. Keep session progress, local paths, fixture IDs, and tool counts out of these standing instructions.

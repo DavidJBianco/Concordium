@@ -41,9 +41,9 @@ The first launch opens **General Settings**. Turn on **Start with the window clo
 
    For manual setup, **File to edit**, **Settings** and **Test question** stay visible and copyable. Keep the absolute command and all arguments, including `--environment`. After manual edits, use the refresh button to check your settings.
    - [ChatGPT desktop and Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=app) share `~/.codex/config.toml` by default. Open the file shown in **AI Apps** in a text editor. Add the settings at the end or replace the existing `[mcp_servers.concordium]` section. Alternatively, use **Settings → MCP servers → Add server** in ChatGPT. Name it `concordium`, select STDIO and enter the command and individual arguments. Restart ChatGPT.
-   - In [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers), use **Settings → Developer → Edit Config** to open `~/Library/Application Support/Claude/claude_desktop_config.json`. Paste the full settings into an empty file. Otherwise, add or update `concordium` under `mcpServers`, preserving the other entries. Quit and reopen Claude. [Local Code sessions](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app) can load this entry too.
+   - In Claude Desktop, use **Settings → Developer → Edit Config** to open `~/Library/Application Support/Claude/claude_desktop_config.json`. Paste the full settings into an empty file. Otherwise, add or update `concordium` under `mcpServers`, preserving the other entries. Quit and reopen Claude. [Local Code sessions](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app) can load this entry too.
 4. Use **Paired Worlds** to approve your browser. If the world uses S3, open **Storage** to [connect your own key](#use-s3-for-a-campaign).
-5. Open **Help & Troubleshooting** for setup, updates and connection fixes. **Open Server Log** opens the log file for this profile once the server has started from the companion or an AI app. Expand **Technical details** for the CLI, skills, profile, protocol and connections. **About Concordium** shows version, compatibility, copyright and the MIT license. See the [desktop verification record](docs/desktop-checks.md) for tested modes and remaining checks.
+5. Open **Help & Troubleshooting** for setup, updates and connection fixes. **Open Server Log** opens the log file for this profile once the server has started from the companion or an AI app. Expand **Technical details** for the CLI, skills, profile, protocol and connections. **About Concordium** shows version, compatibility, copyright and the MIT license.
 
 For CLI-only setup, the equivalent is
 
@@ -115,13 +115,13 @@ Your AI app can read these five guides before you connect to Foundry. No separat
 
 | Guide | Use it for |
 | --- | --- |
-| [Setup](skills/concordium-setup/SKILL.md) | Starting or adopting a world, pairing a GM browser and assessing existing content |
-| [Content Management](skills/concordium-content/SKILL.md) | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
-| [Maps, Media & Handouts](skills/concordium-delivery/SKILL.md) | Maps, handouts, player access, scene activation and audio |
-| [Combat & Gameplay](skills/concordium-combat/SKILL.md) | Initiative, checks, HP, conditions, token placement and scene transitions |
-| [Storage, Backup & Recovery](skills/concordium-storage/SKILL.md) | Shared libraries, asset changes, S3 setup, backups and recovery |
+| **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
+| **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
+| **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
+| **Combat & Gameplay** | Initiative, checks, HP, conditions, token placement and scene transitions |
+| **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
 
-The server asks the client to call the read-only `get_skill` tool for each relevant guide. The example above uses `setup` and `content`. The other IDs are `delivery`, `combat` and `storage`. The same files are available as MCP resources under `concordium://skills/`. Guide reads leave your world and campaign files alone. [Automatic selection varies by client](docs/desktop-checks.md#automatic-guide-selection).
+Your AI app can use several guides together. The example above uses Setup and Content Management. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
 
 The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Concordium cannot yet send character-specific native roll prompts.
 
@@ -149,7 +149,7 @@ The delivery guide recommends lasting access for all campaign players unless you
 
 Find the journal or page UUID with `find_documents`, then call `list_handout_recipients` with that `handoutUuid`. It returns connected players, their IDs, and whether each can already observe the handout. Pass the UUID and your selected `userIds` to `show_handout`. Use a page UUID to reveal one clue from a larger journal.
 
-By default, every selected player must already have Observer access. To reveal a private clue, set `temporaryReveal: true`. Foundry opens the handout on the selected clients and preserves the saved ownership settings. The response confirms Foundry accepted the request. [Foundry v14 Journal.show](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.Journal.html#show)
+By default, every selected player must already have Observer access. To reveal a private clue, set `temporaryReveal: true`. Foundry opens the handout on the selected clients and preserves the saved ownership settings. The response confirms Foundry accepted the request.
 
 ## Prepare a scene and run an encounter
 
@@ -202,17 +202,47 @@ For example, stage three placements with the same `actorUuid`, distinct coordina
 
 ## Run a combat round
 
+Module 0.7.0 and the matching server add native combat controls. Check `describe_capabilities` for `native_play`. The combat guide prefers native activities and keeps manual rolls available for unsupported steps.
+
+**Choose the creature.** Ask “What spell slots does Mara have left?” Pass `{"name":"Mara"}` to `inspect_actor` for a unique world actor, even off the map. If names repeat, use `find_documents` and pass the chosen `subjectUuid`. For a specific creature on the map, pass its Token UUID so you see its own items, HP, effects and slots. Linked copies share actor state.
+
+**Inspect the sheet.** D&D5e summaries include slot pools, defenses, resources, uses and recovery, item activities, attack options and spell details. For more, request `detail` of `system`, `effects` or `item` (with an owned `itemUuid`). Large results return JSON fragments. Repeat with `offset` set to `nextOffset` until it is null and join the fragments. These reads can include GM notes. They cover document data and selected calculated values. Module flags, custom panels and values calculated only by the sheet UI may be missing.
+
+**Read a saving throw.** With module 0.7.1, look for `structured_saves` in `describe_capabilities`. Ask “Which save does Ice Knife require, and what happens on a success?” In the Shard Explosion activity, `save.abilities` lists the defender’s choices and `save.dc` gives the current difficulty. For a wizard, the DC can come from Intelligence while the target rolls Dexterity. `save.dcCalculation` and `save.dcAbility` describe how the source sets the DC. Fixed and custom DCs use `formula` with `dcFormula`. On older modules, check the item detail or native card before using a text label.
+
+The explosion's `damageOnSuccess` of `none` means a successful save avoids the cold damage. The piercing damage from a hit still counts. Other activities can specify `half` or `full`. Check the activity’s damage parts and each effect’s `onSave` setting separately. An activity with no damage parts can still have a default damage setting.
+
+Use the native save card for activity-specific bonuses and linked results. A separate `roll_actor_check` with `kind: "save"` rolls the chosen ability on the defender. It does not apply the activity’s `rollBonus`, record a result on its card or resolve effects. Use Foundry’s dedicated controls for concentration and death saves.
+
+Wait for the linked saves before applying damage. **Check effects separately.** On D&D5e 6.1.2, Hold Person can leave everyone checked even after a successful save. In Targeted mode, uncheck successful defenders on the spell card itself before applying paralysis. Changing the GM’s canvas targets leaves those checkmarks in place.
+
+**Choose targets.** `inspect_token_selection` distinguishes selected tokens from targets on the GM canvas. `set_token_selection` takes the viewed `sceneUuid`, a `kind` of `selected` or `targeted` and the complete list of `tokenUuids`. An empty list clears that set. Use the token layer for selection. Foundry broadcasts changes to targets, even temporary ones. Check for hidden creatures before targeting.
+
+**Use an item.** For “Have Mara cast the spell using a third-level slot on my current target”, inspect the exact token first. Call `use_activity` with its `subjectUuid`, the spell's `itemUuid`, the chosen `activityId` and `spellSlot` such as `spell3`. For a weapon, use its available `attackMode` and `ammunitionId` when applicable. Spells, consumables and features need a usable D&D5e activity. Only act for a PC with explicit authorization.
+
+- Omit `targetUuids` for current targets. An explicit list temporarily replaces them. Concordium restores prior targets when the GM has left them unchanged and the scene and tokens are still available.
+- For melee use the weapon's reach. For ranged or thrown weapons check normal and long range separately. Once you've established an advantage or disadvantage source, include `advantage: true` or `disadvantage: true` on the attack. The system combines these with native modifiers. Check special features, range and nearby enemies yourself.
+- With `attack_details`, read `attackRolls` for the kept d20, actual mode, critical and fumble flags, message UUID and per-target results. Use the linked usage card for damage. Its preview follows the recorded attack targets even after the GM's targets are restored. Verify recipients and any reactions before applying damage once. Cards from older builds still require particular care.
+- `mode` defaults to `auto`. Clarify missing choices in chat or use `dialog` for native configuration. Watch the GM tab for prompts, including template placement and concentration choices. The activity card and supported attack roll default to `audience: "self"`. Choose `gm` or `public` to share. This setting does not hide canvas targeting or control subsequent actions in Foundry.
+- A successful use can spend resources. Check the card for remaining rolls, saves, damage or effects. If a dialog closes, the connection drops or the result is uncertain, check chat and the actor before retrying. An attack roll can be cancelled after the item was used.
+
 Call `inspect_encounter` with a combat UUID to see turn order, initiative, HP, temporary HP, conditions and D&D5e concentration. The first inspection starts tracking changes in this GM tab. Later inspections show up to 250 changes observed during the current round.
+
+For a controlled token, `inspect_token_selection` also reports `movement.recordedCost` when Foundry has movement history. The GM can move beyond speed. Ask Concordium to check the route and flag opportunity attacks before a creature leaves reach. You can also authorize a standing choice such as “Have the guards take eligible spear attacks when enemies leave their reach.” This guidance applies when Concordium helps with a move. It does not monitor the canvas in the background.
 
 Use `set_initiative` to correct a combatant’s initiative, or `invoke_action` with `combat.previous_turn` to step back. Use `set_condition` with an actor or token UUID and a condition ID from the overview. In D&D5e, `apply_actor_damage` takes a positive amount and a damage or healing type from the overview. The system applies resistance, temporary HP and healing rules. Pass the token UUID when two unlinked tokens represent separate creatures.
 
-## Cue a scene for the table
+To finish, pass `name: "combat.end"` and the encounter's `combatUuid` to `invoke_action`. Confirm in Foundry. Concordium checks whether that encounter left the tracker and leaves the scene and tokens in place.
+
+## Duplicate or cue a scene
+
+Use `clone_scene` with a source `sceneUuid` and new `name`. Foundry duplicates the scene with embedded documents, including placed tokens. The copy starts inactive and outside scene navigation. Check inherited permissions before sharing. Existing links to actors remain in effect, so changing a linked creature can change the original actor. The response gives the new scene and token UUIDs.
 
 Use `switch_scene` with `operation: "view"` to inspect a scene or level privately as GM. When the players should move, use `operation: "activate"`. Find a `Playlist` by name and list its `PlaylistSound` children with `find_documents`. Call `control_playlist` with a playlist UUID, an optional sound UUID and `operation: "play"` or `"stop"`. To reveal a clue at the same moment, follow with `show_handout` for the intended players. Scene lighting changes use the existing document tools.
 
 ## Bridge updates
 
-The server and module have separate release numbers. Module 0.5.0 requires bridge protocol 2. Upgrade both sides together from protocol 1, restart the server and pair each GM. Development GMs can share a world module built in a different checkout. Each pairing pins its module build identity and local environment. Local CLI and skills remain bound to the selected checkout. Compatible UI fixes can ship independently. Change the protocol in [the shared contract](shared/bridge-protocol.ts) when an older peer could misinterpret an operation. Missing optional capabilities leave other operations available.
+The server and module have separate release numbers. Module 0.7.2 uses bridge protocol 2. Upgrade both sides together from protocol 1, restart the server and pair each GM. Development GMs can share a world module built in a different checkout. Each pairing pins its module build identity and local environment. Local CLI and skills remain bound to the selected checkout. Compatible UI fixes can ship independently. Missing optional capabilities leave other operations available.
 
 ### Update a development installation
 
@@ -230,27 +260,17 @@ The server and module have separate release numbers. Module 0.5.0 requires bridg
 
 Run `node dist/server/cli.js status` with the same `--profile` as the client. It reports the profile path even if the server is stopped. Check `server.log` there for background startup errors. For a stale registration, run `client-config` again in the intended checkout. For HTTP, check `--http` and the current profile’s credential. Stop the server after editing settings, then reconnect the client and GM tab. After source changes, rebuild and restart, then reinstall the module if its files changed.
 
-If the client lists tools but reports a disconnected GM, check the anvil in Foundry. Click it if it’s outlined without a ring. Each local server accepts one GM tab at a time. If the connection fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors. [Chrome local network access guide](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
-
-## Build and test
-
-See the [skill design decisions](docs/skill-decisions.md) and [implementation gap analysis](docs/skill-gaps.md) for the planned capabilities and the limits of the current tools.
-
-Run `npm run build` to compile the server and module, or `npm run package:module` to also produce `dist/concordium.zip`. For the full source suite, install `rclone` with `serve s3` on the test runner’s PATH (on macOS, `brew install rclone`), then run `npm test`. Only the disposable S3 test fixture needs this program. Tests use temporary profiles, loopback ports and simulated Foundry globals. No live game or cloud account is required. Run `npm run test:companion` on macOS to compile the SwiftUI app and exercise its settings and server lifecycle with a temporary profile. The macOS GitHub Actions workflow runs both suites.
-
-Run `npm run test:menu` in a logged-in Mac session to check menu-only launch, both anvil icons and reopening the window. A temporary app window appears during the test.
-
-On a Mac with ChatGPT and Claude Desktop installed, the optional [desktop runtime check](docs/desktop-checks.md#repeat-the-desktop-runtime-check) runs both coding clients against the compiled bridge with a simulated game. Set the two executable paths as described there and run `npm run test:desktop`. Both clients check the world and system. Claude Code also restarts the server after idle shutdown. The test uses temporary settings and a local simulated model, leaving your existing connections alone.
+If the client lists tools but reports a disconnected GM, check the anvil in Foundry. Click it if it’s outlined without a ring. Each local server accepts one GM tab at a time. If the connection fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors.
 
 ## Check a scene or roster
 
-Ask for a specific Foundry check, such as “Can the substitute player control the familiar and see through its token?” Your AI app handles session plans and recaps. The [content guide](skills/concordium-content/SKILL.md) covers permissions and the [combat guide](skills/concordium-combat/SKILL.md) covers party placement.
+Ask for a specific Foundry check, such as “Can the substitute player control the familiar and see through its token?” Your AI app handles session plans and recaps. The [built-in guides](#built-in-foundry-guides) cover permissions and party placement.
 
 `check_scene_readiness` accepts an optional `levelId` and `roster`. Each entry pairs a `userId` with a `subjectUuid` for a PC or companion. An actor UUID considers all copies in the scene. A token UUID checks exactly that copy. Set `needsControl` or `needsVision` to false for an NPC or prop when appropriate. Inspect each candidate's issues and the player's connection state. Place a missing PC or familiar with `place_actor_token` using the scene UUID, actor UUID, coordinates, optional level and a stable key. A retry with the original arguments returns that same token, including any later GM movement. A ready candidate meets the requested document checks. Confirm actual lighting and sight on a player canvas. In D&D5e, `inspect_actor` also reports effective passive scores, senses and spells with the system's preparation value and casting method.
 
 ## Manage the asset library
 
-Connect the GM module from this checkout and check `describe_capabilities` for the expected world, `assetProtocol: 1` and `assetInventory: true`. If the bridge needs an update, follow [Bridge updates](#bridge-updates). Call `asset_library` with `{"operation":"capabilities"}` to see the provider, managed root and limits. The default [Foundry FilePicker](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) uses `campaign-assets-<world-id>/` in Foundry Data. You can leave the local workspace empty. No cloud account or sync is required.
+Connect the GM module from this checkout and check `describe_capabilities` for the expected world, `assetProtocol: 1` and `assetInventory: true`. If the bridge needs an update, follow [Bridge updates](#bridge-updates). Call `asset_library` with `{"operation":"capabilities"}` to see the provider, managed root and limits. The default Foundry File Browser uses `campaign-assets-<world-id>/` in Foundry Data. You can leave the local workspace empty. No cloud account or sync is required.
 
 ### Upload a scene background
 
@@ -344,9 +364,9 @@ For Spaces, the endpoint selects the datacenter. The [JavaScript SDK](https://do
 
 Every startup loads the profile’s storage configuration alongside its campaign workspace. Restart after config changes. Specify `campaign` on calls when using multiple libraries. Direct S3 requires a paired GM and the matching world library. If the picker can access the same location, both see current objects on the next listing. There is no resync step.
 
-The [storage setup and maintenance skill](skills/concordium-storage/SKILL.md) covers provisioning, checking access and rotating keys with the native CLI. Run `node dist/server/cli.js storage check Harbor` to audit a configured library. Neither cloud CLI is required.
+The [built-in storage guide](#built-in-foundry-guides) covers provisioning, checking access and rotating keys with the native CLI. Run `node dist/server/cli.js storage check Harbor` to audit a configured library. Neither cloud CLI is required.
 
-With the GM connected, `asset_library` capabilities uses [FilePicker.browse](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) on the configured S3 bucket and prefix. `pickerAccess` reports `readable` for a successful listing, `unavailable` for a failed listing, or `unverified` without a compatible GM connection. This checks browsing only. The paired server can use its own matching S3 key even if Foundry’s picker cannot browse that bucket.
+With the GM connected, `asset_library` checks whether Foundry’s File Browser can list the configured S3 bucket and prefix. `pickerAccess` reports `readable` for a successful listing, `unavailable` for a failed listing, or `unverified` without a compatible GM connection. This checks browsing only. The paired server can use its own matching S3 key even if Foundry’s picker cannot browse that bucket.
 
 The read-only audit compares anonymous listing, a sample asset read and optional versioning expectations. Review `differences` and `unverified` separately. Set an explicit read expectation when the bucket’s policy differs from the audit default of anonymous reads. Set `expectedPublicRead` or `expectedVersioning` in the campaign storage settings to customize the audit. The audit tests the configured delivery URL and reports a separate origin read when using a custom hostname. Results cover only the tested requests and sample object.
 
@@ -386,7 +406,7 @@ node scripts/stage-media.mjs --world my-world --directory props seal.png "Inn at
 
 Add `--upload` to stage missing files. The helper prints their Foundry paths, reuses files previously staged by content in that directory, and flags unsupported files or files above 16 MiB. Inspect the destination after an interrupted upload. For media already on the host, use its path from `browse_assets`.
 
-- Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery guide](skills/concordium-delivery/SKILL.md) covers temporary reveals, persistent references, and private messages.
+- Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery guide](#built-in-foundry-guides) covers temporary reveals, persistent references, and private messages.
 - Preview an actor update to `prototypeToken.texture.src` for future tokens or a token update to `texture.src` for that placement. Set the actor's portrait separately with `img`.
 - Pass `import_dungeon_alchemist_map` a stable `key`, the staged `background` path and the export object as `map`. It supports the single-level, square-grid legacy Foundry export with numeric grid size, zero padding, wall segments, doors, and point lights. It creates an inactive scene with one level in one write. Inspect the resulting scene and use its UUID and level ID for a map preview. Repeating the original arguments returns the existing scene and preserves later GM edits. A different export under the same key reports a conflict. Use the native importer for other export formats.
 

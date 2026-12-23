@@ -1,6 +1,6 @@
 ---
 name: concordium-delivery
-description: Stage maps, images and audio in Foundry VTT, import Dungeon Alchemist exports, review grids and pins, share handouts with the right readers, reveal a scene, whisper a clue or change music without disturbing ambience.
+description: Clone scenes, stage maps, images and audio in Foundry VTT, import Dungeon Alchemist exports, review grids and pins, share handouts with the right readers, reveal a scene, whisper a clue or change music without disturbing ambience.
 ---
 
 # Maps, media and handouts
@@ -15,6 +15,7 @@ For portraits, prototype art and placed token changes, use the `content` guide. 
 
 ## Maps and pins
 
+- To duplicate an existing scene, resolve its exact UUID and use `clone_scene` with `sceneUuid` and the new `name`. Inspect the returned scene and token UUIDs. Keep the copy inactive and out of navigation. Verify inherited permissions before sharing. Tokens are already copied and existing actor links remain. Avoid placing a second set or unlinking them unless requested. Inspect scenes before retrying an uncertain clone.
 - Treat a fresh map import as a new scene. Protect the previous artwork and scene. Keep the new scene inactive and out of player navigation. Verify ownership and visibility. Wait for a request to share.
 - For `import_dungeon_alchemist_map` accept only the supported legacy zero-padding export and an accepted staged background. Inspect the supplied map data first. Summarize dimensions, grid, walls, doors and lights. Include all supported data by default. Invite category or individual exclusions and adjustments. Present revised input for approval before writing. There is no visual pre-import renderer. If visual review is needed, pause and review the export with the GM.
 - Use a new stable key for a new import. On an unknown result inspect first. Reuse the same key and unchanged inputs only to recover that request. Verify the new scene and level, then test representative doors, lighting and alignment with the GM. Warn about missing walls. Do not propose tracing walls from artwork.

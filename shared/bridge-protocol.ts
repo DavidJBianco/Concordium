@@ -1,7 +1,7 @@
 // Increase only when peers could interpret an operation or reply differently.
 export const protocol = 2;
 export const bridgePath = "/concordium/bridge";
-export const features = ["asset_io", "asset_scan", "asset_repair", "asset_picker_access", "asset_inventory"] as const;
+export const features = ["asset_io", "asset_scan", "asset_repair", "asset_picker_access", "asset_inventory", "native_play", "structured_saves", "attack_details"] as const;
 export type Feature = typeof features[number];
 export const handshakeTimeout = 5000;
 export const problems = {

@@ -7,6 +7,7 @@ import { assetIO, clearTransfers, pickerAccess } from "./asset-io.js";
 import { referenceScan, repair, clearRepairs } from "./references.js";
 import { handlePrep } from "./prep.js";
 import { handleCampaign } from "./campaign.js";
+import { bindAttackDamage, handlePlay } from "./play.js";
 import { handleSession } from "./session.js";
 import { handleLibrary } from "./library.js";
 import { handleWorldCommand } from "./documents.js";
@@ -49,6 +50,7 @@ declare const game: {
 };
 declare const ui: { notifications: { info(message: string): void; warn(message: string): void } };
 declare const Hooks: {
+  on(event: "preCreateChatMessage", callback: typeof bindAttackDamage): void;
   on(event: "renderSceneControls", callback: (controls: unknown, root: HTMLElement) => void): void;
   once(event: "init" | "ready", callback: () => void): void;
 };
@@ -390,6 +392,9 @@ async function handle(request: BridgeRequest): Promise<BridgeReply> {
         case "list_compendiums": case "search_compendium": case "import_compendium_entry":
           result = await handleLibrary(request);
           break;
+        case "clone_scene": case "inspect_token_selection": case "set_token_selection": case "use_activity":
+          result = await handlePlay(request);
+          break;
         case "inspect_actor": case "set_actor_hp": case "give_actor_item": case "place_actor_token": case "stage_encounter":
         case "check_scene_readiness": case "list_chat_recipients": case "post_chat": case "roll_dice": case "roll_actor_check":
           result = await handleSession(request);
@@ -420,6 +425,7 @@ Hooks.on("renderSceneControls", (_, root) => {
 });
 
 Hooks.once("ready", () => {
+  if (game.system.id === "dnd5e") Hooks.on("preCreateChatMessage", bindAttackDamage);
   if (!permitted() || !saved() || state !== "off") return;
   if (!game.settings.get("concordium", "rememberConnection")) return;
   try { if (localStorage.getItem(preferenceKey()) === "off") return; } catch { return; }

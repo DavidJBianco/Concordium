@@ -144,6 +144,13 @@ test("MCP instructions route to readable guides before a GM connects, without em
     assert.ok(instructions.includes(`${summary} ${uri}`));
     assert.ok(tool.description.includes(summary));
     const text = await readFile(path.join(checkout.directory, "skills", name), "utf8");
+    if (skill === "combat") {
+      for (const term of ["inspect_token_selection", "set_token_selection", "use_activity", "combat.end", "manual fallback",
+        "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
+        assert.ok(text.includes(term), term);
+    }
+    if (skill === "delivery") assert.ok(text.includes("clone_scene"));
+    if (skill === "content") assert.ok(text.includes("inspect_actor"));
     assert.ok(!instructions.includes(text));
     assert.equal((await client.readResource({ uri })).contents[0].text, text);
     assert.deepEqual((await getSkill({ skill })).content, [{ type: "text", text }]);

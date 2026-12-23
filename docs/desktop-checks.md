@@ -1,5 +1,20 @@
 # macOS checkout verification
 
+## Build and test
+
+Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout. The [roadmap](roadmap.md) tracks pending development and verification.
+
+| Command | What it covers |
+| --- | --- |
+| `npm run build` | Compile the server and Foundry module. |
+| `npm run package:module` | Build and package `dist/concordium.zip`. |
+| `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
+| `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
+| `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
+| `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
+
+## Previous verification
+
 **Phase 4 passed for the tested Mac workflows.** ChatGPT desktop’s Codex mode, Claude Chat and local Claude Code all reported the same live test world and game system through `describe_capabilities`. The automated checks cover shared connections, idle shutdown and recovery in a simulated game.
 
 | Surface | Verified from the checkout | Limits |
@@ -8,6 +23,67 @@
 | Foundry 14.371 with D&D 5e | Local GM welcome, settings help, reconnect, world and journal reads. The player had no welcome, anvil or settings entry. The 0.4.0 ZIP passed local GM and player checks including reconnect, a crowded toolbar and saved settings. After a hosted world restart, Module Management and the live MCP connection both reported 0.4.0. | Repeat with the release package and public setup page before distribution. |
 | ChatGPT desktop 26.1215.40051 | A fresh Codex thread called the checkout through a temporary TOML registration restricted to `describe_capabilities`. The result matched the live GM session. | The graphical registration form and live GM calls from the regular ChatGPT tab remain unverified. |
 | Claude Desktop 19.39161.1 | The existing Chat transcript showed the disconnected and incompatible states, then a successful call after the upgrade. A fresh local Code session in an empty folder picked up the existing desktop registration and returned the same live world and system. | The mode selector offered Chats and Code. Cowork was unavailable for a separate test. |
+
+## Native combat on the hosted test world
+
+The local stdio MCP client connected to the hosted GM tab after the WebDAV update. `describe_capabilities` confirmed `concordium-test`, Foundry 14.371, D&D5e 6.1.2 and module 0.7.0. The original desktop tool connection had closed. The revised combat, content and delivery guides were retrieved explicitly. Automatic guide selection remains a separate test.
+
+1. Duplicated Warehouse 51. Both scenes had eight tokens, 76 walls and one level. The copy kept the actor links, remained inactive and stayed out of navigation. Used a private GM view.
+2. Imported a disposable SRD mage with two healing potions and staged two unlinked tokens. Inspected the base actor by name and both tokens by UUID. Read system, item and effect details. Selected one token and targeted the other.
+3. Used a one-handed dagger, cast Magic Missile with a second-level slot and drank a potion. The GM chat showed four whisper entries, including the native attack roll of 7 against the intended target. The caster went from three second-level slots to two and from two potions to one. The sibling token and world actor kept all three slots and both potions. No follow-up damage or healing was applied.
+4. Temporary targeting restored the previous target after the potion. During a second spell dialog, cleared the temporary target through MCP and closed the dialog in Foundry. The result was `unknown` with restoration skipped. The cleared target, first-level slots and prior cast count were preserved.
+5. Declining End Combat returned `still_present`. Accepting returned `ended`. Verified the empty tracker in Foundry and all ten tokens in the copy. This was a staged encounter before round one.
+6. Deleted only the four private test messages. Returned to the original scene and level with no selected or targeted tokens. Removed the test scene and mage. Verified the original counts of nine scenes, 37 actors and no combats.
+
+Only the GM was connected. Player visibility, scrolls, multi-activity choices and full action resolution were outside this check.
+
+### Combat outcomes in a started encounter
+
+On the same hosted 0.7.0 build, staged twelve unlinked tokens from four disposable SRD actors on a blank inactive scene. Fixed the turn order, started round one and used real rolls. The AI operated only through stdio MCP. The GM applied the timed spell effect in Foundry and confirmed End Combat.
+
+| Case | Live result |
+| --- | --- |
+| One-handed spear | Lance rolled 15 against AC 11. The target took 13 piercing from 2d6 + 4 and went from 59 HP to 46. |
+| Ray of Sickness (2024) | Venom rolled 16 against AC 11. The target took 8 poison from 2d8 and went from 59 HP to 51. Poisoned appeared only on that target with the spell activity as its origin. It persisted into Venom’s second turn and expired at turn end. |
+| Ice Knife, failed save | Frost A rolled 15 against AC 11. The ogre took 5 piercing, failed Dexterity with 7 against DC 14 and took 7 cold. HP went from 59 to 54 to 47. |
+| Ice Knife, successful save | Frost B rolled 20 against AC 16. The guard took 5 piercing and saved with 15 against DC 14. HP went from 112 to 107 and stayed at 107. Both explosion areas had only the intended target in range. |
+| Grapple and escape (2024) | Atlas used Unarmed Strike’s Grapple/Shove activity. Breaker failed the Strength save with 16 against DC 17. Grappled appeared on the sheet and tracker. On Breaker’s own turn an Athletics check of 25 succeeded. Grappled cleared and HP stayed at 112. |
+
+The three casters each spent one first-level slot. Verified HP and statuses using both `inspect_actor` and `inspect_encounter`. The base actors retained their HP, slots and statuses. The first read after Venom’s second turn still showed Poisoned. A later read on the same turn confirmed the effect expired and was suppressed. Recheck asynchronous changes before correcting them.
+
+These cases exercised separate operations. `use_activity` initiated the action and attack roll. The AI checked AC and DC, called `roll_actor_check` for saves and escape, used `roll_dice` and `apply_actor_damage` for each applicable damage component, and toggled Grappled with `set_condition`. The Ice Knife activity label reported Intelligence, the caster’s DC ability. The activity’s save field and spell description specified Dexterity for the defender. The bridge did not resolve follow-ups automatically.
+
+Rewound the round, verified the GM’s End Combat confirmation and restored Warehouse 51 with empty selection and targets. Removed the temporary scene and actors. Confirmed nine scenes, 37 actors and zero combats. Private activity cards were left for GM review. No player client was connected.
+
+### Saving throw audit for 0.7.1
+
+Reviewed the D&D5e 6.1.2 implementation shipped for Foundry 14, the Concordium module and the combat guide. The original 0.7.0 test confusion also reproduced on Sacred Flame in the hosted GM world. The summary said “DC 12 Wisdom” while the saved activity required Dexterity. The earlier Ice Knife rolls used Dexterity because the operator checked the activity detail.
+
+**Fix.** [Sheet inspection](../module/sheet.ts) now follows the [native save buttons](https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/documents/activity/save.mjs#L51-L71). It reads the defender choices from `save.ability` and the prepared number from `save.dc.value`. The [DC calculation and label](https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/data/activity/save-data.mjs#L105-L123) can name a different ability. This was the only Concordium use of `labels.save`. The direct roll already used the supplied key. No item migration, DC recalculation or roll is required for inspection.
+
+| Mechanism reviewed | Findings and limits |
+| --- | --- |
+| Standard Save Activities and compatible subtypes | Applies to owned spells, weapons, consumables and features on world actors or effective token actors. Read each activity separately. For fixed or formula DCs the native ability getter can fall back to the defender's first choice. Report a null DC ability in that case. Preserve all choices, the final number and any formula. Missing data stays unknown. |
+| Damage and applied effects | D&D5e’s damage application reads the originating card’s successful outcome and the damage mode. `none`, `half` and `full` apply to that activity’s damage parts only. An effect’s `onSave` is independent. The summary reports the configured rules. It cannot establish that an effect was actually applied or that a condition still holds. |
+| Independent actor saves | [Concordium](../module/session.ts) calls `rollSavingThrow` with an explicit ability on the chosen actor. This preserves ordinary actor modifiers. It does not pass an activity target DC, additional roll bonus, source message or linked outcome. Use the native card for those. A manually posted roll cannot update that card’s damage multiplier or Legendary Resistance decision. |
+| Inline references, requests and groups | D&D5e’s `enrichSave` reads structured activity fields or explicit inline arguments. Native group saves can create requests in chat. Concordium’s ordinary check requires an ability key on an individual sheet. It does not issue a group prompt, choose a controller or track responses. Text descriptions alone supply no verified choices or DC. |
+| Concentration | The D&D5e HP update path can call `challengeConcentration` and whisper owners when damage warrants a check. The native [actor methods](https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/documents/actor/actor.mjs) account for the configured ability, concentration modifiers and damage DC. Concordium reads concentration but does not manage the prompt, roll or resulting break. Check for an existing prompt before taking any action. |
+| Death saves | `rollDeathSave` checks eligibility, applies special results and can update the actor and chat card. A normal ability save cannot stand in for it. Native handling remains in Foundry. |
+| Repeated saves and overrides | An ongoing effect can require a new save on a turn boundary. Effect inspection supplies origin and duration where available. It does not schedule or resolve repeat saves. Scroll creation, linked Cast activities, summoning and enchantments can override DCs on the effective item. In those cases compare the actual cast card with the prepared activity. Module-specific flows that lack a standard Save Activity need independent validation. |
+
+**Regression coverage.** [Save tests](../tests/save-activities.mjs) exercise all six ability keys, single and multiple choices, spellcasting and explicit ability DCs, fixed and custom formulas, three success damage modes, per-effect settings, private DCs, roll bonuses, missing data, legacy choices and system isolation. [Compiled MCP coverage](../tests/native-play.mjs) checks the serialized summary on a token with both attack and save activities. All 94 source tests passed on Node 24. The package has 24 files. Only `sheet.js`, `build-info.js` and `module.json` changed from 0.7.0.
+
+### Live save verification
+
+With the GM testing world at Setup, verified the backup against 0.7.0, uploaded the three changed files over WebDAV and compared all 24 installed files with the 0.7.1 package. After relaunch, the local server still reported an unresponsive 0.7.0 session. Restarted the idle local server and confirmed the reconnected GM session advertised 0.7.1 and `structured_saves` on D&D5e 6.1.2 through stdio MCP.
+
+| Activity | Observed summary and independent check |
+| --- | --- |
+| Sacred Flame | DC 12 Dexterity. The saved activity specified Dexterity and the character's prepared spell DC was 12 using Wisdom. The same actor previously showed “DC 12 Wisdom” in the summary. |
+| Ice Knife | The attack had no save. Shard Explosion required DC 14 Dexterity and dealt no explosion damage on success. The mage had Intelligence 17 and proficiency +3. |
+| Unarmed Strike | Grapple/Shove allowed Strength or Dexterity against DC 10. The mage had Strength 9 and proficiency +3. Both effect IDs matched Grappled and Prone on the item, each with `onSave: false`. |
+
+Compared each summary with `source.activities` in item detail. The prepared collection serialized as `{}`, so the DC checks used actor data. Repeated reads confirmed unchanged HP, spell slots, resources, conditions, effects, quantities and uses. Deleted the temporary mage and verified the original 37 actors remained. This was a GM inspection check. No actions were cast, no rolls were made and no player client was tested.
 
 ## Automatic guide selection
 

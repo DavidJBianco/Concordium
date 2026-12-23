@@ -1,15 +1,16 @@
+import { inventoryItem, combatDetails, sheetDetail, type SheetItem, type SheetActor } from "./sheet.js";
 import { resolve, type Doc } from "./documents.js";
 import type { Audience, SessionCommand } from "../shared/session.js";
 
 type Data = Record<string, unknown>;
 interface List<T> { contents: T[]; get(id: string): T | undefined }
 interface User { id: string; name: string; active: boolean; isGM: boolean; isBanned: boolean }
-interface Item extends Doc { type: string; system: { quantity?: number; equipped?: boolean; prepared?: number; method?: string; level?: number } }
+type Item = SheetItem;
 interface Rolled { formula: string; total: number }
 type CheckMethod = (config: Data, dialog: { configure: false }, message: { create: false }) => Promise<Rolled[] | null>;
-interface Actor extends Doc {
+interface Actor extends SheetActor {
   type: string; items: List<Item>;
-  system: { attributes?: { hp?: { value: number; max: number; temp?: number; tempmax?: number }; ac?: { value: number }; senses?: { ranges?: Data; units?: string; special?: string } };
+  system: SheetActor["system"] & { attributes?: { hp?: { value: number; max: number; temp?: number; tempmax?: number }; ac?: { value: number }; senses?: { ranges?: Data; units?: string; special?: string } };
     abilities?: Data; skills?: Record<string, { passive?: number }> };
   testUserPermission(user: User, permission: "OWNER" | "OBSERVER"): boolean;
   rollSkill: CheckMethod; rollAbilityCheck: CheckMethod; rollSavingThrow: CheckMethod;
@@ -63,22 +64,19 @@ export function actorFor(uuid: string) {
 function dnd5e() {
   if (game.system.id !== "dnd5e") throw new Error("This operation requires the D&D5e game system.");
 }
-function inventoryItem(item: Item) {
-  return { uuid: item.uuid, name: item.name, type: item.type, quantity: item.system.quantity ?? null, equipped: item.system.equipped ?? null };
-}
 function sheet(subjectUuid: string) {
   const actor = actorFor(subjectUuid);
   const attributes = actor.system.attributes;
   const hp = attributes?.hp;
-  return { subjectUuid, actorUuid: actor.uuid, name: actor.name, type: actor.type, inventory: actor.items.contents.map(inventoryItem),
-    ...(game.system.id === "dnd5e" && { hp: hp ? { value: hp.value, max: hp.max, temp: hp.temp ?? 0 } : null,
+  return { subjectUuid, actorUuid: actor.uuid, name: actor.name, type: actor.type, inventory: actor.items.contents.map(i => inventoryItem(i, game.system.id === "dnd5e")),
+    ...(game.system.id === "dnd5e" && { ...combatDetails(actor), hp: hp ? { value: hp.value, max: hp.max, temp: hp.temp ?? 0 } : null,
       senses: attributes?.senses ? { ranges: attributes.senses.ranges ?? {}, units: attributes.senses.units ?? null,
         special: attributes.senses.special ?? "" } : null,
       passiveScores: Object.fromEntries(Object.entries(actor.system.skills ?? {}).filter(([, skill]) =>
         Number.isFinite(skill.passive)).map(([key, skill]) => [key, skill.passive])),
       spells: actor.items.contents.filter(item => item.type === "spell").map(item => ({
         uuid: item.uuid, name: item.name, level: item.system.level ?? null, method: item.system.method ?? null,
-        prepared: item.system.prepared ?? null
+        prepared: item.system.prepared ?? null, range: item.system.range, duration: item.system.duration, activation: item.system.activation
       })),
       ac: attributes?.ac?.value ?? null, abilities: Object.keys(actor.system.abilities ?? {}), skills: Object.keys(actor.system.skills ?? {}) }) };
 }
@@ -274,7 +272,16 @@ async function chat(whisper: string[], text: string, rolls?: Rolled[]) {
 }
 export async function handleSession(command: SessionCommand): Promise<{ data: Data }> {
   switch (command.action) {
-    case "inspect_actor": return { data: sheet(command.subjectUuid) };
+    case "inspect_actor": {
+      let uuid = command.subjectUuid;
+      if (command.name) {
+        const matches = game.actors.contents.filter(a => a.name?.toLowerCase() === command.name!.toLowerCase());
+        if (matches.length !== 1) throw new Error("Expected one world actor with this name. Use find_documents and supply a UUID.");
+        uuid = matches[0].uuid;
+      }
+      if (!uuid) throw new Error("Select an actor or token.");
+      return { data: command.detail ? sheetDetail(actorFor(uuid), uuid, command) : sheet(uuid) };
+    }
     case "set_actor_hp": {
       dnd5e();
       const actor = actorFor(command.subjectUuid);

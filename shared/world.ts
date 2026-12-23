@@ -17,7 +17,7 @@ export const operation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("delete"), uuid })
 ]);
 export const batchInput = z.object({ operations: z.array(operation).min(1).max(50) });
-export const combatAction = z.enum(["combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn"]);
+export const combatAction = z.enum(["combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "combat.end"]);
 export const actionInput = z.object({ name: combatAction, combatUuid: uuid, combatantIds: z.array(z.string().min(1)).min(1).optional() });
 export const tableInput = z.object({
   tableUuid: uuid, operation: z.enum(["normalize", "draw", "reset"]),

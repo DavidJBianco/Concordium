@@ -18,11 +18,11 @@ const skillFiles = [
   },
   {
     id: "delivery", name: "concordium-delivery/SKILL.md",
-    description: "Stage media, import maps from Dungeon Alchemist, align grids, place pins, share handouts, check journal permissions, reveal scenes or control playlists and audio."
+    description: "Clone scenes, stage media, import maps from Dungeon Alchemist, align grids, place pins, share handouts, check journal permissions, reveal scenes or control playlists and audio."
   },
   {
     id: "combat", name: "concordium-combat/SKILL.md",
-    description: "Operate Foundry combat, initiative, turns, player requests, rolls, checks, saves, damage, HP, conditions, item use, token movement and party transitions."
+    description: "Operate Foundry combat, initiative, turns, player requests, sheet inspection, spell slots, selection, targeting, rolls, checks, saves, damage, HP, conditions, attacks, casting and item use, token movement and party transitions."
   },
   {
     id: "storage", name: "concordium-storage/SKILL.md",

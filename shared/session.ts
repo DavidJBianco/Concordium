@@ -2,7 +2,12 @@ import { z } from "zod";
 
 const uuid = z.string().min(1);
 const actor = { subjectUuid: uuid.describe("World Actor UUID or scene Token UUID. A token selects its own effective actor.") };
-export const sheetInput = z.object(actor);
+export const sheetInput = z.strictObject({
+  subjectUuid: actor.subjectUuid.optional(), name: z.string().trim().min(1).optional().describe("Exact unique world actor name instead of subjectUuid."),
+  detail: z.enum(["system", "item", "effects"]).optional(),
+  itemUuid: uuid.optional(), offset: z.number().int().nonnegative().optional().describe("Character offset for large detail JSON.")
+}).refine(i => !!i.subjectUuid !== !!i.name, "Supply one subjectUuid or exact actor name.")
+  .refine(i => (i.detail === "item") === !!i.itemUuid && (!i.offset || !!i.detail), "Only item detail requires itemUuid. Offsets require detail.");
 export const hpInput = z.object({ ...actor, expectedHP: z.number().int().nonnegative(), hp: z.number().int().nonnegative() });
 export const giveItemInput = z.object({
   actorUuid: uuid, itemUuid: uuid.describe("Source world or compendium Item UUID."),

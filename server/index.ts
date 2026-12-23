@@ -9,6 +9,7 @@ import {z} from "zod";
 import { registerCampaignTools, campaignInstructions } from "./campaign-tools.js";
 import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, damageInput, sceneCueInput, audioInput } from "../shared/campaign.js";
+import { cloneInput, canvasInput, selectionInput, activityInput } from "../shared/play.js";
 import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessInput, chatInput, diceInput, checkInput } from "../shared/session.js";
 import { createServer } from "node:http";
 import { createServer as createSocketServer } from "node:net";
@@ -158,7 +159,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: documentInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "read_document", ...input }));
   server.registerTool("invoke_action", {
-    description: "Perform a native combat action on the specified encounter. Initiative defaults to all unrolled combatants; combatantIds selects specific rolls.",
+    description: "Perform a native combat action on the specified encounter. combat.end opens Foundry confirmation and leaves scene and tokens intact. Initiative defaults to all unrolled combatants; combatantIds selects specific rolls.",
     inputSchema: actionInput, annotations: { readOnlyHint: false, idempotentHint: false }
   }, input => runTool({ action: "invoke_action", ...input }));
   server.registerTool("use_roll_table", {
@@ -209,8 +210,24 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     description: "Create a world copy of one compendium entry, optionally in a world folder of its document type. Each call creates a new copy.",
     inputSchema: importEntryInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "import_compendium_entry", ...input }));
+  server.registerTool("clone_scene", {
+    description: "Duplicate a world scene with embedded tokens and their existing links, levels, walls and lighting. Leaves the copy inactive and out of navigation. Does not isolate actors or change ownership.",
+    inputSchema: cloneInput, annotations: { readOnlyHint: false, idempotentHint: false }
+  }, input => runTool({ action: "clone_scene", ...input }));
+  server.registerTool("inspect_token_selection", {
+    description: "Read the GM canvas scene, level and separate selected (controlled) and targeted token UUIDs, including hidden state.",
+    inputSchema: canvasInput, annotations: { readOnlyHint: true }
+  }, input => runTool({ action: "inspect_token_selection", ...input }));
+  server.registerTool("set_token_selection", {
+    description: "Replace GM selected or targeted tokens in the viewed scene. [] clears that set. Targets are broadcast to clients. Confirm before exposing hidden creatures.",
+    inputSchema: selectionInput, annotations: { readOnlyHint: false, idempotentHint: true }
+  }, input => runTool({ action: "set_token_selection", ...input }));
+  server.registerTool("use_activity", {
+    description: "Use a D&D5e weapon, spell or consumable with GM authority. May spend resources. Inspect first. Check range and situational advantage or disadvantage before attacking. Supply activityId or use the dialog. Temporary targeting broadcasts. Audience covers the usage card and supported attack. Check attackRolls for actual mode, d20, critical, fumble and targets. Verify damage recipients on the linked card. Never repeat an unconfirmed use.",
+    inputSchema: activityInput, annotations: { readOnlyHint: false, idempotentHint: false }
+  }, input => runTool({ action: "use_activity", ...input }));
   server.registerTool("inspect_actor", {
-    description: "Read an actor or token’s effective sheet, carried items, and D&D5e senses, spells, passive scores, HP, AC and check keys.",
+    description: "Read a world actor by UUID or unique name, or a token’s effective sheet. Includes D&D5e slots, uses, activities, defenses and effects. For saves use save.abilities for defender choices and save.dc for the target number. Never infer a defender ability from a DC label. Request system, effects or individual item detail for additional sheet data.",
     inputSchema: sheetInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "inspect_actor", ...input }));
   server.registerTool("set_actor_hp", {

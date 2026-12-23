@@ -84,6 +84,11 @@ export class FoundryBridge {
         || (command.action === "asset_io" && (command.op === "folder" || (command.op === "finish" && !command.download)))))
       throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
+    if (command.action === "use_activity" && (command.advantage !== undefined || command.disadvantage !== undefined))
+      this.require("attack_details");
+    if (["clone_scene", "inspect_token_selection", "set_token_selection", "use_activity"].includes(command.action)
+        || (command.action === "invoke_action" && command.name === "combat.end")
+        || (command.action === "inspect_actor" && (command.name || command.detail))) this.require("native_play");
     const scope = targetContext.getStore();
     if (this.origin !== (scope?.origin ?? this.defaultOrigin)) throw new DeliveryError("Connect the GM tab for the intended server.", "not_started");
     if (scope?.world) {
@@ -101,7 +106,8 @@ export class FoundryBridge {
     if (!channel || socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();
     const request = { ...command, id };
-    const timeoutMs = request.action.startsWith("asset_") ? 120_000 : ["upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
+    const interactive = command.action === "use_activity" || (command.action === "invoke_action" && command.name === "combat.end");
+    const timeoutMs = interactive ? 300_000 : request.action.startsWith("asset_") ? 120_000 : ["clone_scene", "upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
     let timeout: NodeJS.Timeout | undefined;
     try {
       return await new Promise<Result>((resolve, reject) => {
