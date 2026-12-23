@@ -73,7 +73,7 @@ struct GeneralSettings: View {
                 }
                 Divider()
                 HStack {
-                    SettingLabel("Start server automatically", "Start when you open Concordium or first save a Foundry address. The server stays on until you stop it or quit the app.")
+                    SettingLabel("Start server automatically", "Start when you open Concordium or first save a Foundry address. Quitting Concordium stops the server. Closing the window keeps it running in the menu bar.")
                     Spacer()
                     Toggle("Start server automatically", isOn: $model.autoStart).labelsHidden().toggleStyle(.switch)
                 }
@@ -90,19 +90,6 @@ struct GeneralSettings: View {
                 SettingLabel("Foundry address", "Paste the link from your Foundry game tab. Concordium saves just the site address.")
                 TextField("https://game.example.com", text: $model.preferences.address)
                     .accessibilityLabel("Foundry address").textFieldStyle(.roundedBorder).disabled(!model.editable)
-                Divider()
-                HStack {
-                    SettingLabel("Idle time before stopping", "After you quit Concordium and disconnect Foundry and your AI apps, the server waits this long before stopping. Ongoing work keeps it running.")
-                    Spacer()
-                    TextField("5", text: $model.preferences.amount)
-                        .accessibilityLabel("Idle time").textFieldStyle(.roundedBorder)
-                        .multilineTextAlignment(.trailing).frame(width: 65).disabled(!model.editable)
-                    Picker("Time unit", selection: $model.preferences.unit) {
-                        ForEach(IdleUnit.allCases, id: \.self) { unit in
-                            Text(unit.label(for: model.preferences.amount)).tag(unit)
-                        }
-                    }.labelsHidden().frame(width: 106).disabled(!model.editable)
-                }
             }.padding(12)
         }
         DisclosureGroup("Advanced", isExpanded: $advanced) {

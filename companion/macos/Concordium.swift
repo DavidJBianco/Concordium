@@ -133,18 +133,20 @@ struct MenuControls: View {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    static func quit(_ model: Model) {
+        model.release()
+        NSApp.terminate(nil)
+    }
+
     var body: some View {
         StatusLabel(status: model.serverStatus)
         StatusLabel(status: model.foundryStatus)
         if let world = model.connectedWorld { Text(world) }
         Divider()
         Button("Show Concordium") { Self.show(openWindow) }
-        if model.running && !model.holding {
-            Button("Keep Running") { model.start() }.disabled(model.busy)
-        }
         Divider()
         AboutButton()
-        Button("Quit Concordium") { model.release(); NSApp.terminate(nil) }
+        Button("Quit Concordium") { Self.quit(model) }
     }
 }
 
@@ -330,6 +332,8 @@ struct Dashboard: View {
         }
         if let issue = Notice.connection(model.status?.bridge?.issue) {
             FeedbackLabel(.error, issue)
+        } else if model.running && !model.holding && !model.busy {
+            FeedbackLabel(.warning, "This server was started outside this app. Stop it and choose Start Server here so it quits with this companion.")
         } else if let settings = model.settings, model.running && model.status?.build != settings.build {
             FeedbackLabel(.warning, Notice.restart)
         }

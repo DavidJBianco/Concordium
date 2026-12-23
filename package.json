@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc && node scripts/build.mjs",
     "package:module": "npm run build -- --package",
-    "start": "node dist/server/cli.js serve",
+    "start": "npm run companion --",
     "concordium": "node dist/server/cli.js",
     "test": "npm run build && node --test \"tests/*.mjs\"",
     "build:companion": "npm run build -- --companion && swift scripts/macos-icons.swift && iconutil -c icns dist/Concordium.iconset -o dist/Concordium.app/Contents/Resources/Concordium.icns && swiftc -parse-as-library companion/macos/*.swift -o dist/Concordium.app/Contents/MacOS/Concordium && touch dist/Concordium.app",

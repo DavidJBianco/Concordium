@@ -1,3 +1,4 @@
+import { constants, fstatSync, openSync, writeSync } from "node:fs";
 import path from "node:path";
 import { parseArgs, parseEnv } from "node:util";
 import { readFile } from "node:fs/promises";
@@ -13,17 +14,15 @@ import { requestServer } from "./stdio.js";
 const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   setup [--root PATH]                  Create private settings and campaign folder
   settings                             Show companion preferences and checkout details
-  configure [--origin URL] [--idle-timeout 5m] [--http | --no-http]
+  configure [--origin URL] [--http | --no-http]
   workspace show                       Print current and default campaign folders
   workspace use PATH                   Switch to an existing folder without moving files
   workspace move PATH                  Move the collection to a new folder after verification
   workspace reset                      Select the default folder without moving files
-  serve                                Run in the foreground until stopped or idle
-  stdio [--target NAME]                Start or join this checkout's MCP server
+  stdio [--target NAME]                Connect to the running companion
   client-config [--target NAME]        Print a pinned stdio client registration
   client-config status|configure|remove chatgpt|claude
                                        Check or change this app's Concordium entry
-  keep-alive                           Keep the server running while the companion holds stdin open
   pair | forget                        Read a pending ID and code, or a saved ID, as JSON from stdin
   status | stop                        Inspect or stop this environment's server
   storage test-bucket|connect-bucket  Check or save S3-compatible settings from standard input
@@ -38,8 +37,8 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   storage check|check-write CAMPAIGN   Audit a configured bucket
   storage plan|apply|rotate FILE       Use a private administration request
 
-Startup options for serve, stdio and client-config:
-  [--origin URL] [--idle-timeout 5m] [--http] [--port NUMBER]`;
+Connection options for stdio and client-config:
+  [--origin URL] [--http] [--port NUMBER]`;
 
 async function fallbackOrigin() {
   return process.env.FOUNDRY_ORIGIN ??
@@ -56,18 +55,20 @@ async function main() {
       profile: { type: "string" }, root: { type: "string" }, origin: { type: "string" },
       "idle-timeout": { type: "string" }, workspace: { type: "boolean" }, "storage-only": { type: "boolean" },
       "no-http": { type: "boolean" }, port: { type: "string" }, http: { type: "boolean" }, help: { type: "boolean" },
-      target: { type: "string" }, environment: { type: "string" }
+      target: { type: "string" }, environment: { type: "string" }, "owner-pid": { type: "string" }
     }
   });
   if (values.help || !command) return console.log(usage);
+  if (command === "serve" || command === "keep-alive")
+    throw new Error("Open the Concordium companion and choose Start Server.");
   if (values["storage-only"])
     throw new Error("Storage-only mode has been retired. Review the campaign root before regenerating client-config. All connections now have workspace access.");
   // Keep accepting older --workspace registrations, but omit the redundant flag in new ones.
   const startup = ["origin", "workspace", "idle-timeout", "http", "port"];
   const valid = new Map([
-    ["setup", ["root"]], ["serve", process.send ? [...startup, "target"] : startup], ["stdio", [...startup, "target"]],
-    ["client-config", [...startup, "target"]], ["keep-alive", startup], ["storage", []], ["workspace", []],
-    ["settings", []], ["configure", ["origin", "idle-timeout", "http", "no-http"]],
+    ["setup", ["root"]], ["stdio", [...startup, "target"]],
+    ["client-config", [...startup, "target"]], ["companion-server", ["owner-pid", "origin", "port", "http"]], ["storage", []], ["workspace", []],
+    ["settings", []], ["configure", ["origin", "http", "no-http"]],
     ["pair", []], ["forget", []], ["status", []], ["stop", []]
   ]);
   const flags = valid.get(command);
@@ -90,7 +91,6 @@ async function main() {
       if (values.http && values["no-http"]) throw new Error("Choose either --http or --no-http.");
       const patch = {
         ...(values.origin !== undefined && { origin: values.origin }),
-        ...(values["idle-timeout"] !== undefined && { idleTimeout: values["idle-timeout"] }),
         ...((values.http || values["no-http"]) && { http: !!values.http })
       };
       if (!Object.keys(patch).length) throw new Error(usage);
@@ -143,7 +143,7 @@ async function main() {
       }
       if (args[0] === "match-uploads") {
         const match = uploadMatch.parse(JSON.parse(input));
-        return requestServer(await localEndpoint(), profile, { command: "match-uploads", match, version: 1, environment }, []);
+        return requestServer(await localEndpoint(), profile, { command: "match-uploads", match, version: 1, environment });
       }
       if (["check-files", "publish-file", "fix-files"].includes(args[0])) {
         const { checkFiles, publishFile, fixFiles } = await import("./file-access.js");
@@ -188,65 +188,74 @@ async function main() {
     try {
       details = z.strictObject({ id: z.uuid(), code: command === "pair" ? z.string().regex(/^\d{6}$/) : z.undefined().optional() }).parse(JSON.parse(input));
     } catch { throw new Error("Check the pairing request and six-digit code."); }
-    return requestServer(await localEndpoint(), profile, { command, version: 1, environment, ...details }, []);
+    return requestServer(await localEndpoint(), profile, { command, version: 1, environment, ...details });
   }
   if (command === "status" || command === "stop")
-    return requestServer(await localEndpoint(), profile, { command, version: 1, environment }, []);
+    return requestServer(await localEndpoint(), profile, { command, version: 1, environment });
 
   const timeout = values["idle-timeout"];
-  const idleTimeoutMs = timeout === undefined ? undefined : idleMilliseconds(timeout);
+  if (timeout !== undefined) idleMilliseconds(timeout); // Older registrations may still pass this.
   const port = values.port === undefined ? undefined : Number(values.port);
   if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65535)) throw new Error("Invalid port.");
   const { target, http } = values;
   if (target !== undefined && !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(target)) throw new Error("Invalid target name.");
   const bundle = await loadBundle();
-  if (command !== "serve") {
+  if (command === "client-config") {
     const launch = ["--profile", profile, "--environment", environment];
-    if (timeout) launch.push("--idle-timeout", timeout);
     if (http) launch.push("--http");
     if (port !== undefined) launch.push("--port", String(port));
     if (values.origin !== undefined) launch.push("--origin", values.origin);
     if (target) launch.push("--target", target);
-    if (command === "client-config") {
-      const registration = { command: process.execPath, args: [cli, "stdio", ...launch] };
-      if (args.length) {
-        const [action, client] = args;
-        if (args.length !== 2 || launch.length !== 4 || values.workspace ||
-            (action !== "status" && action !== "configure" && action !== "remove") ||
-            (client !== "chatgpt" && client !== "claude")) throw new Error(usage);
-        const { clientSettings } = await import("./client-settings.js");
-        return console.log(JSON.stringify(await clientSettings(client, action, registration, profile)));
-      }
-      return console.log(JSON.stringify({ mcpServers: { concordium: registration } }, null, 2));
+    const registration = { command: process.execPath, args: [cli, "stdio", ...launch] };
+    if (args.length) {
+      const [action, client] = args;
+      if (args.length !== 2 || launch.length !== 4 || values.workspace ||
+          (action !== "status" && action !== "configure" && action !== "remove") ||
+          (client !== "chatgpt" && client !== "claude")) throw new Error(usage);
+      const { clientSettings } = await import("./client-settings.js");
+      return console.log(JSON.stringify(await clientSettings(client, action, registration, profile)));
     }
+    return console.log(JSON.stringify({ mcpServers: { concordium: registration } }, null, 2));
+  }
+  if (command === "stdio") {
     return requestServer(await localEndpoint(), profile, {
-      version: 1, environment, command: command === "keep-alive" ? "keep-alive" : "stdio",
-      build: bundle.build, idleTimeoutMs, http, port, origin: values.origin, target
-    }, launch);
+      version: 1, environment, command,
+      build: bundle.build, http, port, origin: values.origin, target
+    });
   }
 
+  // Only the companion starts a server. Its private input pipe closes on
+  // normal quit, a crash or force quit. Never detach or inherit an MCP stream.
+  const input = fstatSync(0);
+  if (command !== "companion-server" || values["owner-pid"] !== String(process.ppid) ||
+      !(input.isFIFO() || input.isSocket()))
+    throw new Error("Use the Concordium companion to start the server.");
   const endpoint = await localEndpoint();
   const lock = await claimEndpoint(endpoint);
-  if (!lock) {
-    if (process.send) return process.send({ busy: true });
-    throw new Error("Another Concordium server is active. Stop it from its own checkout and profile first.");
-  }
+  if (!lock) throw new Error("Another Concordium server is active. Stop it from its own checkout and profile first.");
   // Keep the OS lock for the entire lifetime of this process.
   process.once("exit", () => lock.close());
   const { settings, root } = await openWorkspace(profile);
   const origin = values.origin ?? settings.origin ?? await fallbackOrigin();
   if (!origin) throw new Error("Set your Foundry origin in the companion, supply --origin or set FOUNDRY_ORIGIN in the checkout's .env.");
-  if (target && !settings.targets[target]) throw new Error("Unknown target. Check targets in config.json.");
   const workspace = new CampaignWorkspace(settings, root);
   const backups = await privateDirectory(path.join(profile, "backups"));
   const tokenFile = (http ?? settings.http) ? path.join(profile, "http-" + environment + ".token") : undefined;
   const token = tokenFile ? await httpToken(tokenFile) : undefined;
   const { serve } = await import("./index.js");
-  console.error("Development profile:", profile);
-  if (tokenFile) console.error("HTTP bearer credential file:", tokenFile);
+  const fd = openSync(path.join(profile, "server.log"),
+    constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600);
+  const info = fstatSync(fd);
+  if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o077))
+    throw new Error("Expected a private server.log in this profile.");
+  const log = (message: string) => {
+    try { writeSync(fd, message + "\n"); }
+    catch { /* A full log volume must not take down an active GM connection. */ }
+  };
+  log("Development profile: " + profile);
+  if (tokenFile) log("HTTP bearer credential file: " + tokenFile);
   await serve({ origin, port: port ?? 8765, backups, workspace, token, socketPath: endpoint,
-    bundle, environment, profile, tokenFile, idleTimeoutMs: idleTimeoutMs ?? idleMilliseconds(settings.idleTimeout) });
-  process.send?.({ ready: true });
+    bundle, environment, profile, tokenFile, log, companionPid: Number(values["owner-pid"]) });
 }
 
 main().catch(error => {
@@ -257,6 +266,5 @@ main().catch(error => {
     : error?.code === "EADDRINUSE" ? "The local port is in use. Stop the previous server first."
     : error?.$metadata || error?.cause || error instanceof TypeError ? error.name : error.message;
   console.error("Concordium:", detail);
-  process.send?.({ error: detail });
   process.exitCode = 1;
 });

@@ -260,15 +260,17 @@ test(
     const gmSource = "maps/tavern.png";
     const fromPicker = Buffer.from("native-map");
     const level = document("Level", "abc", { background: { src: gmSource } });
-    const scene = document("Scene", "demo", { levels: [] }, { Level: "levels" });
-    scene.getEmbeddedCollection = () => ({ contents: [level] });
+    const token = document("Token", "rooker", { ring: { subject: { texture: gmSource + "?cb=77", scale: 1.5 } } });
+    const actor = document("Actor", "rooker", { prototypeToken: { ring: { subject: { texture: gmSource + "?v=123" } } } });
+    const scene = document("Scene", "demo", { levels: [], tokens: [] }, { Level: "levels", Token: "tokens" });
+    scene.getEmbeddedCollection = type => ({ contents: [type === "Level" ? level : token] });
     globalThis.game = {
       world: { id: "test" },
-      collections: new Map([["Scene", { contents: [scene] }]]),
+      collections: new Map([["Scene", { contents: [scene] }], ["Actor", { contents: [actor] }]]),
       packs: { contents: [] },
     };
     globalThis.location = { origin: "https://test.invalid" };
-    globalThis.fromUuid = async (uuid) => (uuid === level.uuid ? level : null);
+    globalThis.fromUuid = async uuid => [level, token, actor].find(doc => doc.uuid === uuid);
     bridge.run = async (r) => {
       switch (r.action) {
         case "describe_capabilities":
@@ -285,16 +287,33 @@ test(
           throw Error("unexpected request");
       }
     };
-    const migration = await call("migrate_assets", { scene: scene.uuid });
+    const signed = gmSource + "?v=1&X-Amz-Signature=testsecret";
+    const blocked = await call("migrate_assets", { paths: [signed, gmSource + "?width=60"] });
+    assert.equal(blocked.status, "skipped");
+    assert.equal(blocked.skipped.length, 2);
+    const manual = await call("asset_references", { operation: "preview", source: signed, destination: "s01/map.png" }, true);
+    assert.match(manual.message, /Manual link review/);
+    const request = { scene: scene.uuid, paths: [gmSource + "?t=1", "/" + gmSource + "?version=two"] };
+    const migration = await call("migrate_assets", request);
     assert.equal(migration.preview.length, 1);
-    const transfer = await call("migrate_assets", { scene: scene.uuid, review: migration.review });
+    assert.deepEqual(migration.skipped, []);
+    const transfer = await call("migrate_assets", { ...request, review: migration.review });
     assert.equal(await get(gmSource), "native-map");
     assert.equal(level.raw.background.src, gmSource);
+    assert.deepEqual(transfer.fileSummary, { copied: 1, reused: 0, skipped: 0, unverified: 0 });
+    assert.equal(transfer.referenceSummary.status, "pending_review");
+    assert.equal(transfer.referenceSummary.confirmed, 3);
+    assert.equal(transfer.referenceSummary.updated, 0);
     const applied = await call("asset_references", {
       operation: "apply",
       review: transfer.references.review,
     });
     assert.equal(applied.changes.results[0].status, "updated");
+    assert.equal(applied.referenceSummary.updated, 3);
+    assert.equal(applied.referenceSummary.status, "clear_in_scanned_scope");
+    assert.equal(token.raw.ring.subject.texture, level.raw.background.src);
+    assert.equal(actor.raw.prototypeToken.ring.subject.texture, level.raw.background.src);
+    assert.equal(token.raw.ring.subject.scale, 1.5);
     assert.equal(level.raw.background.src, endpoint + "/campaigns/harbor/" + gmSource);
     const remove = { operation: "delete", path: gmSource };
     assert.equal((await call("asset_library", remove)).status, "in_use");

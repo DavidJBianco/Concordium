@@ -27,7 +27,7 @@ test("native setup, stdio campaign work, media preview and private backup surviv
   const context = await defaultClient.callTool({ name: "campaign_context", arguments: { campaign: note.campaign } });
   assert.equal(context.structuredContent.campaign, note.campaign);
   assert.equal(await mode(root), 0o700);
-  assert.equal(JSON.parse(await readFile(config, "utf8")).idleTimeout, "5m");
+  assert.equal(JSON.parse(await readFile(config, "utf8")).idleTimeout, undefined);
   await defaultClient.close();
   await initial.stop();
 

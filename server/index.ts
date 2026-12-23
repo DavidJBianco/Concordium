@@ -14,7 +14,7 @@ import { sheetInput, hpInput, giveItemInput, placeInput, stageInput, readinessIn
 import { createServer } from "node:http";
 import { createServer as createSocketServer } from "node:net";
 import { once } from "node:events";
-import { IdleShutdown } from "./idle.js";
+import { ServerActivity } from "./activity.js";
 import { readControl, requestSchema } from "./local.js";
 import type { Bundle } from "./environment.js";
 import type { CampaignWorkspace } from "./campaign-files.js";
@@ -40,7 +40,8 @@ interface Runtime {
   profile: string;
   tokenFile?: string;
   token?: string;
-  idleTimeoutMs: number;
+  log: (message: string) => void;
+  companionPid: number;
   workspace: CampaignWorkspace;
 }
 
@@ -66,8 +67,8 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
 }
 // Allow one 16 MiB asset after base64 encoding plus its JSON envelope.
 const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
-async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, idle: IdleShutdown) {
-  const runTool = (command: BridgeCommand, markdown = false) => idle.track(() => dispatch(bridge, command, markdown));
+async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, activity: ServerActivity) {
+  const runTool = (command: BridgeCommand, markdown = false) => activity.track(() => dispatch(bridge, command, markdown));
   const guideSummary = (s: Bundle["skills"][number]) => `skill="${s.id}" — ${s.description}`;
   const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Follow the guidance and skip unrelated guides.";
   const instructions = [
@@ -96,8 +97,8 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     server.registerResource(name, uri, { mimeType: "text/markdown", description },
       uri => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text }] }));
   }
-  registerCampaignTools(server, workspace, idle);
-  registerAssetTools(server, bridge, { backups, workspace, idle });
+  registerCampaignTools(server, workspace, activity);
+  registerAssetTools(server, bridge, { backups, workspace, activity });
   const imageSource=z.union([imagePageInput.shape.src,z.string().url().regex(/^https:\/\/.*\.(?:png|webp|jpe?g|gif)$/i)])
     .refine(ref=>(!ref.startsWith("https://") || bridge.storageState === "ready") && allowsImage(workspace.config.storage,ref,bridge.library),"Select a configured campaign image.");
   server.registerTool("read_journal_title", {
@@ -309,7 +310,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
   server.registerTool("apply_document_batch", {
     description: "Create, update or delete supported documents in order. Use exact field paths from describe_document_type. Stops on the first failure and reports confirmed results and unattempted operations.",
     inputSchema: batchInput, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }
-  }, ({ operations }, ctx) => idle.track(async () => {
+  }, ({ operations }, ctx) => activity.track(async () => {
     const session = bridge.session;
     const results: Record<string, unknown>[] = [];
     let stopped = false;
@@ -337,15 +338,12 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
 export async function serve(runtime: Runtime) {
   const { origin, workspace, port, token, socketPath } = runtime;
   const settings = workspace.config;
-  const idle = new IdleShutdown(runtime.idleTimeoutMs, () => {
-    console.error("Idle timeout reached. Stopping Concordium.");
-    stop();
-  });
+  const activity = new ServerActivity();
   validateOrigin(origin);
   const allowedOrigins = new Set([origin, ...Object.values(settings.targets).map(t => t.origin)]);
   const bridge = new FoundryBridge(origin);
-  const negotiation = new Negotiation(bridge, await treeId(), version, idle, await pairs(runtime.profile, runtime.environment), workspace.config.storage);
-  const client = () => idle.track(() => createServerForClient(bridge, runtime, idle));
+  const negotiation = new Negotiation(bridge, await treeId(), version, activity, await pairs(runtime.profile, runtime.environment), workspace.config.storage, runtime.log);
+  const client = () => activity.track(() => createServerForClient(bridge, runtime, activity));
   const mcpHandler = toNodeHandler(createMcpHandler(client, bodyLimits), bodyLimits);
   const validateHost = localhostHostValidation();
   const validateRequestOrigin = localhostOriginValidation();
@@ -368,7 +366,7 @@ export async function serve(runtime: Runtime) {
       return response.writeHead(404).end();
     // Stateless HTTP has no session lifetime between exchanges. Count the open
     // response (including streaming) and track tool work independently of aborts.
-    const release = idle.hold("http");
+    const release = activity.hold("http");
     response.once("finish", release);
     response.once("close", release);
     targetContext.run(scope, () => void mcpHandler(request, response));
@@ -416,7 +414,7 @@ export async function serve(runtime: Runtime) {
       if (request.command === "match-uploads") {
         const match = request.match;
         if (!match) return refuse("Invalid settings.");
-        return void idle.track(() => negotiation.matchUploads(runtime.profile, match))
+        return void activity.track(() => negotiation.matchUploads(runtime.profile, match))
           .then(() => socket.end(JSON.stringify({ ok: true, status: { matched: true } }) + "\n"))
           .catch(error => refuse(error instanceof Error && error.message.startsWith("Settings changed")
             ? "Settings changed. Review the current campaign." : "Cannot list this bucket. Test the saved connection."));
@@ -429,32 +427,26 @@ export async function serve(runtime: Runtime) {
         const site = peer.paired.find(device => device.id === peer.id)?.origin;
         const hints = new Set(Object.values(settings.targets)
           .filter(t => t.world === peer.world && t.origin === site).map(t => t.campaign));
-        const status = { running: true, pid: process.pid, profile: runtime.profile, origin, access: "workspace",
+        const status = { running: true, pid: process.pid, companionPid: runtime.companionPid, profile: runtime.profile, origin, access: "workspace",
           bridge: { ...peer, campaignHint: hints.size === 1 ? [...hints][0] : undefined },
           cli, build: runtime.bundle.build, skills: runtime.bundle.skills.map(s => s.name),
-          campaignRoot: workspace.root, ...idle.status(),
+          campaignRoot: workspace.root, activity: activity.status(),
           port: address && typeof address !== "string" ? address.port : undefined,
           http: !!token, tokenFile: runtime.tokenFile };
         return socket.end(JSON.stringify({ ok: true, status }) + "\n");
       }
       if (request.build !== runtime.bundle.build)
         return refuse("The CLI or skills have changed. Stop this server and reconnect.");
-      if ((request.idleTimeoutMs !== undefined && request.idleTimeoutMs !== idle.timeoutMs) || (request.http && !token) ||
+      if ((request.http && !token) ||
         (request.port !== undefined && request.port !== port) ||
         (request.origin !== undefined && request.origin !== origin))
         return refuse("Running server options differ. Stop this server before changing settings.");
-      if (request.command === "keep-alive") {
-        socket.once("close", idle.hold("companion"));
-        socket.write(JSON.stringify({ ok: true }) + "\n");
-        socket.resume();
-        return;
-      }
       const scope = scopeFor(request.target);
       if (!scope)
         return refuse("Unknown target. Check targets in config.json.");
-      socket.once("close", idle.hold("stdio"));
+      socket.once("close", activity.hold("stdio"));
       const transport = new StdioServerTransport(socket, socket, { maxBufferSize: bodyLimits.maxRequestBodySize });
-      serveStdio(client, { transport, onerror: error => console.error(error.message) });
+      serveStdio(client, { transport, onerror: error => runtime.log(error.message) });
       // Incoming socket events otherwise run in the listener's shared context.
       const receive = transport.onmessage!;
       transport.onmessage = message => targetContext.run(scope, () => receive(message));
@@ -467,6 +459,8 @@ export async function serve(runtime: Runtime) {
       socket.resume();
     }).catch(() => socket.destroy());
   });
+  // The owner may have exited during startup, before we could read EOF.
+  if (process.ppid !== runtime.companionPid) return;
   await once(httpServer.listen(port, "127.0.0.1"), "listening");
   try {
     await once(local.listen(socketPath), "listening");
@@ -475,8 +469,11 @@ export async function serve(runtime: Runtime) {
     httpServer.close();
     throw error;
   }
+  let stopped = false;
   function stop() {
-    idle.close();
+    if (stopped) return;
+    stopped = true;
+    process.stdin.destroy();
     local.close();
     httpServer.close();
     for (const socket of sessions)
@@ -484,11 +481,17 @@ export async function serve(runtime: Runtime) {
     for (const connection of sockets.clients)
       connection.terminate();
     httpServer.closeAllConnections();
+    // Give pending file operations a short chance to finish, but a hung
+    // provider or open request must never keep an orphaned server alive.
+    setTimeout(() => process.exit(0), 1500).unref();
   }
-  idle.start();
+  process.stdin.once("end", stop).once("close", stop).once("error", stop).resume();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const address = httpServer.address();
-  if (address && typeof address !== "string")
-    console.error("Concordium ready on 127.0.0.1:%d for %s", address.port, origin);
+  if (address && typeof address !== "string") {
+    const ready = "Concordium ready on 127.0.0.1:" + address.port + " for " + origin;
+    runtime.log(ready);
+    console.error(ready);
+  }
 }

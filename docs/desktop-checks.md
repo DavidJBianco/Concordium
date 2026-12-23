@@ -9,13 +9,14 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run build` | Compile the server and Foundry module. |
 | `npm run package:module` | Build and package `dist/concordium.zip`. |
 | `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
+| `node --test tests/asset-schema.mjs` | After building, compare native file and HTML fields with the migration policies and apply and undo repairs in memory using the installed Foundry models. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these two checks when the default installation is absent. |
 | `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
 | `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
 
 ## Previous verification
 
-**Phase 4 passed for the tested Mac workflows.** ChatGPT desktop’s Codex mode, Claude Chat and local Claude Code all reported the same live test world and game system through `describe_capabilities`. The automated checks cover shared connections, idle shutdown and recovery in a simulated game.
+**Phase 4 passed for the tested Mac workflows.** ChatGPT desktop’s Codex mode, Claude Chat and local Claude Code all reported the same live test world and game system through `describe_capabilities`. The automated checks cover shared connections, companion shutdown and recovery in a simulated game.
 
 | Surface | Verified from the checkout | Limits |
 | --- | --- | --- |
@@ -124,7 +125,7 @@ The automated stdio test in `tests/auto-start.mjs` checks discovery, rejected in
 
 ## Repeat the menu bar check
 
-In a logged-in Mac desktop session, run `npm run test:menu`. A temporary app opens a window briefly. It uses a private profile and a free port, checks both status images, then stops its own server and removes the test app and profile. This test needs a desktop session and runs separately from the standard source checks.
+In a logged-in Mac desktop session, run `npm run test:menu`. A temporary app opens a window briefly. It uses a private profile and a free port, checks both status images, then quits with its server running. A second launch tests force quit with a connected client. Both runs must leave the server stopped. This test needs a desktop session and runs separately from the standard source checks.
 
 ## Repeat the desktop runtime check
 
@@ -132,7 +133,7 @@ Use Node.js 24 on a Mac with both desktop apps installed. Set `CHATGPT_CODEX` to
 
 The check builds the companion and runs setup, repeat setup and removal in a disposable home. It then configures both clients in a fresh home, compares their registrations with the copyable settings shown in **AI Apps** and runs both desktop runtimes against those files. They share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies scripted tool requests to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
 
-Both clients must return the same world, system and bridge protocol. Both coding runtimes read all five guides through `get_skill` and compare the results with the checkout. Codex also checks the MCP resources and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Once the two-second test idle timeout stops the server, a new Claude Code session starts it over stdio on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
+Both clients must return the same world, system and bridge protocol. Both coding runtimes read all five guides through `get_skill` and compare the results with the checkout. Codex also checks the MCP resources and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Closing the companion pipe stops the server with Codex still connected. Verify that a new stdio connection fails until the companion restarts its server on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
 
 ## Desktop walkthrough
 
@@ -141,7 +142,7 @@ Use a disposable profile and a copy of the designated local test world. Follow t
 1. Use a clean Mac account. Follow setup from the module welcome link, select a disposable campaign directory, save the local origin, and start the companion. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
 2. Pair the GM browser by entering the code in **Paired Worlds**. Check the site, world, user and browser ID. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
 3. Connect both clients at once and close one. Check that the other can still read the first journal title. Confirm it independently in Foundry. Click the green anvil to disconnect and confirm local campaign tools remain available.
-4. Reconnect using the anvil. Stop the server and check for an orange ring. Reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Close all clients, release the companion and verify idle shutdown.
+4. Reconnect using the anvil. Stop the server and check for an orange ring. Check that a new stdio session cannot restart the server. Start it from the companion, reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Leave clients connected, quit the companion and verify the local server exits.
 5. For [bridge updates](../README.md#bridge-updates), compare the ZIP manifest, Module Management, the companion’s **Module** version and the result of `describe_capabilities` after relaunching the world. Confirm the expected world and game system too.
 6. Pair a second GM using a separate local server. Verify the same world on both. Confirm that a player has no pairing controls. Grant an assistant GM access and revoke a single browser from **Access & Permissions**. Check that the first GM stays connected. Forget a pairing locally and confirm that reconnect requires a new code.
 7. In a disposable world, configure [native S3](../README.md#connect-foundrys-file-browser) and restart Foundry. Check the bucket in the native picker. Choose **Campaign Storage → S3 in Foundry**. Confirm the service address and bucket list, test a missing region and save a valid region and folder. Reopen to confirm the saved selection. Check that a missing bucket does not silently select a replacement.

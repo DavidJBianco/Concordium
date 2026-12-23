@@ -40,14 +40,13 @@ export const uploadMatch = z.strictObject({
 export const requestSchema = z.strictObject({
   version: z.literal(1),
   environment: z.string(),
-  command: z.enum(["stdio", "keep-alive", "status", "stop", "pair", "forget", "match-uploads"]),
+  command: z.enum(["stdio", "status", "stop", "pair", "forget", "match-uploads"]),
   match: uploadMatch.optional(),
   id: z.uuid().optional(),
   code: z.string().regex(/^\d{6}$/).optional(),
   build: z.string().optional(),
   target: z.string().min(1).optional(),
   origin: z.string().optional(),
-  idleTimeoutMs: z.number().int().positive().optional(),
   http: z.boolean().optional(),
   port: z.number().optional(),
 });

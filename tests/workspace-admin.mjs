@@ -77,31 +77,31 @@ test("move verifies files and empty directories and refuses overlap, existing de
   assert.equal((await call("use", destination)).campaignRoot, destination);
 });
 
-test("companion settings preserve storage and targets, omit credentials and govern automatic starts", async t => {
+test("companion settings preserve storage and targets, omit credentials and preserve legacy profiles", async t => {
   const { home, call } = await fixture(t);
   const env = { HOME: home, PATH: process.env.PATH, FOUNDRY_ORIGIN: "https://ignored.example" };
   const invoke = async (...args) => (await run(process.execPath, [cli, ...args], { env })).stdout;
   const url = "http://127.0.0.1:30001";
   await assert.rejects(invoke("configure", "--origin", url + "/game"), /origin/);
-  await assert.rejects(invoke("configure", "--idle-timeout", "0m"), /idle timeout/);
   const { configFile } = await call("reset");
   const config = JSON.parse(await readFile(configFile));
+  config.idleTimeout = "15m";
   config.targets.test = { campaign: "Demo", world: "world", origin: url };
   config.storage = { Demo: { provider: "s3", region: "us-east-1", bucket: "test-bucket",
     accessKeyId: "dummy", secretAccessKey: "private-value" } };
   await writeFile(configFile, JSON.stringify(config));
-  await invoke("configure", "--origin", url, "--http", "--idle-timeout", "15m");
+  await invoke("configure", "--origin", url, "--http");
   const output = await invoke("settings");
   assert(!output.includes("private-value"));
   const prefs = JSON.parse(output);
   assert.equal(prefs.origin, url);
   assert.equal(prefs.http, true);
   assert.equal(prefs.cli, cli);
-  assert.equal(prefs.idleTimeout, "15m");
+  assert.equal(prefs.idleTimeout, undefined);
   assert.deepEqual(JSON.parse(await readFile(configFile)), { ...config, origin: url, http: true, idleTimeout: "15m" });
   const { spawn } = await import("node:child_process");
   const { setTimeout: wait } = await import("node:timers/promises");
-  const hold = spawn(process.execPath, [cli, "keep-alive", "--port", "0"], { env });
+  const hold = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--port", "0"], { env });
   try {
     let state;
     for (let i = 0; i < 35; i++) {
@@ -111,12 +111,12 @@ test("companion settings preserve storage and targets, omit credentials and gove
     }
     assert.equal(state.origin, url);
     assert.equal(state.http, true);
-    assert.equal(state.idleTimeoutMs, 900000);
+    assert.equal(state.pid, hold.pid);
     assert.equal(state.activity.companion, 1);
     await assert.rejects(invoke("configure", "--no-http"), /Stop the active/);
   } finally {
     hold.stdin.end();
-    await invoke("stop");
+    if (hold.exitCode === null) await new Promise(resolve => hold.once("close", resolve));
   }
   await invoke("configure", "--no-http");
   assert.equal(JSON.parse(await invoke("settings")).http, false);

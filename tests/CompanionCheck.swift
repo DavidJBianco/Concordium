@@ -167,13 +167,8 @@ import SwiftUI
         await model.save()
         precondition(model.failure == Notice.address)
         model.preferences.address = " https://Foundry.example:443/game?test=private#chat "
-        model.preferences.amount = "0"
-        await model.save()
-        precondition(model.failure == Notice.time)
-        model.preferences.amount = "30"
-        model.preferences.unit = .seconds
         await model.update(["workspace", "reset"])
-        precondition(model.changed && model.preferences.amount == "30")
+        precondition(model.changed && model.preferences.site == "https://foundry.example")
         precondition(Notice.failure(CLIError(message: "Another checkout or profile is active."), action: "status")
             .contains("Another copy"))
         precondition(Notice.connection("module")?.contains("Update") == true)
@@ -190,9 +185,9 @@ import SwiftUI
         precondition(model.running)
         await model.stop()
         model.autoStart = false
-        precondition(model.settings?.idleTimeout == "30s" && model.settings?.configured == true, model.failure)
+        precondition(model.settings?.configured == true, model.failure)
         precondition(model.settings?.origin == "https://foundry.example")
-        precondition(!model.changed && model.preferences.unit == .seconds)
+        precondition(!model.changed)
         precondition(model.settings?.libraries.isEmpty == true)
         var form = BucketConnection()
         precondition(form.problem?.field == .campaign && !form.publicUploads)
@@ -332,7 +327,7 @@ import SwiftUI
                 try await Task.sleep(for: .milliseconds(100))
             }
             precondition(!model.canStart)
-            precondition(model.running && model.holding && model.status?.idleTimeoutMs == 30000, model.failure)
+            precondition(model.running && model.holding && model.status?.pid != nil, model.failure)
             precondition(model.status?.build == model.settings?.build)
             precondition(model.serverStatus == ConnectionStatus("Server running", .success))
             precondition(model.foundryStatus == ConnectionStatus("Foundry disconnected", .warning))
@@ -345,15 +340,16 @@ import SwiftUI
                 model.release()
                 for _ in 1...20 {
                     await model.refresh()
-                    if model.status?.idleShutdownAt != nil { break }
+                    if model.status?.running == false { break }
                     try await Task.sleep(for: .milliseconds(100))
                 }
-                precondition(model.running && model.status?.idleShutdownAt != nil)
+                precondition(model.status?.running == false)
+            } else {
+                await model.stop()
             }
-            await model.stop()
             precondition(model.status?.running == false && model.failure.isEmpty && model.canStart, model.failure)
         }
-        print("Companion launch and appearance preferences, About metadata, settings, start, release, idle countdown, stop and restart passed.")
+        print("Companion launch and appearance preferences, About metadata, settings, start, shutdown on release, stop and restart passed.")
     }
 
     @MainActor static func preview<V: View>(_ content: V, width: CGFloat, height: CGFloat, output: String) async throws {

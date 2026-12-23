@@ -8,7 +8,7 @@ import type { uploadMatch } from "./local.js";
 import { verifyListing } from "./bucket-check.js";
 import { sharedLibrary, matchesLibrary, type StorageConfig } from "./storage-config.js";
 import type { FoundryBridge } from "./foundry-bridge.js";
-import type { IdleShutdown } from "./idle.js";
+import type { ServerActivity } from "./activity.js";
 
 const label = z.string().min(1).max(200).regex(/^[^\p{C}]+$/u);
 const hello = z.object({
@@ -25,13 +25,14 @@ export class Negotiation {
   private failure?: { issue: Problem; guidance: string; moduleVersion?: string; moduleProtocol?: number };
 
   constructor(private bridge: FoundryBridge, readonly environment: string,
-    readonly version: string, private idle: IdleShutdown, private store: Awaited<ReturnType<typeof pairs>>, private storage: Record<string, StorageConfig>) {}
+    readonly version: string, private activity: ServerActivity, private store: Awaited<ReturnType<typeof pairs>>, private storage: Record<string, StorageConfig>,
+    private log: (message: string) => void) {}
 
   private matching = false;
   async matchUploads(profile: string, request: z.infer<typeof uploadMatch>) {
     const { campaign, device, publicUploads } = request;
     const required = this.bridge.library, session = this.bridge.session;
-    const current = () => this.active?.id === device && this.bridge.session === session &&
+    const current = () => this.active?.id === device && this.bridge.gameConnected && this.bridge.session === session &&
       this.bridge.library === required && this.bridge.storageState === "missing";
     const old = this.storage[campaign];
     if (this.matching || !current() || required?.provider !== "s3" || old?.provider !== "s3" ||
@@ -56,11 +57,13 @@ export class Negotiation {
   }
 
   status() {
+    // Only a live game should appear as Connected in Paired Worlds and Storage.
+    const active = this.bridge.gameConnected ? this.active : undefined;
     return { protocol, serverVersion: this.version, environment: this.environment,
-      connected: !!this.active, ...this.failure, paired: this.store.list(), pending: this.pending?.info,
-      ...(this.active && { moduleVersion: this.active.version, moduleProtocol: this.active.protocol,
-        world: this.active.world, system: this.active.system, features: this.active.features,
-        id: this.active.id, name: this.active.name, library: this.bridge.library, storageState: this.bridge.storageState, campaign: this.bridge.campaign }) };
+      connected: !!active, ...this.failure, paired: this.store.list(), pending: this.pending?.info,
+      ...(active && { moduleVersion: active.version, moduleProtocol: active.protocol,
+        world: active.world, system: active.system, features: active.features,
+        id: active.id, name: active.name, library: this.bridge.library, storageState: this.bridge.storageState, campaign: this.bridge.campaign }) };
   }
   approve(id: string, code: string) {
     if (this.pending?.info.id !== id || this.active) return false;
@@ -78,7 +81,7 @@ export class Negotiation {
     const guidance = problems[issue] + (issue === "pairing" ? "" : " See README.md#bridge-updates.");
     this.failure = { issue, guidance, moduleVersion: peer?.version, moduleProtocol: peer?.protocol };
     this.bridge.unavailable = guidance;
-    console.error(guidance);
+    this.log(guidance);
   }
 
   accept(socket: WebSocket, origin: string) {
@@ -112,7 +115,6 @@ export class Negotiation {
       if (!done) socket.send(JSON.stringify(exchange.message));
     };
     const processMessage = async (raw: string) => {
-      if (this.active) return fail("busy");
       if (raw.length > 16384) return fail("unknown");
       if (!peer) {
         const message = JSON.parse(raw);
@@ -123,6 +125,7 @@ export class Negotiation {
         if (issue) return fail(issue);
         peer = hello.parse(message);
         const info = device(origin, peer);
+        if (this.active && (peer.mode !== "resume" || peer.id !== this.active.id)) return fail("busy");
         if (peer.mode === "resume") {
           secret = this.store.lookup(info);
           if (!secret) return cancel();
@@ -131,7 +134,7 @@ export class Negotiation {
         if (this.pending || this.store.has(peer.id)) return fail("busy");
         clearTimeout(timer);
         timer = setTimeout(cancel, 300000);
-        release = this.idle.hold("gm");
+        release = this.activity.hold("gm");
         const p = peer;
         this.failure = undefined;
         this.pending = { info, cancel, approve: code => {
@@ -147,6 +150,17 @@ export class Negotiation {
         if (!exchange) return cancel();
         const proof = await exchange.verify(JSON.parse(raw));
         if (done) return;
+        // Check ownership after the returning browser has proved its pairing.
+        // An unrelated tab or an unverified hello must never displace a GM.
+        if (this.active) {
+          const info = device(origin, peer);
+          if (!secret || this.active.id !== peer.id || this.active.system !== peer.system ||
+              this.store.lookup(info) !== secret) return fail("busy");
+          await this.bridge.checkPreviousTab(() => !done && socket.readyState === WebSocket.OPEN &&
+            this.store.lookup(info) === secret);
+          if (done) return;
+          if (this.active) return fail("busy");
+        }
         channel = proof.channel;
         socket.send(JSON.stringify(proof.message));
         return;
@@ -160,7 +174,7 @@ export class Negotiation {
       this.store.remember(info, secret ?? channel.secret);
       this.active = peer;
       this.pending?.cancel();
-      const free = this.idle.hold("gm");
+      const free = this.activity.hold("gm");
       clear();
       done = true;
       socket.off("message", receive);
@@ -173,7 +187,7 @@ export class Negotiation {
       }, 30000);
       socket.once("close", () => { clearInterval(pulse); this.active = undefined; free(); });
       this.failure = this.bridge.unavailable = undefined;
-      void channel.send(text => socket.send(text), { type: "ready" }).catch(() => socket.terminate());
+      void channel.send(text => socket.send(text), { type: "ready", gameStatus: peer.features.includes("game_status") }).catch(() => socket.terminate());
       this.bridge.connect(socket, origin, peer.features, channel, library, peer.world);
       if (library.provider === "filepicker") {
         this.bridge.storageState = "ready";
@@ -185,9 +199,8 @@ export class Negotiation {
         }
         this.bridge.campaign = entry[0];
         this.bridge.storageState = "checking";
-        const session = this.bridge.session;
         const finish = (result: "failed" | "ready") => {
-          if (this.bridge.library && session === this.bridge.session) this.bridge.storageState = result;
+          if (this.bridge.library === library) this.bridge.storageState = result;
         };
         void verifyListing(entry[1]).then(() => finish("ready"), () => finish("failed"));
       }
@@ -198,6 +211,5 @@ export class Negotiation {
       void processMessage(raw.toString()).catch(cancel).finally(() => { processing = false; });
     };
     socket.on("message", receive);
-    if (this.active) fail("busy");
   }
 }

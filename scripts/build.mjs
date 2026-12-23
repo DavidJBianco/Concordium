@@ -16,6 +16,7 @@ await copyFile(new URL("../LICENSE", import.meta.url), new URL("LICENSE", module
 await build({ entryPoints: ["dist/shared/pairing-wire.js"], bundle: true, platform: "browser",
   format: "esm", external: ["crypto"], define: { window: "globalThis" }, outfile: "dist/module/pairing-wire.js" });
 await copyFile("node_modules/tssrp6a/LICENSE", new URL("tssrp6a-LICENSE", moduleDir));
+await copyFile(new URL("../shared/asset-path.js", moduleDir), new URL("asset-path.js", moduleDir));
 
 const { version, compatibility } = JSON.parse(await readFile(new URL("module.json", moduleDir), "utf8"));
 const contract = await readFile(new URL("../shared/bridge-protocol.js", moduleDir), "utf8");
@@ -45,7 +46,7 @@ if (process.argv.includes("--package")) {
   const sources = await readdir(new URL("../module/", import.meta.url));
   const files = sources.filter(name => name.endsWith(".ts") && !name.endsWith(".d.ts"))
     .map(name => name.slice(0, -3) + ".js");
-  for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", "pairing-wire.js", "tssrp6a-LICENSE", ...files.sort()]) {
+  for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", "asset-path.js", "pairing-wire.js", "tssrp6a-LICENSE", ...files.sort()]) {
     zip.addFile(new URL(name, moduleDir), name);
   }
   zip.end();

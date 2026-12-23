@@ -52,8 +52,13 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
   const move = await client.callTool({ name: "asset_library", arguments: { operation: "move", path: "x.png", destination: "y.png" } });
   assert.equal(move.structuredContent.status, "not_started");
   assert.match(move.structuredContent.message, /asset_repair/);
-  assert.deepEqual(calls, ["describe_capabilities"]);
-  assert.equal((await receive(open())).issue, "busy");
+  const readiness = await client.callTool({ name: "asset_references", arguments: { operation: "readiness" } });
+  assert.match(readiness.structuredContent.message, /asset_readiness/);
+  assert.deepEqual(calls, ["describe_capabilities", "describe_capabilities"]);
+  const other = open();
+  await once(other, "open");
+  other.send(JSON.stringify(await greeting()));
+  assert.equal((await receive(other)).issue, "busy");
   assert.equal((await timeout).issue, "unknown");
   const state = await status();
   assert.equal(state.connected, true);

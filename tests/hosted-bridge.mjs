@@ -29,10 +29,18 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   const [error] = await once(rejected, "error");
   assert.match(error.message, /403/);
 
-  const { entry, disconnect } = await openGMTab(t, address);
+  const { entry, disconnect, loseGame, restoreGame } = await openGMTab(t, address);
   const expected = { world: "test-world", foundryVersion: "14.test", journal: { uuid: entry.uuid, title: entry.name } };
   const replies = await Promise.all([readTitle(), readTitle()]);
   for (const reply of replies) assert.deepEqual(reply.structuredContent, expected);
+  await loseGame();
+  const unavailable = await readTitle();
+  assert.equal(unavailable.isError, true);
+  assert.equal(unavailable.structuredContent.status, "not_started");
+  assert.match(unavailable.content[0].text, /Foundry disconnected/);
+  assert(!((await client.callTool({ name: "get_skill", arguments: { skill: "setup" } })).isError));
+  await restoreGame();
+  assert.deepEqual((await readTitle()).structuredContent, expected);
   const page = {
     uuid: entry.uuid + ".JournalEntryPage.note", name: "Watch", type: "text",
     text: { format: 2, markdown: "**Blue**" },

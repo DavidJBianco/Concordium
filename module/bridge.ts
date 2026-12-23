@@ -38,6 +38,12 @@ interface Journal {
 declare const CONST: { JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: number; HTML: number } };
 declare const game: {
   user: { isGM: boolean; id: string; name: string };
+  socket?: {
+    connected: boolean;
+    session?: { userId?: string };
+    on(event: "disconnect", callback: () => void): void;
+    on(event: "session", callback: (session: { sessionId?: string; userId?: string }) => void): void;
+  };
   settings: {
     register(module: string, key: string, config: object): void;
     get(module: "concordium", key: "rememberConnection"): boolean;
@@ -133,6 +139,11 @@ let reminder: ReturnType<typeof setTimeout> | undefined;
 let handshake: ReturnType<typeof setTimeout> | undefined;
 let deadline: ReturnType<typeof setTimeout> | undefined;
 let waitingSince = 0;
+let pageAway = false;
+let awaitingSession = false;
+let suspendedPair: string | undefined;
+let busyAttempts = 0;
+let reportGameState: ((connected: boolean) => void) | undefined;
 
 Hooks.once("init", () => {
   setupPairing(newPair, permitted);
@@ -170,8 +181,7 @@ function rememberChoice(enabled: boolean) {
 }
 
 function stopWaiting() {
-  setState("off");
-  closeConnection();
+  stop();
   if (game.user.isGM) ui.notifications.warn("Concordium couldn’t connect. Open the app and click the anvil to try again.");
 }
 
@@ -190,6 +200,7 @@ function scheduleDeadline(value: string) {
 function setState(next: ConnectionState) {
   if (state === next) return;
   state = next;
+  if (next !== "waiting") busyAttempts = 0;
   clearTimeout(reminder);
   clearTimeout(retry);
   retry = undefined;
@@ -207,6 +218,7 @@ function setState(next: ConnectionState) {
 
 function closeConnection(issue?: keyof typeof problems) {
   clearTimeout(handshake);
+  reportGameState = undefined;
   dismiss?.();
   dismiss = undefined;
   currentId = undefined;
@@ -221,8 +233,49 @@ function closeConnection(issue?: keyof typeof problems) {
 let currentId: string | undefined;
 let dismiss: (() => void) | undefined;
 function stop() {
+  suspendedPair = undefined;
   setState("off");
   closeConnection();
+}
+
+// Foundry's game socket and the local bridge have independent lifetimes.
+// Keep a negotiated local connection while the game is offline. Navigation
+// and older companions release it without remembering an explicit opt-out.
+function gameOnline() {
+  return !pageAway && !awaitingSession && game.socket?.connected !== false &&
+    (!game.socket?.session || game.socket.session.userId === game.user.id);
+}
+function suspend() {
+  if (state === "off") return;
+  if (!pageAway && reportGameState) {
+    if (state !== "offline") {
+      setState("offline");
+      clearTransfers();
+      clearRepairs();
+      reportGameState(false);
+    }
+    return;
+  }
+  if (!saved() || game.settings.get("concordium", "retryMinutes") === "0") return stop();
+  suspendedPair = pairKey();
+  clearTimeout(retry);
+  retry = undefined;
+  closeConnection();
+  setState("waiting");
+}
+function resume() {
+  if (!gameOnline()) return;
+  if (state === "offline" && reportGameState) {
+    if (!permitted(undefined, currentId) || saved()?.id !== currentId) return stop();
+    reportGameState(true);
+    setState("connected");
+    return;
+  }
+  if (!suspendedPair) return;
+  const key = suspendedPair;
+  suspendedPair = undefined;
+  if (state !== "waiting" || key !== pairKey() || !saved()) return stop();
+  connect();
 }
 function checkAccess() {
   if (!permitted(undefined, currentId)) stop();
@@ -266,6 +319,11 @@ function connect(pair = false) {
   if (connection) return;
   const previous = pair ? undefined : saved();
   if (!previous && !pair) return stop();
+  if (!gameOnline()) {
+    if (!previous) return stop();
+    setState("waiting");
+    return suspend();
+  }
   if (!globalThis.crypto?.subtle) {
     stop();
     return connectionHelp("Use a secure Foundry address (HTTPS) or open Foundry on this computer.");
@@ -291,8 +349,20 @@ function connect(pair = false) {
   let password = previous?.secret;
   let channel: Channel | undefined;
   let ready = false;
+  let gameEpoch = 0;
   const reject = (issue: keyof typeof problems) => {
     if (socket !== connection) return;
+    if (issue === "busy" && previous) {
+      // A page reload can overlap the previous socket's close event.
+      // Keep the pairing, give it a brief grace period and avoid a pairing dialog.
+      closeConnection();
+      if (game.settings.get("concordium", "retryMinutes") !== "0" && ++busyAttempts <= 3) {
+        retry = setTimeout(() => connect(), 1000);
+        return;
+      }
+      stop();
+      return ui.notifications.warn(problems.busy);
+    }
     if (issue === "pairing" && previous && saved()?.id === previous.id) {
       try { localStorage.removeItem(key); } catch { /* Manual pairing remains available. */ }
     }
@@ -302,7 +372,7 @@ function connect(pair = false) {
   };
   handshake = setTimeout(() => socket.close(), handshakeTimeout + 500);
   socket.onopen = () => {
-    if (!valid()) return socket.close();
+    if (!valid() || !gameOnline()) return socket.close();
     socket.send(JSON.stringify(hello));
   };
   socket.onclose = () => {
@@ -323,9 +393,13 @@ function connect(pair = false) {
   };
   async function receive(raw: string) {
     if (!valid()) return socket.close();
+    // A competing login may finish between proof and confirmation.
+    if (!ready && raw.startsWith("{")) {
+      const rejection = JSON.parse(raw);
+      if (rejection.type === "reject") return reject(Object.hasOwn(problems, rejection.issue) ? rejection.issue : "unknown");
+    }
     if (!channel) {
       const message = JSON.parse(raw);
-      if (message.type === "reject") return reject(Object.hasOwn(problems, message.issue) ? message.issue : "unknown");
       if (!password) {
         const issue = mismatch(message, environment, "module");
         if (issue) return reject(issue);
@@ -357,14 +431,27 @@ function connect(pair = false) {
       dismiss = undefined;
       if (!previous) localStorage.setItem(key, JSON.stringify({ id, secret: channel.secret }));
       ready = true;
+      if (message.gameStatus === true) {
+        const secure = channel;
+        reportGameState = connected => {
+          if (!connected) gameEpoch++;
+          void secure.send(write, { type: "game_status", connected }).catch(() => socket.close());
+        };
+      }
       setState("connected");
+      if (!gameOnline()) return suspend();
       void recordDevice(id).catch(() => ui.notifications.warn("Couldn’t update the browser list."));
       return ui.notifications.info("Concordium connected.");
     }
     if (!message || typeof message.id !== "string") return reject("unknown");
+    // Never execute an old queued command or deliver an old result in a
+    // resumed game session, even if the same browser socket stayed open.
+    if (!gameOnline() || (reportGameState && message.gameEpoch !== gameEpoch)) return;
     const secure = channel;
+    const epoch = gameEpoch;
     void handle(message).then(reply => {
-      if (valid() && socket.readyState === WebSocket.OPEN) return secure.send(write, reply);
+      if (valid() && gameOnline() && epoch === gameEpoch && socket.readyState === WebSocket.OPEN)
+        return secure.send(write, reply);
     }).catch(() => reject("pairing"));
   }
   let queue = Promise.resolve();
@@ -425,6 +512,17 @@ Hooks.on("renderSceneControls", (_, root) => {
 });
 
 Hooks.once("ready", () => {
+  game.socket?.on("disconnect", () => {
+    awaitingSession = true;
+    suspend();
+  });
+  game.socket?.on("session", session => {
+    if (!session?.sessionId || !session.userId || session.userId !== game.user.id) return stop();
+    awaitingSession = false;
+    resume();
+  });
+  globalThis.addEventListener?.("pagehide", () => { pageAway = true; suspend(); });
+  globalThis.addEventListener?.("pageshow", () => { pageAway = false; resume(); });
   if (game.system.id === "dnd5e") Hooks.on("preCreateChatMessage", bindAttackDamage);
   if (!permitted() || !saved() || state !== "off") return;
   if (!game.settings.get("concordium", "rememberConnection")) return;

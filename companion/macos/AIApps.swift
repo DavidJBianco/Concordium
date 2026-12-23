@@ -87,6 +87,9 @@ struct AIApps: View {
             }.pickerStyle(.segmented).labelsHidden().frame(width: 280).disabled(busy)
         }
         FeedbackLabel(.warning, "Only connect apps you trust. They can change your campaign files and act as GM.")
+        if !model.running {
+            FeedbackLabel(.warning, "Choose Start Server before reopening your AI app. Keep Concordium running while you use it.")
+        }
         configuration
         CopyableText(title: "File to edit", value: settingsFile,
                      font: .system(.callout, design: .monospaced),

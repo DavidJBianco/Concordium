@@ -8,6 +8,17 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ## Active work
 
+### Companion and local server
+
+- [x] Build module 0.7.6 and the local server with optional game connection status on protocol 2. A temporary Foundry outage keeps the MCP client and authenticated browser link open. A fresh login from the same paired browser can replace a disconnected or unresponsive GM page. A responsive session and pending work are protected.
+- [x] Pass all 126 source tests and verify all 27 files in the release ZIP. Tests used the compiled module with a simulated Foundry socket, HTTP and stdio MCP clients. Verified offline errors, local help, same-socket recovery, stale request rejection, a new GM login, active-tab protection, user changes and an interrupted batch. No live game was restarted.
+- [x] Deploy 0.7.6 to Treevers through Finder WebDAV. Replaced five module files and verified all 27 against the ZIP. Left the running world, GM tab and companion untouched.
+- [ ] Verify 0.7.6 after restarting the companion and reloading the GM tab. Test a brief network loss and a full Foundry restart with a paired GM, then confirm status and world identity through the original MCP client. See the [desktop checks](desktop-checks.md#build-and-test).
+- [x] Make the companion own the server process. Closing the window leaves the menu bar app running. Stop, Quit and loss of the app close the server even with active clients. Remove independent startup, **Keep Running** and the idle timer. Retain existing registrations and profile compatibility. See [Manage the local server](../README.md#manage-the-local-server).
+- [x] All 116 source tests and the [companion, menu and desktop checks](desktop-checks.md#build-and-test) passed. The native test covered normal quit and force quit with an attached client. Simulated tests covered simultaneous GM, HTTP and stdio connections, a stale socket, legacy settings and client attempts to restart. Rebuilt and checked the local ZIP with the updated setup guide.
+- [x] Replaced the idle detached server on the development computer. Verified the running app was the server’s parent and a fresh MCP session identified Treevers on Foundry 14.370, D&D5e 6.0.6 and module 0.7.3. No hosted code change was needed.
+- [ ] Check automatic reconnection in each desktop chat UI after restarting the companion. For clients that miss the connection, reopen the AI app after the companion reports **Server running**.
+
 ### 1. Verify the five guides
 
 - [x] Document the interview decisions and engineering gaps (`5683cb3`).
@@ -81,6 +92,15 @@ Record the prompt, observed guides, unexpected access and any manual prompting r
 - [ ] Verify [restoration and reference checks](skill-gaps.md#storage-backup-and-recovery) with changed, excluded and extra files. Preserve changes made since review.
 
 ### 6. Rehearse complete migrations
+
+- [x] Build and check the 0.7.4 module ZIP. Add the [readiness report and reviewed repairs](../README.md#move-assets-and-repair-links), including prototype and placed-token rings, turn markers, effects, card faces and additional artwork and rich text. Keep world setup, custom fonts, scripts, history, flags and unfamiliar fields for manual review. Report file verification and reference changes separately.
+- [x] Pass all 122 source tests, including an isolated stdio MCP preview, apply and undo, a local S3 copy used by three fields, and stale array and setting checks. The [installed schema check](desktop-checks.md#build-and-test) covered 45 native file and HTML fields on Foundry 14.371. In-memory Foundry models accepted eight edits and restored the original sources on undo.
+- [x] Deploy 0.7.4 to Treevers over Finder WebDAV. Added two files and replaced five, then verified all 26 files against the release ZIP. The local companion was stopped. No world restart, GM tab reload or live migration was performed.
+- [x] Confirm the connected Treevers GM tab reported 0.7.4 through companion status. Reproduced the possible match on a versioned actor ring with a disposable fixture.
+- [x] Build and verify the 0.7.5 ZIP with shared handling for local cache tags, timestamps and viewer fragments. The 124 passing source tests include simulated MCP preview, apply and undo, one S3 copy for multiple variants, native Foundry ring fields, conflict detection on a changed version, and rejection of mixed or signed queries. All 27 package files matched the build.
+- [x] Deploy 0.7.5 to Treevers through Finder WebDAV. Added one file, replaced four and verified all 27 against the ZIP. Left the active GM session, world and companion running as requested.
+- [ ] Verify the active GM tab advertises 0.7.5 and `asset_readiness` after the GM restarts the companion and reloads Foundry. Check a versioned ring through a read-only scan before starting a new migration preview.
+- [ ] Test the packaged module in an isolated copy of the local test world with a GM and player. Verify rendered ring art, settings persistence after reload, native journal editing and player delivery. The running hosted GM session was left alone. No live migration was performed.
 
 - [ ] Resolve [migration feasibility](skill-gaps.md#migration-feasibility-checks), including separate source and destination access, exclusivity across GMs, safe archiving and restart recovery.
 - [ ] Implement the [two approvals and recovery safeguards](skill-decisions.md#migration). Test joins, interrupted writes, explicit resume and whole-migration rollback.

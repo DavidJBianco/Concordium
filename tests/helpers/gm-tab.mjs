@@ -1,6 +1,6 @@
 import { sceneControls } from "./scene-controls.mjs";
 import assert from "node:assert/strict";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { WebSocket } from "ws";
 import { origin, control } from "./native.mjs";
 
@@ -15,7 +15,8 @@ export async function openGMTab(t, address) {
     }
   };
   const entry = { name: "The old watchtower", uuid: "JournalEntry.example" };
-  globalThis.game = { user: { id: "gm", isGM: false }, system: { id: "dnd5e" }, world: { id: "test-world" }, version: "14.test", journal: { contents: [entry] } };
+  const socket = Object.assign(new EventEmitter(), { connected: true, session: { sessionId: "demo", userId: "gm" } });
+  globalThis.game = { socket, user: { id: "gm", isGM: false }, system: { id: "dnd5e" }, world: { id: "test-world" }, version: "14.test", journal: { contents: [entry] } };
   globalThis.CONFIG = { Canvas: { visionModes: {} } };
   globalThis.CONST = { FOG_EXPLORATION_MODES: {} };
   function connect(nextAddress) {
@@ -32,14 +33,40 @@ export async function openGMTab(t, address) {
   assert.equal(controls.render(), undefined);
   game.user.isGM = true;
   const button = controls.render();
+  controls.ready();
   const toggle = () => button.click();
   t.after(() => {
     if (button["aria-pressed"] === "true") toggle();
     moduleSocket?.terminate();
   });
   await connect(address);
+  async function waitForGame(connected) {
+    for (let i = 0; i < 10; i++) {
+      const status = await control(address, "status");
+      if (status.bridge.connected === connected) {
+        assert.equal(status.activity.gm, 1);
+        return;
+      }
+    }
+    assert.fail("Companion did not get the game status.");
+  }
+  const first = moduleSocket;
   return {
     entry, connect,
+    async loseGame() {
+      socket.connected = false;
+      socket.emit("disconnect");
+      assert.match(button["aria-label"], /Foundry disconnected/);
+      await waitForGame(false);
+      assert.equal(moduleSocket.readyState, WebSocket.OPEN);
+    },
+    async restoreGame() {
+      socket.connected = true;
+      socket.emit("session", socket.session);
+      await waitForGame(true);
+      assert.equal(first, moduleSocket);
+      assert.match(button["aria-label"], /^Concordium connected/);
+    },
     async disconnect() {
       const closed = once(moduleSocket, "close");
       toggle();

@@ -3,7 +3,7 @@ import { storageConfig, checkLibraries } from "./storage-config.js";
 import path from "node:path";
 import { lstat, mkdir } from "node:fs/promises";
 import { z } from "zod";
-import { defaultIdleTimeout, idleMilliseconds } from "./idle.js";
+import { idleMilliseconds } from "./idle.js";
 
 export function relative(value: string): string {
   if (!value || value.length > 2048 || value.split("/").some(s =>
@@ -79,14 +79,14 @@ const configSchema = z.strictObject({
   campaignRoot: z.string().min(1),
   origin: z.string().optional(),
   http: z.boolean().optional(),
-  idleTimeout: z.string().default(defaultIdleTimeout),
+  idleTimeout: z.string().optional(),
   targets: z.record(z.string(), targetSchema).default({}),
   storage: z.record(z.string(), storageConfig).default({})
 });
 type Target = z.infer<typeof targetSchema>;
 export function validateConfig(input: unknown) {
   const c = configSchema.parse(input);
-  idleMilliseconds(c.idleTimeout);
+  if (c.idleTimeout !== undefined) idleMilliseconds(c.idleTimeout);
   if (c.origin !== undefined) validateOrigin(c.origin);
   for (const campaign of Object.keys(c.storage)) segment(campaign);
   checkLibraries(c.storage);

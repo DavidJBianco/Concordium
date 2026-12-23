@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const documentType = z.enum(["Scene", "Playlist", "PlaylistSound", "Note", "Level", "Token", "Wall", "AmbientLight", "Region", "RegionBehavior", "RollTable", "TableResult", "Actor", "Item", "Combat", "Combatant", "JournalEntry", "JournalEntryPage", "Folder"]);
+export const documentType = z.enum(["Scene", "Playlist", "PlaylistSound", "Note", "Level", "Token", "Wall", "AmbientLight", "Region", "RegionBehavior", "RollTable", "TableResult", "Actor", "Item", "Combat", "Combatant", "JournalEntry", "JournalEntryPage", "Folder", "CombatantGroup", "Drawing", "Macro", "Cards", "Card", "AmbientSound", "Tile"]);
 export type DocumentType = z.infer<typeof documentType>;
 const uuid = z.string().min(1);
 const fields = z.array(z.string().min(1)).max(40).optional();

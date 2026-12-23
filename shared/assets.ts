@@ -36,6 +36,7 @@ export type AssetCommand =
   | {
       action: "asset_scan";
       inventory?: boolean;
+      readiness?: boolean;
       world: string;
       source?: string;
       scene?: string;

@@ -1,3 +1,4 @@
+import { editableAssets } from "./asset-fields.js";
 import { protocol, version, features } from "./build-info.js";
 import type { DocumentType, WorldCommand } from "../shared/world.js";
 
@@ -57,7 +58,7 @@ declare const game: {
 };
 
 // Only these data fields cross the bridge. Dotted updates leave sibling settings intact.
-interface Scope { optionalParent?: DocumentType; parent?: DocumentType; write: string[]; read?: string[]; readOnly?: boolean }
+interface Scope { optionalParent?: DocumentType; parent?: DocumentType; write: string[]; read?: string[]; readOnly?: boolean; updateOnly?: boolean }
 const lightFields = ["dim", "bright", "color", "alpha", "angle", "attenuation", "luminosity", "saturation", "contrast",
   "shadows", "animation.type", "animation.speed", "animation.intensity", "animation.reverse", "darkness.min", "darkness.max"];
 const scopes: Record<DocumentType, Scope> = {
@@ -66,25 +67,32 @@ const scopes: Record<DocumentType, Scope> = {
     "environment.cycle", "environment.globalLight.enabled", "environment.globalLight.bright", "environment.globalLight.color",
     "environment.globalLight.darkness.min", "environment.globalLight.darkness.max", "initialLevel"], read: ["active", "fog.reset"] },
   Playlist: { write: ["name", "mode", "fade", "folder", "sort"], read: ["playing"] },
-  PlaylistSound: { parent: "Playlist", write: ["name", "path", "repeat", "volume", "fade", "sort"], read: ["playing"] },
+  PlaylistSound: { parent: "Playlist", write: ["name", ...editableAssets.PlaylistSound, "repeat", "volume", "fade", "sort"], read: ["playing"] },
   Note: { parent: "Scene", write: ["entryId", "pageId", "x", "y", "levels", "elevation", "text", "iconSize",
-    "texture.src", "global", "locked", "textColor", "fontSize"] },
-  Level: { parent: "Scene", write: ["name", "sort", "elevation.bottom", "elevation.top", "background.src",
-    "background.color", "foreground.src", "fog.src", "visibility.levels"] },
-  Token: { parent: "Scene", write: ["name", "actorId", "actorLink", "texture.src", "x", "y", "width", "height", "level", "elevation", "hidden", "disposition", "sight.enabled", "sight.range", "sight.angle", "sight.visionMode", "sight.color", "sight.brightness", "sight.saturation", "sight.contrast", "sight.attenuation", ...lightFields.map(f => "light." + f)] },
-  Wall: { parent: "Scene", write: ["c", "levels", "door", "ds", "move", "sight", "light", "sound"] },
+    ...editableAssets.Note, "global", "locked", "textColor", "fontSize"] },
+  Level: { parent: "Scene", write: ["name", "sort", "elevation.bottom", "elevation.top", ...editableAssets.Level,
+    "background.color", "visibility.levels"] },
+  Token: { parent: "Scene", write: ["name", "actorId", "actorLink", ...editableAssets.Token, "x", "y", "width", "height", "level", "elevation", "hidden", "disposition", "sight.enabled", "sight.range", "sight.angle", "sight.visionMode", "sight.color", "sight.brightness", "sight.saturation", "sight.contrast", "sight.attenuation", ...lightFields.map(f => "light." + f)] },
+  Wall: { parent: "Scene", write: ["c", "levels", "door", "ds", "move", "sight", "light", "sound", ...editableAssets.Wall] },
   AmbientLight: { parent: "Scene", write: ["name", "x", "y", "levels", "hidden", "rotation", "walls", "vision", "elevation", ...lightFields.map(f => "config." + f)] },
   Region: { parent: "Scene", write: ["name", "color", "levels", "shapes", "elevation.bottom", "elevation.top",
     "elevation.topInclusive", "visibility", "highlightMode", "displayMeasurements", "hidden", "locked"] },
   RegionBehavior: { parent: "Region", write: ["name", "type", "disabled", "system.destinations", "system.snap", "system.placement", "system.choice", "system.revealed"] },
-  RollTable: { write: ["name", "img", "description", "formula", "replacement", "displayRoll", "folder", "sort"] },
-  TableResult: { parent: "RollTable", write: ["name", "type", "description", "img", "documentUuid", "weight", "range", "drawn"] },
-  Actor: { write: ["name", "type", "folder", "sort", "img", "prototypeToken.texture.src"] },
-  Item: { optionalParent: "Actor", write: ["name", "type", "folder", "sort", "img"] },
+  RollTable: { write: ["name", ...editableAssets.RollTable, "description", "formula", "replacement", "displayRoll", "folder", "sort"] },
+  TableResult: { parent: "RollTable", write: ["name", "type", "description", ...editableAssets.TableResult, "documentUuid", "weight", "range", "drawn"] },
+  Actor: { write: ["name", "type", "folder", "sort", ...editableAssets.Actor] },
+  Item: { optionalParent: "Actor", write: ["name", "type", "folder", "sort", ...editableAssets.Item] },
   Combat: { write: ["name", "scene"], read: ["active", "round", "turn"] },
-  Combatant: { parent: "Combat", write: ["name", "sceneId", "tokenId", "actorId", "hidden", "defeated"], read: ["initiative"] },
+  Combatant: { parent: "Combat", write: ["name", "sceneId", "tokenId", "actorId", "hidden", "defeated", ...editableAssets.Combatant], read: ["initiative"] },
   JournalEntry: { write: ["name", "folder", "sort"], read: ["ownership"] },
   JournalEntryPage: { parent: "JournalEntry", write: [], read: ["name", "type", "sort", "ownership", "src", "image.caption"], readOnly: true },
+  CombatantGroup: { parent: "Combat", updateOnly: true, write: editableAssets.CombatantGroup },
+  Drawing: { parent: "Scene", updateOnly: true, write: editableAssets.Drawing },
+  Tile: { parent: "Scene", updateOnly: true, write: editableAssets.Tile },
+  AmbientSound: { parent: "Scene", updateOnly: true, write: editableAssets.AmbientSound },
+  Macro: { updateOnly: true, write: editableAssets.Macro },
+  Cards: { updateOnly: true, write: editableAssets.Cards },
+  Card: { parent: "Cards", updateOnly: true, write: editableAssets.Card },
   Folder: { write: ["name", "type", "folder", "sort", "color"] }
 };
 export function resolve(uuid: string): Doc {
@@ -153,7 +161,7 @@ function describe(type: DocumentType) {
     const field = schema.getField(path, { source: type === "RegionBehavior" ? { type: "teleportToken" } : {} });
     return { path, writable: isWritable(type, path), fieldType: field?.constructor.name, required: field?.required };
   });
-  return { type, parent: scope.parent ?? null, optionalParent: scope.optionalParent, readOnly: !!scope.readOnly, fields };
+  return { type, parent: scope.parent ?? null, optionalParent: scope.optionalParent, readOnly: !!scope.readOnly, updateOnly: !!scope.updateOnly, fields };
 }
 function documentLabel(doc: Doc) {
   return doc.documentName === "Note" ? (doc as Doc & { label: string }).label : doc.name ?? null;
@@ -331,6 +339,7 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
     case "mutate_document": {
       const op = command.operation;
       if (op.op === "create") {
+        if (scopes[op.type].updateOnly) throw new Error("Only asset updates are supported on this document type.");
         const parent = parentFor(op.type, op.parentUuid);
         checkWrite(op.type, op.data);
         let data = op.data;
@@ -350,6 +359,7 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
       const doc = resolve(op.uuid);
       if (scopes[doc.documentName].readOnly) throw new Error("Document type is read-only in this tool.");
       if (op.op === "delete") {
+        if (scopes[doc.documentName].updateOnly) throw new Error("Only asset updates are supported on this document type.");
         if (doc.documentName === "RegionBehavior" && doc.toObject().type !== "teleportToken") throw new Error("Only teleportToken behaviors can be removed.");
         const deleted = summary(doc);
         if (!await doc.delete()) throw new Error("Foundry cancelled deletion.");

@@ -88,7 +88,7 @@ struct ConnectionStatus: Equatable {
         startIfConfigured()
     }
     private func startIfConfigured() {
-        if autoStart, status != nil, settings?.origin.isEmpty == false, failure.isEmpty { start() }
+        if autoStart, editable, settings?.origin.isEmpty == false, failure.isEmpty { start() }
     }
 
     private var statusFailed = false
@@ -133,8 +133,7 @@ struct ConnectionStatus: Equatable {
     }
     func save() async {
         message = ""
-        guard let timeout = preferences.timeout else { failure = Notice.time; return }
-        var args = ["configure", "--idle-timeout", timeout, preferences.http ? "--http" : "--no-http"]
+        var args = ["configure", preferences.http ? "--http" : "--no-http"]
         if !preferences.address.isEmpty || settings?.origin.isEmpty == false {
             guard let site = preferences.site else { failure = Notice.address; return }
             args += ["--origin", site]
@@ -144,11 +143,15 @@ struct ConnectionStatus: Equatable {
         if firstAddress { startIfConfigured() }
     }
     func start() {
-        guard process == nil, !busy else { return }
+        guard process == nil, !running, !busy else { return }
         message = ""
         failure = ""
         do {
-            let p = try cli.process(["keep-alive"] + (serverPort.map { ["--port", String($0)] } ?? []))
+            let owner = String(ProcessInfo.processInfo.processIdentifier)
+            let p = try cli.process(["companion-server", "--owner-pid", owner] +
+                                    (serverPort.map { ["--port", String($0)] } ?? []))
+            // Only this app owns the write end. Even a force quit signals EOF
+            // to the server, independently of the menu and window lifecycle.
             let pipe = Pipe(), errors = Pipe()
             p.standardInput = pipe
             p.standardOutput = FileHandle.nullDevice
@@ -159,7 +162,7 @@ struct ConnectionStatus: Equatable {
                     guard let self, self.process === child else { return }
                     self.release()
                     if child.terminationStatus != 0 {
-                        self.failure = Notice.failure(CLIError(message: text), action: "keep-alive")
+                        self.failure = Notice.failure(CLIError(message: text), action: "companion-server")
                     }
                     await self.refresh()
                 }
@@ -168,7 +171,17 @@ struct ConnectionStatus: Equatable {
             input = pipe.fileHandleForWriting
             process = p
             holding = true
-        } catch { failure = Notice.failure(error, action: "keep-alive") }
+            // Refresh the menu as soon as the child is ready, including when
+            // the window is closed and regular status polling is less frequent.
+            Task {
+                for _ in 0..<30 {
+                    guard self.process === p, !self.running else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard self.process === p else { return }
+                    await self.refresh()
+                }
+            }
+        } catch { failure = Notice.failure(error, action: "companion-server") }
     }
     func release() {
         try? input?.close()
@@ -177,8 +190,26 @@ struct ConnectionStatus: Equatable {
         holding = false
     }
     func stop() async {
-        release()
-        await update(["stop"], success: "Server stopped. Your AI app can start it again.")
+        guard !busy else { return }
+        if let child = process {
+            // Wait for our own server to release the profile lock before a
+            // storage save or restart. Never send a second stop to a new owner.
+            busy = true
+            release()
+            for _ in 0..<80 {
+                if !child.isRunning { break }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            busy = false
+            guard !child.isRunning else {
+                failure = "The server is still stopping. Wait for it to finish before restarting."
+                return
+            }
+            await update(success: "Server stopped.")
+        } else if running {
+            // A server left over from an older build has no owner pipe.
+            await update(["stop"], success: "Server stopped.")
+        }
     }
     func choose(move: Bool) {
         let panel: NSSavePanel

@@ -1,19 +1,20 @@
-export type ConnectionState = "off" | "waiting" | "connected";
+export type ConnectionState = "off" | "waiting" | "offline" | "connected";
 
 const labels = {
   off: "Concordium disconnected · Click to connect",
   waiting: "Waiting for Concordium · Click to stop trying",
+  offline: "Foundry disconnected · Concordium is waiting for the game · Click to disconnect",
   connected: "Concordium connected · Click to disconnect"
 };
 
-const colors = { off: "", waiting: "#ffb454", connected: "#66e5a3" };
+const colors = { off: "", waiting: "#ffb454", offline: "#ffb454", connected: "#66e5a3" };
 
 // Use the companion's small menu bar mark. Fill the anvil only after confirmation.
 export function updateControl(button: HTMLButtonElement, state: ConnectionState) {
   button.setAttribute("aria-label", labels[state]);
-  button.setAttribute("aria-pressed", String(state === "waiting" || state === "connected"));
+  button.setAttribute("aria-pressed", String(state !== "off"));
   button.style.color = colors[state];
-  button.querySelector(".progress-ring")!.setAttribute("visibility", state === "waiting" ? "visible" : "hidden");
+  button.querySelector(".progress-ring")!.setAttribute("visibility", state === "waiting" || state === "offline" ? "visible" : "hidden");
   button.querySelector(".anvil")!.setAttribute("fill", state === "connected" ? "currentColor" : "none");
 }
 

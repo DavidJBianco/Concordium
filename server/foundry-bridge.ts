@@ -21,7 +21,17 @@ export class FoundryBridge {
   storageState?: "checking" | "missing" | "ready" | "failed";
   campaign?: string;
   private world?: string;
+  private gameEpoch = 0;
+  private offline = false;
+  get gameConnected() { return this.socket?.readyState === WebSocket.OPEN && !this.offline; }
+  private requireGame() {
+    if (this.offline)
+      throw new DeliveryError("Foundry disconnected. Concordium is still running. Wait for the GM tab to reconnect, then try again.", "not_started");
+    if (!this.socket)
+      throw new DeliveryError(this.unavailable ?? "Foundry disconnected. Open the intended world as GM to reconnect.", "not_started");
+  }
   assetScope() {
+    this.requireGame();
     const scope = targetContext.getStore();
     if (!this.library || this.socket?.readyState !== WebSocket.OPEN || (scope?.world && scope.world !== this.world) ||
         this.origin !== (scope?.origin ?? this.defaultOrigin))
@@ -32,8 +42,34 @@ export class FoundryBridge {
   }
   private channel?: Pick<Channel, "send">;
   disconnect() { this.socket?.terminate(); }
+  // A browser can answer WebSocket pings even when its GM page is gone or
+  // suspended. Only an authenticated resume of the same pairing probes it.
+  async checkPreviousTab(stillResuming: () => boolean) {
+    const socket = this.socket;
+    if (!socket || this.pending.size) return;
+    if (!this.offline) {
+      const timeout = new Error("GM tab did not respond to the reconnect check.");
+      try {
+        await this.dispatch({ action: "describe_capabilities" }, this.session, timeout);
+        return;
+      } catch (error) {
+        // Even an application error proves the page is responsive.
+        if (error !== timeout && !this.offline) return;
+      }
+    }
+    if (socket !== this.socket || this.pending.size || !stillResuming()) return;
+    await new Promise<void>(resolve => {
+      socket.once("close", () => resolve());
+      socket.terminate();
+    });
+  }
   session = 0;
   private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
+  private interrupt() {
+    for (const call of this.pending.values())
+      call.reject(new DeliveryError("Foundry disconnected before replying. Inspect the world before retrying.", "unknown"));
+    this.pending.clear();
+  }
 
   private origin?: string;
   unavailable?: string;
@@ -52,6 +88,8 @@ export class FoundryBridge {
       return false;
     }
     this.session++;
+    this.gameEpoch = 0;
+    this.offline = false;
     this.channel = channel;
     this.library = library;
     this.world = world;
@@ -62,24 +100,38 @@ export class FoundryBridge {
       this.socket = undefined;
       this.library = this.channel = this.storageState = this.campaign = this.world = undefined;
       this.supported.clear();
-      for (const call of this.pending.values()) call.reject(new DeliveryError("The GM tab disconnected before replying. Inspect the world before retrying.", "unknown"));
-      this.pending.clear();
+      this.offline = false;
+      this.interrupt();
     });
-    socket.on("message", async (data) => {
-      try {
-        const reply = bridgeReply.parse(await channel.read(data.toString()));
+    // Process status transitions and replies in wire order, even when
+    // decrypting a large reply takes longer than the next small record.
+    let queue = Promise.resolve();
+    socket.on("message", data => {
+      queue = queue.then(async () => {
+        const message = await channel.read(data.toString());
+        if (this.socket !== socket) return;
+        if (message?.type === "game_status" && this.supports("game_status")) {
+          if (typeof message.connected !== "boolean") throw new Error();
+          if (this.offline === !message.connected) return;
+          this.offline = !message.connected;
+          if (this.offline) {
+            this.session++;
+            this.gameEpoch++;
+            this.interrupt();
+          }
+          return;
+        }
+        const reply = bridgeReply.parse(message);
         const call = this.pending.get(reply.id);
         if ("error" in reply) call?.reject(new Error(reply.error));
         else call?.resolve(reply.result);
-      } catch {
-        socket.close(1002, "Invalid journal response.");
-      }
+      }).catch(() => socket.close(1002, "Invalid bridge response."));
     });
     return true;
   }
 
   async run(command: BridgeCommand, session = this.session): Promise<Result> {
-    if (!this.socket) throw new DeliveryError(this.unavailable ?? "GM session unavailable. Connect the intended world.", "not_started");
+    this.requireGame();
     if (this.library?.provider === "s3" && (["browse_assets", "upload_asset", "create_asset_folder"].includes(command.action)
         || (command.action === "asset_io" && (command.op === "folder" || (command.op === "finish" && !command.download)))))
       throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
@@ -100,19 +152,20 @@ export class FoundryBridge {
     return this.dispatch(command, session);
   }
 
-  private async dispatch(command: BridgeCommand, session: number): Promise<Result> {
+  private async dispatch(command: BridgeCommand, session: number, probeTimeout?: Error): Promise<Result> {
+    this.requireGame();
     const socket = this.socket;
     const channel = this.channel;
     if (!channel || socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();
-    const request = { ...command, id };
+    const request = { ...command, id, ...(this.supports("game_status") && { gameEpoch: this.gameEpoch }) };
     const interactive = command.action === "use_activity" || (command.action === "invoke_action" && command.name === "combat.end");
     const timeoutMs = interactive ? 300_000 : request.action.startsWith("asset_") ? 120_000 : ["clone_scene", "upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
     let timeout: NodeJS.Timeout | undefined;
     try {
       return await new Promise<Result>((resolve, reject) => {
         this.pending.set(id, { resolve, reject });
-        timeout = setTimeout(() => reject(new DeliveryError("The GM tab did not reply in time. Inspect the world before retrying.", "unknown")), timeoutMs);
+        timeout = setTimeout(() => reject(probeTimeout ?? new DeliveryError("The GM tab did not reply in time. Inspect the world before retrying.", "unknown")), probeTimeout ? 2500 : timeoutMs);
         const write = (text: string) => socket.send(text, error => {
           if (error) reject(new DeliveryError(error.message, "unknown"));
         });

@@ -10,7 +10,7 @@ struct HelpView: View {
             if model.preferences.address.isEmpty || model.changed {
                 FeedbackLabel(.warning, "Save your Foundry address and changes in General Settings first.")
             } else {
-                Text("Choose Start Server at the top of any panel or connect your AI app.")
+                Text("Choose Start Server at the top of any panel, then connect your AI app.")
             }
         }
         Text("Open a scene as GM. Click the anvil and enter the code in Paired Worlds. Keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
@@ -45,7 +45,7 @@ struct HelpView: View {
             Text("If you see Server running and Foundry disconnected, check the address in General Settings. Close any other connected GM tab. Allow local network access in your browser. If the anvil is orange, it will try again. If the module needs an update, follow the setup guide above.")
         }
         DisclosureGroup("The server stopped") {
-            Text("Click Start Server or reconnect your AI app. To start the server when you open Concordium, turn on Start server automatically in General Settings.")
+            Text("Quitting Concordium stops the server. Close just the window to keep it running in the menu bar. To reconnect, choose Start Server and reopen your AI app if needed.")
         }
         Divider()
         if let info = model.settings {
@@ -66,7 +66,7 @@ struct HelpView: View {
         let log = URL(fileURLWithPath: profile).appendingPathComponent("server.log")
         let files = FileManager.default
         guard files.fileExists(atPath: log.path) else {
-            return "There’s no log yet. Start the server from Concordium or your AI app first."
+            return "There’s no log yet. Choose Start Server first."
         }
         guard let attributes = try? files.attributesOfItem(atPath: log.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
@@ -94,7 +94,7 @@ struct HelpView: View {
             if let port = state?.port {
                 Text("Foundry   \(state?.origin ?? "")  →  127.0.0.1:\(String(port))")
                 Text("Stdio \(activity["stdio"] ?? 0)   ·   GM \(activity["gm"] ?? 0)   ·   Companion \(activity["companion"] ?? 0)   ·   Operations \(activity["operations"] ?? 0)")
-                Text("Idle timeout \((state?.idleTimeoutMs ?? 0)/1000)s  ·  Shutdown \(state?.idleShutdownAt ?? "on hold")")
+                if let pid = state?.pid { Text("Server process \(String(pid))") }
                 if let token = state?.tokenFile {
                     Text("HTTP   http://127.0.0.1:\(String(port))/mcp\nAccess key file   " + token)
                 } else { Text("MCP over HTTP disabled") }

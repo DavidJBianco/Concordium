@@ -129,7 +129,7 @@ export async function changeWorkspace(profile: string, action: "use" | "move" | 
 }
 
 
-type Preferences = { origin?: string; idleTimeout?: string; http?: boolean };
+type Preferences = { origin?: string; http?: boolean };
 async function save(profile: string, saved: NonNullable<Awaited<ReturnType<typeof current>>>,
   patch: Preferences & { campaignRoot?: string; storage?: unknown }, stillCurrent?: () => boolean) {
   const config = configFile(profile);
@@ -173,7 +173,7 @@ export async function preferences(profile: string) {
       provider: spacesRegion ? "spaces" : c.endpoint ? "s3" : "aws",
       region: spacesRegion || c.region, publicUploads: c.objectPublicRead ?? false }];
   });
-  return { origin: settings.origin, idleTimeout: settings.idleTimeout, http: settings.http ?? false, libraries };
+  return { origin: settings.origin, http: settings.http ?? false, libraries };
 }
 
 // Bind a reviewed edit (including retained keys) to the same profile snapshot

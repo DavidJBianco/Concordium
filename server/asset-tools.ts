@@ -1,4 +1,4 @@
-import type { IdleShutdown } from "./idle.js";
+import type { ServerActivity } from "./activity.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { randomUUID, createHash } from "node:crypto";
 import { copyFile, constants, mkdtemp, rm, stat } from "node:fs/promises";
@@ -21,6 +21,7 @@ import {
 } from "./asset-store.js";
 import { publicRoot, matchesLibrary, type SharedLibrary, type StorageConfig } from "./storage-config.js";
 import type { DependencyScan } from "../shared/assets.js";
+import { foundryAssetPath, parseAssetReference } from "../shared/asset-path.js";
 import { archiveDir, archives, backup, unpack } from "./asset-archives.js";
 
 const name = z.string().min(1).max(1024);
@@ -466,25 +467,50 @@ async function prepare(
   }
   return { ...scan, replacements };
 }
+// A copy verifies bytes only. Keep the reference review and post-write scan
+// separate so an incomplete scan can never be reported as a clean migration.
+function referenceSummary(scans: Record<string, unknown>[], changes?: Record<string, unknown>) {
+  const rows = (name: string) => scans.flatMap(s => Array.isArray(s[name]) ? s[name] : []);
+  const confirmed = rows("confirmed"), possible = rows("possible").length;
+  const locked = confirmed.filter(use => use.locked).length;
+  const unchecked = new Set(rows("unchecked")).size;
+  const errors = new Set(rows("errors")).size + scans.filter(s => !Array.isArray(s.confirmed)).length;
+  const results = Array.isArray(changes?.results) ? changes.results : [];
+  const count = (status: string) => results.filter(r => r.status === status).length;
+  const conflicts = count("conflict"), unknown = count("unknown");
+  const status = !changes && confirmed.length > locked ? "pending_review" :
+    unknown ? "unknown" : conflicts || confirmed.length || possible ? "unresolved" :
+    errors || unchecked ? "partial" : "clear_in_scanned_scope";
+  return { status, updated: count("updated"), undone: count("undone"), conflicts, unknown,
+    confirmed: confirmed.length, possible, locked, unchecked, errors };
+}
 const refsSchema = base.extend({
-  operation: z.enum(["scan", "preview", "apply", "undo"]),
+  operation: z.enum(["readiness", "scan", "preview", "apply", "undo"]),
   source: name.optional(),
   destination: name.optional(),
   packs: z.array(name).optional(),
   review,
 });
 async function references(c: Context, i: z.infer<typeof refsSchema>) {
+  if (i.operation === "readiness") {
+    const gm = await c.connect();
+    c.bridge.require?.("asset_readiness");
+    return gm.send({ action: "asset_scan", world: gm.world, readiness: true, packs: i.packs });
+  }
   if (i.operation === "scan")
     return c.scan(required(i.source, "Specify the exact asset reference"), undefined, i.packs);
   if (i.operation === "preview") {
     await c.connect();
     c.bridge.require?.("asset_scan", "asset_repair");
+    const source = parseAssetReference(required(i.source, "Specify the original reference"),
+      targetContext.getStore()?.origin ?? c.bridge.defaultOrigin);
+    if (source.reason) throw new Error("Manual link review required (" + source.reason + ").");
     const store = await c.store();
     const info = required(
       (await store.info(assetPath(required(i.destination, "Specify the destination path")))) ?? undefined,
       "Destination unavailable.",
     );
-    return prepare(c, { [required(i.source, "Specify the original reference")]: info.reference }, i.packs);
+    return prepare(c, { [source.path]: info.reference }, i.packs);
   }
   const gm = await c.connect();
   c.bridge.require?.("asset_scan", "asset_repair");
@@ -497,9 +523,16 @@ async function references(c: Context, i: z.infer<typeof refsSchema>) {
     throw new Error("Destination changed. Preview again.");
   const changes = await gm.send({ action: "asset_repair", world: gm.world, review: id, undo });
   const remaining = [];
-  for (const src of new Set(undo ? Object.values(state.replacements) : Object.keys(state.replacements)))
-    remaining.push({ source: src, scan: await c.scan(src, undefined, state.packs) });
-  return { changes, remaining, originalRetained: true };
+  for (const src of new Set(undo ? Object.values(state.replacements) : Object.keys(state.replacements))) {
+    try {
+      remaining.push({ source: src, scan: await c.scan(src, undefined, state.packs) });
+    } catch (error) {
+      remaining.push({ source: src, scan: { error: problem(error) } });
+      break;
+    }
+  }
+  return { changes, remaining, referenceSummary: referenceSummary(remaining.map(r => r.scan), changes),
+    originalRetained: true };
 }
 const migrateSchema = base.extend({
   scene: name.optional(),
@@ -511,11 +544,13 @@ const migrateSchema = base.extend({
 async function migrate(c: Context, i: z.infer<typeof migrateSchema>, dir: string) {
   if (c.config.provider !== "s3") throw new Error("Choose a configured S3 campaign.");
   const gm = await c.connect();
-  c.bridge.require?.("asset_scan", "asset_repair");
+  c.bridge.require?.("asset_scan", "asset_repair", "asset_readiness");
   const src = new Picker(gm, c.config, true),
     store = await c.store();
   const found = i.scene ? await c.scan(undefined, undefined, undefined, i.scene) : undefined;
-  const paths = [...new Set([...(i.paths ?? []), ...((found?.sceneAssets ?? []) as string[])])];
+  const origin = targetContext.getStore()?.origin ?? c.bridge.defaultOrigin;
+  const requested = (i.paths ?? []).map(ref => foundryAssetPath(ref, origin));
+  const paths = [...new Set([...requested, ...((found?.sceneAssets ?? []) as string[])])];
   if (!paths.length) throw new Error("Specify Foundry data paths or a scene with assets");
   type Staged = Awaited<ReturnType<typeof read>> & {
     dest: string;
@@ -524,17 +559,26 @@ async function migrate(c: Context, i: z.infer<typeof migrateSchema>, dir: string
   };
   const staged: Staged[] = [],
     skipped: string[] = [];
+  const checked = new Set<string>();
   let progress = 0;
   const total = paths.length * 2 + 1;
   for (const source of paths) {
     c.signal?.throwIfAborted();
     await c.progress?.(++progress, total, "Checking source and destination");
-    if (/^(?:[a-z]+:|worlds\/|config\/|logs\/|backups\/)/i.test(source)) {
-      skipped.push(source);
+    if (/^(?:[a-z]+:|\/\/)/i.test(source) || /[?#*{}]/.test(source)) {
+      skipped.push(source.split(/[?#]/, 1)[0]);
       continue;
     }
     try {
-      const key = assetPath(decodeURI(source).replace(/^\//, ""));
+      const decoded = decodeURI(source).replace(/^\//, "");
+      if (/^(worlds|config|logs|backups|modules|systems|icons|fonts|ui|scripts)\//i.test(decoded) ||
+          /[*{}]/.test(decoded)) {
+        skipped.push(source);
+        continue;
+      }
+      const key = assetPath(decoded);
+      if (checked.has(key)) continue;
+      checked.add(key);
       media(key);
       const root = "campaign-assets-" + gm.world + "/";
       const dest = assetPath(
@@ -567,9 +611,16 @@ async function migrate(c: Context, i: z.infer<typeof migrateSchema>, dir: string
   const replacements: Record<string, string> = {};
   const expected = new Map<string, string>();
   const results: { source: string; destination: string; sha256: string; status: string }[] = [];
+  const fileSummary = () => ({
+    copied: results.filter(r => r.status === "copied").length,
+    reused: results.filter(r => r.status === "reused").length,
+    skipped: skipped.length, unverified: staged.length - results.length,
+  });
   const partial = (phase: string, index: number, error: unknown) => ({
     status: "incomplete",
     phase,
+    fileSummary: fileSummary(),
+    referenceSummary: { status: "not_started", updated: 0 },
     results,
     skipped,
     originalRetained: true,
@@ -604,7 +655,8 @@ async function migrate(c: Context, i: z.infer<typeof migrateSchema>, dir: string
     c.signal?.throwIfAborted();
     const references = await prepare(c, replacements, i.packs, expected);
     await c.progress?.(total, total, "Reference review ready");
-    return { status: "copied", results, replacements, originalRetained: true, skipped, references };
+    return { status: "copied", fileSummary: fileSummary(), referenceSummary: referenceSummary([references]),
+      results, replacements, originalRetained: true, skipped, references };
   } catch (error) {
     return partial("references", staged.length, error);
   }
@@ -747,8 +799,8 @@ async function archive(c: Context, i: z.infer<typeof backupSchema>, dir: string)
 export function registerAssetTools(
   server: McpServer,
   bridge: FoundryBridge,
-  { backups, idle, workspace: ws }: {
-    idle?: IdleShutdown;
+  { backups, activity, workspace: ws }: {
+    activity?: ServerActivity;
     backups: string;
     workspace: CampaignWorkspace;
   },
@@ -767,14 +819,15 @@ export function registerAssetTools(
           const i = schema.parse(input);
           const req = ctx?.mcpReq;
           const progressToken = req?._meta?.progressToken;
-          const localOnly = (name === "asset_backup" && ["list", "verify"].includes((i as { operation: string }).operation))
+          const readiness = name === "asset_references" && (i as { operation: string }).operation === "readiness";
+          const withoutLibrary = readiness || (name === "asset_backup" && ["list", "verify"].includes((i as { operation: string }).operation))
             || (name === "restore_assets" && (i as { scope: string }).scope === "workspace");
-          if (!localOnly) bridge.assetScope?.();
+          if (!withoutLibrary) bridge.assetScope?.();
           const c = new Context(
             bridge,
             backups,
             ws,
-            (i as { campaign?: string }).campaign,
+            (i as { campaign?: string }).campaign ?? (readiness ? targetContext.getStore()?.campaign ?? "default" : undefined),
             req?.signal,
             async (progress, total, message) => {
               if (progressToken !== undefined)
@@ -785,10 +838,10 @@ export function registerAssetTools(
                   })
                   .catch(() => {});
             },
-            localOnly,
+            withoutLibrary,
           );
           const run = () => scratch((dir) => execute(c, i, dir));
-          const result = await (idle ? idle.track(run) : run());
+          const result = await (activity ? activity.track(run) : run());
           return {
             content: [{ type: "text" as const, text: JSON.stringify(result) }],
             structuredContent: result as Record<string, unknown>,
@@ -818,7 +871,7 @@ export function registerAssetTools(
   );
   tool(
     "asset_references",
-    "Scan an exact saved source URL or Foundry path. Preview repairs to a library destination. Apply or undo by review ID after GM approval. Specify packs for full compendium scans.",
+    "Use readiness before migration to report supported, unresolved, excluded and unscanned references without copying files. Scan an exact saved source URL or Foundry path. Preview repairs to a library destination. Apply or undo by review ID after GM approval. Specify packs for full compendium scans.",
     refsSchema,
     references,
   );

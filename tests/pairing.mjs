@@ -39,6 +39,83 @@ test("one-time pairing, restart, world and GM binding, redaction and local revoc
   await assert.rejects(connectGM(b.address,hello,undefined,secret), /reject/);
 });
 
+test("only the authenticated returning GM can reclaim a stale connection, without restarting the server", { timeout: 15000 }, async t => {
+  const local = await startNative(t);
+  const client = await local.connect("reconnect");
+  const old = await connectGM(local.address);
+  t.after(() => old.terminate());
+  const resume = { ...old.hello, mode: "resume", version: "0.7.6" };
+  const login = (options = {}, password = old.secret) =>
+    connectGM(local.address, { ...resume, ...options }, undefined, password);
+  let probes = 0;
+  let answer = true;
+  old.on("message", raw => {
+    const { id, action } = JSON.parse(raw);
+    assert.equal(action, "describe_capabilities");
+    probes++;
+    if (answer) old.send(JSON.stringify({ id, result: { data: { world: "test-world", isGM: true } } }));
+  });
+  await assert.rejects(login({ world: "other" }), /reject/);
+  await assert.rejects(login({ user: "other" }), /reject/);
+  await assert.rejects(login({ protocol: 3 }), /reject/);
+  await assert.rejects(login({}, "invalid"), /reject/);
+  assert.equal(probes, 0);
+  await assert.rejects(login(), /reject/);
+  assert.equal(probes, 1);
+  assert.equal((await control(local.address, "status")).bridge.moduleVersion, old.hello.version);
+
+  // The browser still answers transport pings but the GM page no longer runs.
+  answer = false;
+  const closed = once(old, "close");
+  const next = await login();
+  t.after(() => next.terminate());
+  await closed;
+  assert.equal(probes, 2);
+  const status = await control(local.address, "status");
+  assert.equal(status.bridge.moduleVersion, resume.version);
+  assert.equal(status.activity.gm, 1);
+  const request = once(next, "message");
+  const call = client.callTool({ name: "read_journal_title", arguments: {} });
+  const { id, action } = JSON.parse((await request)[0]);
+  assert.equal(action, "read_journal_title");
+  await assert.rejects(login(), /reject/);
+  await next.send(JSON.stringify({ id, result: { world: "test-world", foundryVersion: "14", journal: null } }));
+  assert.equal((await call).structuredContent.world, "test-world");
+});
+
+test("a lost game interrupts a pending write and lets the same paired browser log back in", { timeout: 15000 }, async t => {
+  const local = await startNative(t);
+  const client = await local.connect("game-disconnect");
+  const old = await connectGM(local.address, { features: ["game_status"] });
+  t.after(() => old.terminate());
+  const first = once(old, "message");
+  const batch = client.callTool({ name: "apply_document_batch", arguments: {
+    operations: ["A", "B"].map(name => ({ op: "create", type: "Scene", data: { name } })),
+  } });
+  const request = JSON.parse((await first)[0]);
+  assert.equal(request.gameEpoch, 0);
+  await old.send(JSON.stringify({ type: "game_status", connected: false }));
+  assert.deepEqual((await batch).structuredContent.results.map(r => r.status), ["unknown", "not_started"]);
+  const status = await control(local.address, "status");
+  assert.equal(status.bridge.connected, false);
+  assert.equal(status.bridge.id, undefined);
+  assert.equal(status.activity.gm, 1);
+  const read = () => client.callTool({ name: "describe_capabilities", arguments: {} });
+  const offline = await read();
+  assert.match(offline.content[0].text, /Foundry disconnected/);
+  assert.equal(offline.structuredContent.status, "not_started");
+  const closed = once(old, "close");
+  const next = await connectGM(local.address, { ...old.hello, mode: "resume" }, undefined, old.secret);
+  t.after(() => next.terminate());
+  await closed;
+  const nextRequest = once(next, "message");
+  const result = read();
+  const { action, id } = JSON.parse((await nextRequest)[0]);
+  assert.equal(action, "describe_capabilities");
+  await next.send(JSON.stringify({ id, result: { data: { world: "test-world", isGM: true } } }));
+  assert.equal((await result).structuredContent.world, "test-world");
+});
+
 test("a shared S3 library cannot fall back to Foundry, while journal reads still work", async t => {
   const local = await startNative(t);
   const library = {provider:"s3",bucket:"my-assets",prefix:"party",region:"local-1",endpoint:"https://storage.example"};

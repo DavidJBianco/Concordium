@@ -19,9 +19,9 @@ export async function startNative(t, { http = true, args = [], profile } = {}) {
   const home = await mkdtemp(path.join(tmpdir(), "concordium-test-"));
   profile ??= path.join(home, "Private profile");
   const env = { ...process.env, HOME: home };
-  const child = spawn(process.execPath, [cli, "serve", "--profile", profile,
+  const child = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--profile", profile,
     "--origin", origin, "--port", "0", ...(http ? ["--http"] : []), ...args],
-    { cwd: home, env, stdio: ["ignore", "ignore", "pipe"] });
+    { cwd: home, env, stdio: ["pipe", "ignore", "pipe"] });
   const closed = once(child, "close");
   const clients = [];
   async function stop() {
@@ -33,7 +33,6 @@ export async function startNative(t, { http = true, args = [], profile } = {}) {
     await stop();
     await rm(home, { recursive: true, force: true });
   });
-  let tokenFile;
   const address = await new Promise((resolve, reject) => {
     let log = "";
     const timeout = setTimeout(() => reject(new Error("Startup timed out: " + log)), 15000);
@@ -46,11 +45,12 @@ export async function startNative(t, { http = true, args = [], profile } = {}) {
       const match = log.match(/Concordium ready on (127\.0\.0\.1:\d+)/);
       if (match) {
         clearTimeout(timeout);
-        tokenFile = log.match(/HTTP bearer credential file: (.+)/)?.[1];
         resolve(match[1]);
       }
     });
   });
+  registerCLI(address, cli, profile, env);
+  const tokenFile = http ? (await control(address, "status")).tokenFile : undefined;
   const token = http ? (await readFile(tokenFile, "utf8")).trim() : undefined;
   const headers = token ? { Authorization: "Bearer " + token } : {};
   async function connect(name, transport = "stdio") {
@@ -61,8 +61,7 @@ export async function startNative(t, { http = true, args = [], profile } = {}) {
       : new StreamableHTTPClientTransport(new URL("http://" + address + transport), { requestInit: { headers } }));
     return client;
   }
-  registerCLI(address, cli, profile, env);
-  return { address, profile, headers, connect, stop, env, tokenFile, closed };
+  return { address, profile, headers, connect, stop, env, tokenFile, closed, release: () => child.stdin.end() };
 }
 
 // Frozen wire example, intentionally independent of the current public version.

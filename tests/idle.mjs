@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
-import { IdleShutdown, idleMilliseconds } from "../dist/server/idle.js";
+import { idleMilliseconds } from "../dist/server/idle.js";
+import { ServerActivity } from "../dist/server/activity.js";
 import { validateConfig } from "../dist/server/campaign-paths.js";
 import { connectGM, cli, origin, startNative } from "./helpers/native.mjs";
 
@@ -17,8 +18,8 @@ async function status({ profile, env }) {
   return JSON.parse((await run(process.execPath, [cli, "status", "--profile", profile], { env })).stdout);
 }
 
-test("idle timeouts use positive whole seconds, minutes or hours and reject timer overflow", () => {
-  assert.equal(validateConfig({ campaignRoot: "/campaigns" }).idleTimeout, "5m");
+test("legacy idle timeouts remain readable without adding one to new profiles", () => {
+  assert.equal(validateConfig({ campaignRoot: "/campaigns" }).idleTimeout, undefined);
   assert.equal(idleMilliseconds("30s"), 30000);
   assert.equal(idleMilliseconds("15m"), 900000);
   assert.equal(idleMilliseconds("2h"), 7200000);
@@ -27,65 +28,44 @@ test("idle timeouts use positive whole seconds, minutes or hours and reject time
   }
 });
 
-test("the last operation starts a full countdown even if it fails after the caller disconnects", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  let stopped = 0;
-  const idle = new IdleShutdown(300000, () => stopped++);
-  idle.start();
-  t.mock.timers.tick(299999);
-  const leave = idle.hold("stdio");
+test("activity counts release once even if work fails after a disconnect", async () => {
+  const activity = new ServerActivity();
+  const leave = activity.hold("stdio");
   const operation = Promise.withResolvers();
-  const work = idle.track(() => operation.promise);
+  const work = activity.track(() => operation.promise);
   leave();
-  t.mock.timers.tick(600000);
-  assert.equal(stopped, 0);
+  leave();
+  assert.equal(activity.status().stdio, 0);
+  assert.equal(activity.status().operations, 1);
   operation.reject(new Error("cancelled"));
   await assert.rejects(work, /cancelled/);
-  t.mock.timers.tick(299999);
-  assert.equal(stopped, 0);
-  const reconnect = idle.hold("gm");
-  reconnect();
-  t.mock.timers.tick(300000);
-  assert.equal(stopped, 1);
-  reconnect();
-  t.mock.timers.tick(300000);
-  assert.equal(stopped, 1);
+  assert.equal(activity.status().operations, 0);
 });
 
-test("only accepted GM, companion and HTTP connections postpone idle shutdown", { timeout: 15000 }, async t => {
-  const server = await startNative(t, { args: ["--idle-timeout", "2s"] });
+test("companion exit closes active GM, stdio and streaming HTTP connections", { timeout: 15000 }, async t => {
+  const server = await startNative(t);
   const gm = await connectGM(server.address);
   t.after(() => gm.terminate());
-  assert.equal((await status(server)).activity.gm, 1);
-  const companion = spawn(process.execPath, [cli, "keep-alive", "--profile", server.profile], { env: server.env });
-  t.after(() => companion.stdin.end());
-  const closed = once(companion, "close");
-  for (let i = 0; i < 20 && !(await status(server)).activity.companion; i++) await wait(30);
-  assert.equal((await status(server)).activity.companion, 1);
-  gm.close();
-  await once(gm, "close");
-  assert.equal((await status(server)).idleShutdownAt, null);
+  const client = await server.connect("still-open");
   const http = request("http://" + server.address + "/mcp", {
     method: "POST", headers: { ...server.headers, "Content-Type": "application/json", "Content-Length": "2" }
   });
   http.on("error", () => {});
   t.after(() => http.destroy());
+  const httpClosed = new Promise(resolve => http.once("close", resolve));
   http.write("{");
-  companion.stdin.end();
-  assert.equal((await closed)[0], 0);
-  const held = await status(server);
-  assert.deepEqual(held.activity, { gm: 0, companion: 0, stdio: 0, http: 1, operations: 0 });
-  assert.equal(held.idleShutdownAt, null);
-  http.destroy();
-  await once(http, "close").catch(() => {});
-  const idle = await status(server);
-  assert.ok(idle.idleShutdownAt);
-  assert.equal((await fetch("http://" + server.address + "/mcp")).status, 401);
-  assert.equal((await status(server)).idleShutdownAt, idle.idleShutdownAt);
+  for (let i = 0; i < 20 && !(await status(server)).activity.http; i++) await wait(30);
+  assert.deepEqual((await status(server)).activity, { gm: 1, companion: 1, stdio: 1, http: 1, operations: 0 });
+  const gmClosed = once(gm, "close");
+  const clientClosed = new Promise(resolve => { client.onclose = resolve; });
+  server.release();
+  await Promise.all([httpClosed, gmClosed, clientClosed]);
   assert.deepEqual(await server.closed, [0, null]);
+  assert.equal((await status(server)).running, false);
+  await assert.rejects(fetch("http://" + server.address + "/mcp"));
 });
 
-test("an in-flight S3 operation survives an MCP disconnect and postpones the countdown", { timeout: 15000 }, async t => {
+test("an in-flight S3 operation survives an MCP disconnect while the companion is open", { timeout: 15000 }, async t => {
   const home = await mkdtemp(path.join(tmpdir(), "concordium-inflight-"));
   const profile = path.join(home, "profile");
   const campaignRoot = path.join(home, "campaigns");
@@ -125,9 +105,10 @@ test("an in-flight S3 operation survives an MCP disconnect and postpones the cou
   const busy = await status(server);
   assert.equal(busy.activity.stdio, 0);
   assert.equal(busy.activity.operations, 1);
-  assert.equal(busy.idleShutdownAt, null);
+  assert.equal(busy.activity.companion, 1);
   response.writeHead(200, { "Content-Type": "application/xml" });
   response.end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
   await listing;
+  server.release();
   assert.deepEqual(await server.closed, [0, null]);
 });

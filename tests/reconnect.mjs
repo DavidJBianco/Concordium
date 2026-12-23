@@ -1,5 +1,6 @@
 import { challenge, binding } from "../dist/shared/pairing-wire.js";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { sceneControls } from "./helpers/scene-controls.mjs";
 
@@ -7,21 +8,27 @@ test("the GM toggle survives rerenders, backs off, reconnects and cancels pendin
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const tick = ms => t.mock.timers.tick(ms);
   const sockets = [], warnings = [];
+  const pages = new EventEmitter();
+  globalThis.addEventListener = (name, callback) => pages.on(name, callback);
   globalThis.game = { user: { id: "gm", isGM: true }, world: { id: "one" }, system: { id: "test" } };
+  const gameSocket = game.socket = Object.assign(new EventEmitter(), { connected: true });
   globalThis.ui = { notifications: { info() {}, warn(message) { warnings.push(message); } } };
   globalThis.WebSocket = class {
     constructor() { sockets.push(this); }
     send(data) { if (data.startsWith("{")) this.last = JSON.parse(data); }
     close() { this.onclose(); }
-    async confirm() {
+    async confirm(gameStatus = false) {
       this.onopen();
       const auth = await challenge(binding(location.origin,this.last),"test-secret");
       await this.onmessage({data:JSON.stringify(auth.message)});
       const {message,channel} = await auth.verify(this.last);
       await this.onmessage({data:JSON.stringify(message)});
-      let data;
-      await channel.send(t => data=t,{type:"ready"});
-      await this.onmessage({data});
+      this.deliver = async message => {
+        let data;
+        await channel.send(t => data=t, message);
+        await this.onmessage({data});
+      };
+      await this.deliver({ type: "ready", gameStatus });
     }
   };
 
@@ -94,6 +101,36 @@ test("the GM toggle survives rerenders, backs off, reconnects and cancels pendin
   controls.choices.clear();
   const anvil = controls.render();
   anvil.click();
+  const loginCount = sockets.length;
+  sockets.at(-1).onopen();
+  await sockets.at(-1).onmessage({data: JSON.stringify({ type: "reject", issue: "busy" })});
+  assert.equal(controls.secrets.has(pairKey()), true);
+  assert.equal(anvil["aria-pressed"], "true");
+  tick(1000);
+  assert.equal(sockets.length, loginCount + 1);
+  await sockets.at(-1).confirm();
+  assert.equal(warnings.length, 1);
+  gameSocket.connected = false;
+  gameSocket.emit("disconnect");
+  tick(5000);
+  assert.equal(sockets.length, loginCount + 1);
+  gameSocket.connected = true;
+  gameSocket.emit("session", { sessionId: "one", userId: game.user.id });
+  assert.equal(sockets.length, loginCount + 2);
+  await sockets.at(-1).confirm();
+  pages.emit("pagehide");
+  tick(5000);
+  assert.equal(sockets.length, loginCount + 2);
+  pages.emit("pageshow");
+  assert.equal(sockets.length, loginCount + 3);
+  await sockets.at(-1).confirm();
+  gameSocket.emit("disconnect");
+  anvil.click();
+  gameSocket.emit("session", { sessionId: "two", userId: game.user.id });
+  tick(3000);
+  assert.equal(sockets.length, loginCount + 3);
+  assert.equal(anvil["aria-pressed"], "false");
+  anvil.click();
   sockets.at(-1).close();
   tick(299999);
   assert.equal(anvil["aria-pressed"], "true");
@@ -124,5 +161,24 @@ test("the GM toggle survives rerenders, backs off, reconnects and cancels pendin
   assert.equal(anvil["aria-pressed"], "true");
   game.settings.set("concordium", "retryMinutes", "1");
   tick(1);
+  assert.equal(anvil["aria-pressed"], "false");
+
+  // A queued request from before the outage must never run in the new game.
+  anvil.click();
+  const retained = sockets.at(-1);
+  await retained.confirm(true);
+  let reads = 0;
+  game.journal = { get contents() { reads++; return []; } };
+  gameSocket.emit("disconnect");
+  assert.match(anvil["aria-label"], /Foundry disconnected/);
+  const request = { id: crypto.randomUUID(), action: "read_journal_title", gameEpoch: 0 };
+  await retained.deliver(request);
+  gameSocket.emit("session", { sessionId: "three", userId: game.user.id });
+  await retained.deliver(request);
+  assert.equal(reads, 0);
+  await retained.deliver({ ...request, id: crypto.randomUUID(), gameEpoch: 1 });
+  assert.equal(reads, 1);
+  gameSocket.emit("disconnect");
+  gameSocket.emit("session", { sessionId: "four", userId: "different" });
   assert.equal(anvil["aria-pressed"], "false");
 });

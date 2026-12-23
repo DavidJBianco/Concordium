@@ -132,7 +132,7 @@ test("guided connection preserves changes made during the check", async t => {
 test("a second profile cannot add storage while another server owns the local connection", async t => {
   const { connect, run, file, profile } = await fixture(t);
   const second = profile + "-other";
-  const hold = spawn(process.execPath, [cli, "keep-alive", "--profile", second,
+  const hold = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--profile", second,
     "--origin", "https://game.example", "--port", "0"], { env: { HOME: path.dirname(profile) } });
   const closed = once(hold, "close");
   try {

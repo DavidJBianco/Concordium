@@ -17,12 +17,12 @@ struct Settings: Decodable {
         }
     }
     let libraries: [Library]
-    let origin, idleTimeout, campaignRoot, defaultRoot, profile, cli, build: String
+    let origin, campaignRoot, defaultRoot, profile, cli, build: String
     let http, configured: Bool
     let protocolNumber: Int
     let skills, features: [String]
     enum CodingKeys: String, CodingKey {
-        case origin, idleTimeout, campaignRoot, defaultRoot, profile, cli, build, http, configured, skills, features, libraries
+        case origin, campaignRoot, defaultRoot, profile, cli, build, http, configured, skills, features, libraries
         case protocolNumber = "protocol"
     }
 }
@@ -49,8 +49,8 @@ struct Status: Decodable {
     }
     let running: Bool
     let bridge: Bridge?
-    let origin, build, tokenFile, idleShutdownAt: String?
-    let port, idleTimeoutMs: Int?
+    let origin, build, tokenFile: String?
+    let port, pid: Int?
     let activity: [String: Int]?
     let http: Bool?
 }

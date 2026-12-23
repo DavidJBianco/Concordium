@@ -3,7 +3,6 @@ import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defaultIdleTimeout } from "./idle.js";
 import { missing, validateConfig } from "./campaign-paths.js";
 
 export const checkout = fileURLToPath(new URL("../../", import.meta.url));
@@ -97,7 +96,7 @@ export async function openWorkspace(profile: string, root?: string) {
   }
   await mkdir(requested, { recursive: true, mode: 0o700 });
   const resolved = await workspacePath(profile, requested);
-  const config = { campaignRoot: requested, targets: {}, idleTimeout: defaultIdleTimeout };
+  const config = { campaignRoot: requested, targets: {} };
   await writeFile(file, JSON.stringify(config, null, 2) + "\n",
     { flag: "wx", mode: 0o600 });
   return { settings: validateConfig(config), root: resolved };

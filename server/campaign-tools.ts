@@ -1,4 +1,4 @@
-import type { IdleShutdown } from "./idle.js";
+import type { ServerActivity } from "./activity.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { CampaignWorkspace } from "./campaign-files.js";
@@ -11,13 +11,13 @@ export function campaignInstructions(campaign?: string) {
   return campaign ? "Selected campaign: " + campaign + "\n" + selection : selection;
 }
 
-export function registerCampaignTools(server: McpServer, workspace: CampaignWorkspace, idle: IdleShutdown) {
+export function registerCampaignTools(server: McpServer, workspace: CampaignWorkspace, activity: ServerActivity) {
   const campaign = z.object({campaign: z.string()});
   async function run(input: {campaign?: string}, action: (ws: CampaignWorkspace) => Promise<Record<string,unknown>>) {
     try {
       const scope = targetContext.getStore();
       if (scope?.name && input.campaign !== scope.campaign) throw new Error("Choose this endpoint's configured campaign and target.");
-      const result = await idle.track(() => action(workspace));
+      const result = await activity.track(() => action(workspace));
       return { structuredContent: result, content: [{type: "text" as const, text: JSON.stringify(result)}] };
     } catch (error) {
       return { isError: true, content: [{type: "text" as const, text: error instanceof Error ? error.message : "Campaign operation failed."}] };

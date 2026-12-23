@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { parse as parseToml } from "@decimalturn/toml-patch";
 import { setTimeout as wait } from "node:timers/promises";
-import { cli, origin } from "./helpers/native.mjs";
+import { cli, origin, registerCLI } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
 import { claudeMessages } from "./helpers/claude-messages.mjs";
 
@@ -82,7 +82,7 @@ test("desktop coding runtimes share the companion's GM session", { timeout: 4500
   });
   await mkdir(env.CODEX_HOME);
   await mkdir(env.CLAUDE_CONFIG_DIR);
-  run("configure", "--origin", origin, "--idle-timeout", "2s");
+  run("configure", "--origin", origin);
   const settings = JSON.parse(execFileSync(path.resolve("dist/companion-check"),
     [run("client-config"), "--client-settings"], opts));
   // Keep any model preconnect attempted during thread startup on loopback.
@@ -98,12 +98,12 @@ wire_api = "responses"
   assert.deepEqual(parseToml(await readFile(toml, "utf8")).mcp_servers, parseToml(settings.chatgpt).mcp_servers);
   assert.deepEqual(JSON.parse(await readFile(config, "utf8")), JSON.parse(settings.claude));
   // Use a free port so this check can run while the GM uses the normal one.
-  const hold = spawn(process.execPath, [cli, "keep-alive", "--port", "0"], opts);
+  const hold = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--port", "0"], opts);
   const released = once(hold, "close");
   t.after(() => hold.stdin.end());
   const server = await until(() => { const s = status(); return s.running && s; }, "Server did not start");
   assert.equal(server.http, false);
-  (await import("./helpers/native.mjs")).registerCLI("127.0.0.1:" + server.port, cli, server.profile, env);
+  registerCLI("127.0.0.1:" + server.port, cli, server.profile, env);
   const gm = await openGMTab(t, "127.0.0.1:" + server.port);
 
   const chat = runtime(codex, ["app-server"], opts);
@@ -174,8 +174,6 @@ wire_api = "responses"
   }
 
   const checkClaude = await connectClaude(skills);
-  hold.stdin.end();
-  await released;
   const shared = status();
   assert.equal(shared.pid, server.pid);
   assert.equal(shared.activity.stdio, 2);
@@ -187,18 +185,21 @@ wire_api = "responses"
   await gm.disconnect();
   assert.equal((await call("describe_capabilities")).isError, true);
   assert.equal((await call("campaign_context", { campaign: "Harbor" })).structuredContent.campaign, "Harbor");
+  hold.stdin.end();
+  await released;
+  assert.equal(status().running, false);
   await chat.close();
   clients.delete(chat);
-  await until(() => !status().running, "Server did not stop after idle timeout");
-
-  // Use a free port instead of the GM's normal port for the cold start too.
-  // This time there is no companion process to start the server for Claude.
-  await writeFile(config, run("client-config", "--port", "0"));
+  const refused = spawn(process.execPath, [cli, "stdio"], opts);
+  assert.equal((await once(refused, "close"))[0], 1);
+  assert.equal(status().running, false);
+  const next = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--port", "0"], opts);
+  t.after(() => next.stdin.end());
+  const restarted = await until(() => { const s = status(); return s.running && s; }, "Companion did not restart");
   const checkRestart = await connectClaude();
-  const restarted = status();
-  assert.ok(restarted.running);
   assert.notEqual(restarted.pid, server.pid);
   assert.equal(restarted.activity.gm, 0);
+  registerCLI("127.0.0.1:" + restarted.port, cli, restarted.profile, env);
   await gm.connect("127.0.0.1:" + restarted.port);
   await checkRestart();
   await gm.disconnect();

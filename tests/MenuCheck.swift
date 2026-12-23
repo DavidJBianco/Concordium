@@ -45,6 +45,10 @@ import SwiftUI
             model.running && menuImage?.tiffRepresentation == ForgeMark.running.tiffRepresentation
         }
         precondition(!visible)
+        if ProcessInfo.processInfo.environment["CONCORDIUM_TEST_CRASH"] == "1" {
+            // The parent test will terminate this disposable app with a client attached.
+            return
+        }
         MenuControls.show(openWindow)
         await expect("Show Concordium did not open the main window") {
             visible && model.settings != nil && !model.busy
@@ -61,7 +65,9 @@ import SwiftUI
         await expect("Could not reopen the window") { visible && !model.busy }
         await model.launch()
         precondition(!model.holding && !model.running)
-        print("Menu-only auto-start, running anvil, window close, stop and reopen passed.")
-        exit(0)
+        model.start()
+        await expect("Server did not restart before quit") { model.holding && model.running }
+        print("Menu-only auto-start, running anvil, window close, stop, reopen and restart passed.")
+        MenuControls.quit(model)
     }
 }
