@@ -6,12 +6,15 @@ import { WebSocket } from "ws";
 import { origin, control } from "./native.mjs";
 
 // Run the compiled module against a minimal Foundry fixture. Only the test
-// server address changes. Use the GM's actual toolbar button for both transitions.
-export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.1.2" }, world = "test-world", configure) {
+// server address changes. Exercise automatic startup before any toolbar click.
+export async function openGMTab(t, address, {
+  system = { id: "dnd5e", version: "6.1.2" }, world = "test-world", site = origin,
+  moduleEntry, savedPairings, automatic = true
+} = {}, configure) {
   let moduleSocket;
   globalThis.WebSocket = class extends WebSocket {
     constructor(url) {
-      super(url.replace("127.0.0.1:8765", address), { origin });
+      super(url.replace("127.0.0.1:8765", address), { origin: site });
       moduleSocket = this;
     }
   };
@@ -24,19 +27,26 @@ export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.
     address = nextAddress;
     const ready = Promise.withResolvers();
     globalThis.ui = { notifications: { info: ready.resolve, warn: ready.reject } };
-    toggle();
+    // On a reload with a saved pairing the ready hook already started dialing.
+    if (!moduleSocket || moduleSocket.readyState === WebSocket.CLOSED) toggle();
     return ready.promise;
   }
+  let approvals = 0;
   const controls = await sceneControls(async code => {
+    approvals++;
     const {bridge} = await control(address, "status");
+    assert.equal(bridge.pending.origin, site);
+    assert.equal(bridge.pending.world, world);
     await control(address, "pair", {id:bridge.pending.id,code});
-  });
+  }, moduleEntry, savedPairings);
+  location.origin = site;
   // Populate fixture APIs after sceneControls creates the Foundry namespace and before pairing.
   configure?.(CONFIG);
   assert.equal(controls.render(), undefined);
   game.user.isGM = true;
   const button = controls.render();
   controls.ready();
+  if (automatic) assert.ok(moduleSocket, "The module must dial on ready without a click");
   const toggle = () => button.click();
   t.after(() => {
     if (button["aria-pressed"] === "true") toggle();
@@ -55,7 +65,7 @@ export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.
   }
   const first = moduleSocket;
   return {
-    entry, connect, events: controls.events,
+    entry, connect, approvals, events: controls.events,
     async loseGame() {
       socket.connected = false;
       socket.emit("disconnect");

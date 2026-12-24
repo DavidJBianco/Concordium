@@ -64,6 +64,15 @@ struct GeneralSettings: View {
     @State private var advanced = false
 
     var body: some View {
+        if model.waitingForFoundry {
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Open a world as GM", systemImage: "globe").font(.title3.bold())
+                    Text("Enable Concordium in Foundry and keep the game tab open. New browsers show a six-digit code to enter here. Paired browsers reconnect automatically.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            }
+        }
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -73,7 +82,7 @@ struct GeneralSettings: View {
                 }
                 Divider()
                 HStack {
-                    SettingLabel("Start server automatically", "Start when you open Concordium or first save a Foundry address. Quitting Concordium stops the server. Closing the window keeps it running in the menu bar.")
+                    SettingLabel("Start server automatically", "Start when you open Concordium. Quitting Concordium stops the server. Closing the window keeps it running in the menu bar.")
                     Spacer()
                     Toggle("Start server automatically", isOn: $model.autoStart).labelsHidden().toggleStyle(.switch)
                 }
@@ -86,10 +95,6 @@ struct GeneralSettings: View {
                 Divider()
                 SettingLabel("Campaign folder", "Connected AI apps can read and change campaigns here. Choosing a folder leaves your files in place.")
                 folder
-                Divider()
-                SettingLabel("Foundry address", "Paste the link from your Foundry game tab. Concordium saves just the site address.")
-                TextField("https://game.example.com", text: $model.preferences.address)
-                    .accessibilityLabel("Foundry address").textFieldStyle(.roundedBorder).disabled(!model.editable)
             }.padding(12)
         }
         DisclosureGroup("Advanced", isExpanded: $advanced) {
@@ -100,9 +105,13 @@ struct GeneralSettings: View {
                     .labelsHidden().toggleStyle(.switch).disabled(!model.editable)
             }.padding(.vertical, 10)
         }
+        saveControls
+    }
+
+    private var saveControls: some View {
         HStack {
             if model.running {
-                FeedbackLabel(.warning, "Stop the server to change connection or folder settings.")
+                FeedbackLabel(.warning, "Stop the server to change HTTP or folder settings.")
             }
             Spacer()
             if model.changed {

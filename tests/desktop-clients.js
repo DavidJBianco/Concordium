@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { parse as parseToml } from "@decimalturn/toml-patch";
 import { setTimeout as wait } from "node:timers/promises";
-import { cli, origin, registerCLI } from "./helpers/native.mjs";
+import { cli, registerCLI } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
 import { claudeMessages } from "./helpers/claude-messages.mjs";
 
@@ -82,7 +82,6 @@ test("desktop coding runtimes share the companion's GM session", { timeout: 4500
   });
   await mkdir(env.CODEX_HOME);
   await mkdir(env.CLAUDE_CONFIG_DIR);
-  run("configure", "--origin", origin);
   const settings = JSON.parse(execFileSync(path.resolve("dist/companion-check"),
     [run("client-config"), "--client-settings"], opts));
   // Keep any model preconnect attempted during thread startup on loopback.

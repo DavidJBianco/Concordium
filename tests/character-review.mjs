@@ -192,7 +192,7 @@ test("Compiled MCP serves review as a read and rejects write channels, mixed pha
   const { address, connect } = await startNative(t);
   const client = await connect("review");
   let actor;
-  await openGMTab(t, address, undefined, "private", () => {
+  await openGMTab(t, address, { world: "private" }, () => {
     ({ actor } = fixture());
   });
   const call = (name, args) => client.callTool({ name, arguments: args });

@@ -399,7 +399,7 @@ test("subject checks cannot execute, failed rechecks spend nothing, and native u
 test("derived saves and attacks use the same eligibility gates as their native kinds", async t => {
   const {address,connect}=await startNative(t);
   const client=await connect("derived");
-  await openGMTab(t,address,undefined,"custom",config=>{
+  await openGMTab(t, address, { world: "custom" },config=>{
     delete config.DND5E.activityTypes.save;
     delete config.ChatMessage.documentClass.prototype.getAssociatedRolls;
   });

@@ -15,12 +15,12 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 export const cli = fileURLToPath(new URL("../../dist/server/cli.js", import.meta.url));
 export const origin = "https://foundry.example";
 
-export async function startNative(t, { http = true, args = [], profile, origin: allowedOrigin = origin } = {}) {
+export async function startNative(t, { http = true, args = [], profile, pinned = true, origin: allowedOrigin = origin } = {}) {
   const home = await mkdtemp(path.join(tmpdir(), "concordium-test-"));
   profile ??= path.join(home, "Private profile");
   const env = { ...process.env, HOME: home };
   const child = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--profile", profile,
-    "--origin", allowedOrigin, "--port", "0", ...(http ? ["--http"] : []), ...args],
+    ...(pinned ? ["--origin", allowedOrigin] : []), "--port", "0", ...(http ? ["--http"] : []), ...args],
     { cwd: home, env, stdio: ["pipe", "ignore", "pipe"] });
   const closed = once(child, "close");
   const clients = [];
@@ -71,10 +71,10 @@ export async function greeting(overrides = {}) {
     features: ["asset_io", "asset_scan", "asset_repair", "asset_picker_access", "asset_inventory"], ...overrides };
 }
 const servers = new Map();
-export function registerCLI(address, cli, profile, env) { servers.set(address, { cli, profile, env }); }
+export function registerCLI(address, cli, profile, env, node = process.execPath) { servers.set(address, { cli, profile, env, node }); }
 export async function control(address, command, input) {
-  const {cli, profile, env} = servers.get(address);
-  const p = spawn(process.execPath, [cli, command, "--profile", profile], {env});
+  const {cli, profile, env, node} = servers.get(address);
+  const p = spawn(node, [cli, command, "--profile", profile], {env});
   let output = "", errors = "";
   p.stdout.on("data", d => output += d);
   p.stderr.on("data", d => errors += d);
@@ -91,7 +91,9 @@ export async function connectGM(address, options, library = {provider:"filepicke
   if (hello.mode === "pair") {
     assert.equal((await read()).type, "pending");
     const incoming = read();
-    await control(address, "pair", { id: hello.id, code: "001234" });
+    const { pending } = (await control(address, "status")).bridge;
+    assert.equal(pending.browser, hello.id);
+    await control(address, "pair", { id: pending.id, code: "001234" });
     var challenge = await incoming;
   } else challenge = await read();
   assert.equal(challenge.type, "challenge");

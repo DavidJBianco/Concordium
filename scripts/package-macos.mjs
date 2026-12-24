@@ -1,0 +1,130 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { isBuiltin } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { skillFiles } from "../dist/server/environment.js";
+
+// Pin the official standalone archive, independently of the build host's Node.
+const runtime = "node-v24.24.0-darwin-arm64";
+const sha256 = "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14";
+const run = (command, ...args) => execFileSync(command, args, { stdio: "inherit" });
+const digest = async file => createHash("sha256").update(await readFile(file)).digest("hex");
+
+async function installRuntime(stage, contents) {
+  const archive = resolve("dist", runtime + ".tar.gz");
+  if (await digest(archive).catch(e => { if (e.code !== "ENOENT") throw e; }) !== sha256) {
+    const download = join(stage, "node.tar.gz");
+    run("curl", "--fail", "--location", "--proto", "=https", "--show-error", "--silent", "--max-time", "180",
+      "-o", download, "https://nodejs.org/dist/v24.24.0/" + runtime + ".tar.gz");
+    if (await digest(download) !== sha256) throw new Error("Node archive checksum mismatch");
+    await rename(download, archive);
+  }
+  run("tar", "-xzf", archive, "-C", stage, runtime + "/bin/node", runtime + "/LICENSE");
+  const node = join(contents, "MacOS/node");
+  await copyFile(join(stage, runtime, "bin/node"), node);
+  await copyFile(join(stage, runtime, "LICENSE"), join(contents, "Resources/Node-LICENSE.txt"));
+  run("codesign", "--verify", "--strict", node);
+  run(node, "-e", 'if (process.version !== "v24.24.0" || process.arch !== "arm64") process.exit(1)');
+}
+
+async function installServer(resources) {
+  const outfile = join(resources, "dist/server/cli.mjs");
+  const { metafile } = await build({
+    entryPoints: ["dist/server/cli.js"], bundle: true, platform: "node", format: "esm", target: "node24",
+    // The UMD entry wraps require(), hiding its relative imports from esbuild.
+    alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
+    // Use ws's portable implementation without probing for optional native addons.
+    define: { CONCORDIUM_INSTALLED: "true", "process.env.WS_NO_BUFFER_UTIL": "true",
+      "process.env.WS_NO_UTF_8_VALIDATE": "true" }, metafile: true, outfile,
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }
+  });
+  for (const output of Object.values(metafile.outputs)) {
+    for (const item of output.imports) {
+      if (!isBuiltin(item.path)) throw new Error("Unbundled dependency: " + item.path);
+    }
+  }
+  const packages = new Set();
+  for (const file of Object.keys(metafile.inputs)) {
+    const match = file.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
+    if (match) packages.add(match[1]);
+  }
+  const notices = [];
+  for (const folder of [...packages].sort()) {
+    const { name, version, license } = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
+    const files = (await readdir(folder)).filter(f => /^(licen[cs]e|notice|copying)(\.|$)/i.test(f));
+    notices.push(name + " " + version + " (" + license + ")");
+    // A few AWS packages declare Apache-2.0 without including the license file.
+    if (!files.length && license === "Apache-2.0") {
+      notices.push(await readFile("node_modules/@aws-sdk/client-s3/LICENSE", "utf8"));
+    } else if (!files.length) throw new Error("Missing license for " + name);
+    for (const file of files) notices.push(await readFile(join(folder, file), "utf8"));
+  }
+  await writeFile(join(resources, "Third-party notices.txt"), notices.join("\n\n"));
+  for (const { name } of skillFiles) {
+    const file = join("skills", name);
+    await mkdir(dirname(join(resources, file)), { recursive: true });
+    await copyFile(file, join(resources, file));
+  }
+  await mkdir(join(resources, "dist/module"));
+  await copyFile("dist/module/setup.html", join(resources, "dist/module/setup.html"));
+}
+
+export async function packageMac({ version, buildNumber, appResources, moduleZip }) {
+  if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("Build on an Apple Silicon Mac.");
+  const label = version + "-" + buildNumber;
+  const output = resolve("dist/macos", label);
+  const stage = await mkdtemp(resolve("dist/macos-build-"));
+  let mounted = false;
+  try {
+    const volume = join(stage, "volume");
+    const app = join(stage, "Concordium.app");
+    const contents = join(app, "Contents");
+    const resources = join(contents, "Resources");
+    await appResources(pathToFileURL(contents + "/"), true);
+    run("plutil", "-insert", "LSMinimumSystemVersion", "-string", "15.0", join(contents, "Info.plist"));
+    await installRuntime(stage, contents);
+    await installServer(resources);
+    run("swift", "scripts/macos-icons.swift", stage);
+    run("iconutil", "-c", "icns", join(stage, "Concordium.iconset"), "-o", join(resources, "Concordium.icns"));
+    const sources = (await readdir("companion/macos")).filter(f => f.endsWith(".swift")).sort();
+    run("swiftc", "-parse-as-library", "-O", "-D", "INSTALLED", "-target", "arm64-apple-macosx15.0",
+      ...sources.map(f => join("companion/macos", f)), "-o", join(contents, "MacOS/Concordium"));
+    run("codesign", "--force", "--sign", "-", "--timestamp=none", app);
+    run("codesign", "--verify", "--deep", "--strict", app);
+    await mkdir(volume);
+    await rename(app, join(volume, "Concordium.app"));
+    await symlink("/Applications", join(volume, "Applications"));
+    const image = "Concordium-" + label + "-macos-arm64.dmg";
+    const icon = join(volume, ".VolumeIcon.icns");
+    run("iconutil", "-c", "icns", join(stage, "Concordium-installer.iconset"), "-o", icon);
+    // Creating from a folder drops its custom icon flag. Set it on the
+    // actual volume before compressing so the icon survives downloads.
+    const writable = join(stage, "writable.dmg");
+    const mount = join(stage, "mount");
+    run("hdiutil", "create", "-volname", "Concordium", "-format", "UDRW", "-fs", "HFS+",
+      "-srcfolder", volume, writable);
+    run("hdiutil", "attach", "-nobrowse", "-mountpoint", mount, writable);
+    mounted = true;
+    try {
+      run("SetFile", "-a", "C", mount);
+    } finally {
+      run("hdiutil", "detach", mount);
+      mounted = false;
+    }
+    run("hdiutil", "convert", writable, "-format", "UDZO", "-o", join(stage, image));
+    // Finder also supports a file icon, stored separately in local metadata.
+    run("swift", "scripts/macos-icons.swift", "--set-icon", icon, join(stage, image));
+    await moduleZip(join(stage, "concordium.zip"), true);
+    const files = [image, "concordium.zip"];
+    const lines = await Promise.all(files.map(async f => await digest(join(stage, f)) + "  " + f));
+    await writeFile(join(stage, "SHA256SUMS.txt"), lines.join("\n") + "\n");
+    await mkdir(output, { recursive: true });
+    for (const file of [...files, "SHA256SUMS.txt"]) await rename(join(stage, file), join(output, file));
+    console.log("Built " + output);
+  } finally {
+    if (!mounted) await rm(stage, { recursive: true, force: true });
+  }
+}

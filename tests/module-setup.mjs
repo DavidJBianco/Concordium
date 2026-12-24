@@ -2,24 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 
-test("the welcome is GM-only and appears once, with the same guide in settings and connection help", async () => {
+test("setup help is GM-only and does not compete with automatic pairing", async () => {
   const hooks = {};
   globalThis.Hooks = { once: (name, fn) => { hooks[name] = fn; } };
   globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
   globalThis.location = { origin: "https://foundry.example" };
-  let menu, welcomed = false, active;
+  let menu, active;
   globalThis.game = {
     user: { isGM: false },
     settings: {
-      register(module, key, config) {
-        assert.deepEqual([module, key, config.scope, config.default], ["concordium", "welcomed", "client", false]);
-      },
-      registerMenu(module, key, config) { menu = config; },
-      get: () => welcomed,
-      set(module, key, value) {
-        assert.deepEqual([module, key], ["concordium", "welcomed"]);
-        welcomed = value;
-      }
+      registerMenu(module, key, config) { menu = config; }
     }
   };
   globalThis.document = {
@@ -41,14 +33,12 @@ test("the welcome is GM-only and appears once, with the same guide in settings a
   hooks.init();
   assert.equal(menu.restricted, true);
   assert.equal(menu.name, "Concordium");
-  await hooks.ready();
+  assert.equal(hooks.ready, undefined);
   connectionHelp("Disconnected");
   assert.equal(active, undefined);
-  assert.equal(welcomed, false);
 
   game.user.isGM = true;
-  await hooks.ready();
-  assert.equal(welcomed, true);
+  new menu.type().render();
   assert.match(active.innerHTML, /automatically/);
   const { version, buildNumber, moduleVersion } = await import("../dist/module/build-info.js");
   assert.ok(active.innerHTML.includes(`Concordium ${version} · Build ${buildNumber}`));
@@ -57,7 +47,6 @@ test("the welcome is GM-only and appears once, with the same guide in settings a
   const guide = new URL("../dist/module/setup.html", import.meta.url).href;
   assert.equal(active.querySelector("a").href, guide);
   active.close();
-  await hooks.ready();
   assert.equal(active, undefined);
 
   new menu.type().render();

@@ -258,7 +258,10 @@ test("startup errors leave stdout clean and replacing a checkout invalidates the
     assert.match(error.stderr, /Start Server/);
     return true;
   });
-  await assert.rejects(original.start(), /FOUNDRY_ORIGIN/);
+  const first = await original.start();
+  assert.equal(JSON.parse(await original.call("status")).running, true);
+  first.owner.stdin.end();
+  await first.closed;
   assert.equal(JSON.parse(await original.call("status")).running, false);
   await rename(original.directory, original.directory + "-old");
   const replacement = await tree("replacement");

@@ -62,7 +62,7 @@ test("same clients across systems reject expired, cross-client, read-channel and
   }
   await tab.disconnect();
   assert.equal(tab.events.preCreateChatMessage, undefined);
-  const next = await openGMTab(t, address, {id:"unknown",version:"one"}, "another");
+  const next = await openGMTab(t, address, { system: {id:"unknown",version:"one"}, world: "another" });
   const caps = (await call("describe_capabilities")).structuredContent;
   assert.equal(caps.adapter.support, "core_only");
   assert.ok(!caps.actions.includes("set_actor_hp"));
@@ -96,7 +96,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const { address, connect } = await helpers.startNative(t);
   const one = await connect("one"), two = await connect("two", "/mcp");
   const system = {id:"bellkeepers",version:"one"};
-  const gm = await tabs.openGMTab(t,address,system);
+  const gm = await tabs.openGMTab(t, address, { system });
   const tower = bag => ({ revision:0, bag, spent:new Set() });
   game.tower = tower(["blue","amber"]);
   assert.ok(gm.events.towerChange);
@@ -147,7 +147,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   assert.equal((await success("inspect",{keeper:"Ada"})).remaining,0);
   await gm.disconnect();
   assert.equal(gm.events.towerChange, undefined);
-  await tabs.openGMTab(t,address,system,"replacement");
+  await tabs.openGMTab(t, address, { system, world: "replacement" });
   game.tower = {...tower(["blue"]),revision:2,draw:{from:"Ada",to:"Bo",color:"blue"}};
   const fresh = operation(one,await context(one));
   for (const r of [await send("accept",choice),await fresh("accept",choice),await fresh("bogus",{}),
@@ -173,7 +173,7 @@ test("stable family boundaries separate real evidence, previews, unsupported cor
 test("failed checks disable only dependent paths and expire the session on API drift", async t => {
   const {address, connect} = await startNative(t);
   const client = await connect("checks");
-  const tab = await openGMTab(t, address, {id:"dnd5e",version:"6.1.9"}, "never-share-world", config => {
+  const tab = await openGMTab(t, address, { system: {id:"dnd5e",version:"6.1.9"}, world: "never-share-world" }, config => {
     delete config.Actor.documentClass.prototype.rollSkill;
     delete config.ChatMessage.documentClass.prototype.getAssociatedRolls;
     delete config.Item.documentClass.schema.getField;
@@ -205,7 +205,7 @@ test("provisional sessions keep core tools and inspection but offer no adapter h
   const {address,connect}=await startNative(t);
   const client=await connect("limited");
   const call=(name,args={})=>client.callTool({name,arguments:args});
-  const tab=await openGMTab(t,address,{id:"dnd5e",version:"6.2.4"});
+  const tab=await openGMTab(t, address, { system: {id:"dnd5e",version:"6.2.4"} });
   const caps=(await call("describe_capabilities")).structuredContent;
   assert.equal(caps.adapter.support,"provisional");
   assert.ok(caps.adapter.checks.every(c=>!c.available && /inspection only/.test(c.reason)));
@@ -221,7 +221,7 @@ test("provisional sessions keep core tools and inspection but offer no adapter h
   const denied=await call("invoke_system",{worldContext,operation:"dnd5e.set_actor_hp",revision:1,input:{subjectUuid:"Actor.x",hp:1,expectedHP:10}});
   assert.equal(denied.structuredContent.status,"not_started");
   await tab.disconnect();
-  await openGMTab(t,address,{id:"private-custom",version:"local-secret"},"private-world");
+  await openGMTab(t, address, { system: {id:"private-custom",version:"local-secret"}, world: "private-world" });
   const unknown=(await call("describe_capabilities")).structuredContent;
   assert.equal(unknown.adapter.support,"core_only");
   assert.doesNotMatch(unknown.compatibilityReport,/private|secret/);

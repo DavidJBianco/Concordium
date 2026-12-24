@@ -21,35 +21,15 @@ enum Appearance: String, CaseIterable {
 }
 
 struct Preferences: Equatable {
-    var address = ""
     var http = false
 
     init() {}
     init(_ settings: Settings) {
-        address = settings.origin
         http = settings.http
-    }
-
-    // Accept a pasted game link. Only the website address goes to the CLI.
-    var site: String? {
-        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard var url = URLComponents(string: text),
-              let host = url.host?.lowercased(), !host.isEmpty,
-              let scheme = url.scheme?.lowercased(), url.user == nil, url.password == nil,
-              scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1", "[::1]"].contains(host))
-        else { return nil }
-        url.scheme = scheme
-        url.host = host
-        url.path = ""
-        url.query = nil
-        url.fragment = nil
-        if url.port == (scheme == "https" ? 443 : 80) { url.port = nil }
-        return url.string
     }
 }
 
 enum Notice {
-    static let address = "Check the Foundry address. Paste the full link from your game tab."
     static let restart = "Concordium has changed. Stop the server and start it again."
 
     static func connection(_ issue: String?) -> String? {
@@ -67,7 +47,6 @@ enum Notice {
     // Keep raw tool errors, file names and command arguments out of the window.
     static func failure(_ error: Error, action: String) -> String {
         let reason = error.localizedDescription.lowercased()
-        if reason.contains("origin") { return address }
         if reason.contains("another checkout") || reason.contains("another concordium") {
             return "Another copy of Concordium is running. Stop it there first."
         }

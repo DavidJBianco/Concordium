@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { WebSocket } from "ws";
+import { greeting } from "./helpers/native.mjs";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { execFileSync, spawn } from "node:child_process";
@@ -8,7 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const home = realpathSync(mkdtempSync(path.join(tmpdir(), "concordium-menu-")));
-const env = { HOME: home, PATH: "/usr/bin:/bin" };
+const env = { HOME: home, PATH: "/usr/bin:/bin", FOUNDRY_ORIGIN: "" };
 const cli = (...args) => execFileSync(process.execPath,
   ["dist/server/cli.js", ...args, "--profile", path.join(home, "profile")], { env, encoding: "utf8" });
 // The launcher verifies that the app and server belong to the same dist directory.
@@ -19,7 +21,6 @@ try {
     app + "/Contents/Info.plist"]);
   const executable = app + "/Contents/MacOS/Concordium";
   cpSync("dist/menu-check", executable);
-  cli("configure", "--origin", "https://foundry.example");
   const config = cli("client-config");
   const status = async check => {
     for (let i = 0; i < 70; i++) {
@@ -29,6 +30,26 @@ try {
     }
     assert.fail("Companion and server did not reach the expected state");
   };
+  const setup = spawn(executable, [config], { env: { ...env, CONCORDIUM_TEST_SETUP: "1" }, stdio: "inherit", timeout: 45000 });
+  const finished = once(setup, "close");
+  try {
+    const { port } = await status(s => s.running);
+    const socket = new WebSocket("ws://127.0.0.1:" + port + "/concordium/bridge", { origin: "https://new-site.example" });
+    await once(socket, "open");
+    const read = async () => {
+      const message = await Promise.race([once(socket, "message"), finished.then(() => null)]);
+      assert.ok(message, "Menu check app exited before answering");
+      return JSON.parse(message[0]);
+    };
+    socket.send(JSON.stringify(await greeting()));
+    assert.equal((await read()).type, "pending");
+    assert.equal((await read()).reason, "declined");
+    assert.deepEqual(await finished, [0, null]);
+  } finally {
+    if (setup.exitCode === null && setup.signalCode === null) setup.kill();
+    await finished;
+  }
+  await status(s => !s.running);
   execFileSync(executable, [config], { env, stdio: "inherit", timeout: 45000 });
   await status(s => !s.running);
   const companion = spawn(executable, [config], { env: { ...env, CONCORDIUM_TEST_CRASH: "1" }, stdio: "inherit" });

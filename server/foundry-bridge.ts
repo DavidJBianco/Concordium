@@ -20,7 +20,8 @@ export class DeliveryError extends Error {
 export const targetContext = new AsyncLocalStorage<{origin: string; world?: string; campaign?: string; name?: string; client?: string}>();
 
 export class FoundryBridge {
-  constructor(readonly defaultOrigin: string) {}
+  constructor(private readonly pinnedOrigin?: string) {}
+  get defaultOrigin() { return this.pinnedOrigin ?? this.origin ?? ""; }
 
   private socket?: WebSocket;
   library?: SharedLibrary;
@@ -58,7 +59,7 @@ export class FoundryBridge {
         "Open Storage in Concordium and connect this world’s shared bucket.", "not_started");
   }
   private channel?: Pick<Channel, "send">;
-  disconnect() { this.socket?.terminate(); }
+  disconnect() { this.socket?.close(4003, "forgotten"); }
   // A browser can answer WebSocket pings even when its GM page is gone or
   // suspended. Only an authenticated resume of the same pairing probes it.
   async checkPreviousTab(stillResuming: () => boolean) {
@@ -170,6 +171,7 @@ export class FoundryBridge {
       this.peer = undefined;
       this.adapter = undefined;
       this.systemVersion = this.adapterReason = undefined;
+      this.origin = undefined;
       this.library = this.channel = this.storageState = this.campaign = this.world = undefined;
       this.supported.clear();
       this.offline = false;

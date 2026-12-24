@@ -44,6 +44,22 @@ import SwiftUI
         await expect("The menu did not reflect the background server") {
             model.running && menuImage?.tiffRepresentation == ForgeMark.running.tiffRepresentation
         }
+        if ProcessInfo.processInfo.environment["CONCORDIUM_TEST_SETUP"] == "1" {
+            await expect("Pairing did not open the window and sheet") {
+                visible && !model.busy && model.status?.bridge?.pending != nil &&
+                    NSApp.windows.contains { $0.title == "Concordium" && $0.attachedSheet != nil }
+            }
+            let request = model.status!.bridge!.pending!
+            precondition(request.origin == "https://new-site.example")
+            await model.respond(to: request)
+            await expect("Decline did not dismiss the sheet") {
+                model.waitingForFoundry && NSApp.windows.allSatisfy { $0.attachedSheet == nil }
+            }
+            precondition(model.status?.bridge?.paired?.isEmpty == true)
+            print("First launch started without a site. A new site opened pairing from the menu bar and decline dismissed it.")
+            MenuControls.quit(model)
+            return
+        }
         precondition(!visible)
         if ProcessInfo.processInfo.environment["CONCORDIUM_TEST_CRASH"] == "1" {
             // The parent test will terminate this disposable app with a client attached.

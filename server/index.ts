@@ -34,7 +34,8 @@ import { typeInput, findInput, documentInput, actionInput, tableInput, fogInput,
 import { browseAssetsInput, assetFolderInput, uploadAssetInput, listPacksInput, searchPackInput, importEntryInput } from "../shared/library.js";
 
 interface Runtime {
-  origin: string;
+  origin?: string;
+  pinnedOrigin?: string;
   port: number;
   backups: string;
   socketPath: string;
@@ -420,9 +421,9 @@ export async function serve(runtime: Runtime) {
   const { origin, workspace, port, token, socketPath } = runtime;
   const settings = workspace.config;
   const activity = new ServerActivity();
-  validateOrigin(origin);
-  const allowedOrigins = new Set([origin, ...Object.values(settings.targets).map(t => t.origin)]);
-  const bridge = new FoundryBridge(origin);
+  const allowedOrigins = runtime.pinnedOrigin === undefined ? undefined :
+    new Set([validateOrigin(runtime.pinnedOrigin), ...Object.values(settings.targets).map(t => t.origin)]);
+  const bridge = new FoundryBridge(runtime.pinnedOrigin);
   const negotiation = new Negotiation(bridge, await treeId(), activity, await pairs(runtime.profile, runtime.environment), workspace.config.storage, runtime.log);
   const client = () => activity.track(() => createServerForClient(bridge, runtime, activity));
   const mcpHandler = toNodeHandler(createMcpHandler(client, bodyLimits), bodyLimits);
@@ -430,7 +431,7 @@ export async function serve(runtime: Runtime) {
   const validateRequestOrigin = localhostOriginValidation();
   function scopeFor(name?: string) {
     if (!name)
-      return { origin };
+      return { origin: bridge.defaultOrigin };
     const target = settings.targets[name];
     return target && { ...target, name };
   }
@@ -455,7 +456,11 @@ export async function serve(runtime: Runtime) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
   httpServer.on("upgrade", (request, socket, head) => {
     const address = httpServer.address();
-    if (!allowedOrigins.has(request.headers.origin ?? "") ||
+    // This admits a handshake only. Bind its identity to the browser-supplied
+    // origin, never to a site claimed in the hello message.
+    let site: string | undefined;
+    try { site = validateOrigin(request.headers.origin ?? ""); } catch { /* reject below */ }
+    if (!site || site.length > 280 || (allowedOrigins && !allowedOrigins.has(site)) ||
       !address || typeof address === "string" || request.headers.host !== "127.0.0.1:" + address.port) {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
@@ -465,7 +470,8 @@ export async function serve(runtime: Runtime) {
       socket.end("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
       return;
     }
-    sockets.handleUpgrade(request, socket, head, connection => negotiation.accept(connection, request.headers.origin!));
+    if (sockets.clients.size >= 12) return socket.destroy();
+    sockets.handleUpgrade(request, socket, head, connection => negotiation.accept(connection, site));
   });
   const sessions = new Set<import("node:net").Socket>();
   const local = createSocketServer(socket => {
@@ -512,7 +518,7 @@ export async function serve(runtime: Runtime) {
         const site = peer.paired.find(device => device.id === peer.id)?.origin;
         const hints = new Set(Object.values(settings.targets)
           .filter(t => t.world === peer.world && t.origin === site).map(t => t.campaign));
-        const status = { running: true, pid: process.pid, companionPid: runtime.companionPid, profile: runtime.profile, origin, access: "workspace",
+        const status = { running: true, pid: process.pid, companionPid: runtime.companionPid, profile: runtime.profile, origin: site ?? origin, access: "workspace",
           bridge: { ...peer, campaignHint: hints.size === 1 ? [...hints][0] : undefined },
           cli, build: runtime.bundle.build, skills: runtime.bundle.skills.map(s => s.name),
           campaignRoot: workspace.root, activity: activity.status(),
@@ -530,14 +536,19 @@ export async function serve(runtime: Runtime) {
       if (!scope)
         return refuse("Unknown target. Check targets in config.json.");
       socket.once("close", activity.hold("stdio"));
-      const clientScope = { ...scope, client: randomUUID() };
+      const clientScope = {
+        ...scope, client: randomUUID(),
+        get origin() { return request.target ? scope.origin : request.origin ?? bridge.defaultOrigin; }
+      };
       const transport = new StdioServerTransport(socket, socket, { maxBufferSize: bodyLimits.maxRequestBodySize });
       const createClient = () => activity.track(() => createServerForClient(bridge, runtime, activity, clientScope,
         dispose => socket.destroyed ? dispose() : socket.once("close", dispose)));
       serveStdio(createClient, { transport, onerror: error => runtime.log(error.message) });
       // Incoming socket events otherwise run in the listener's shared context.
       const receive = transport.onmessage!;
-      transport.onmessage = message => targetContext.run(clientScope, () => receive(message));
+      // The tool catalog follows the paired site, but each request keeps its
+      // own origin and client identity even when the GM changes worlds.
+      transport.onmessage = message => targetContext.run({ ...clientScope }, () => receive(message));
       const close = transport.onclose;
       transport.onclose = () => {
         close?.();
@@ -578,7 +589,7 @@ export async function serve(runtime: Runtime) {
   process.once("SIGTERM", stop);
   const address = httpServer.address();
   if (address && typeof address !== "string") {
-    const ready = "Concordium ready on 127.0.0.1:" + address.port + " for " + origin;
+    const ready = "Concordium ready on 127.0.0.1:" + address.port;
     runtime.log(ready);
     console.error(ready);
   }

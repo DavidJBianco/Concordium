@@ -44,7 +44,7 @@ test("dependency resolution is order independent and closes missing and cyclic p
 test("MCP, hooks, core action guards and the sanitized local report agree under partial support", async (t) => {
   const { address, connect } = await startNative(t);
   const client = await connect("dependencies");
-  const gm = await openGMTab(t, address, undefined, "private-world", (config) => {
+  const gm = await openGMTab(t, address, { world: "private-world" }, (config) => {
     delete config.DND5E.activityTypes.attack.documentClass.prototype.rollAttack;
     delete config.Combat.documentClass.prototype.nextTurn;
     game.modules = new Map([

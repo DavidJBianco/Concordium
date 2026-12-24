@@ -136,6 +136,7 @@ import SwiftUI
         precondition(ForgeMark.stopped.tiffRepresentation != ForgeMark.running.tiffRepresentation)
         await model.update()
         precondition(model.editable && model.failure.isEmpty, model.failure)
+        precondition(model.canStart && !model.running)
         precondition(cli.toml.contains("--environment") && cli.json.contains(cli.registration.args[5]))
         let chatGPT = AIApps(model: model)
         let claude = AIApps(model: model, claude: true)
@@ -163,30 +164,35 @@ import SwiftUI
         let array = String(cli.toml.components(separatedBy: "args = ").last!)
         let arguments = try JSONDecoder().decode([String].self, from: Data(array.utf8))
         precondition(arguments == cli.registration.args)
-        model.preferences.address = "http://unsecured.example/game"
-        await model.save()
-        precondition(model.failure == Notice.address)
-        model.preferences.address = " https://Foundry.example:443/game?test=private#chat "
+        model.preferences.http = true
         await model.update(["workspace", "reset"])
-        precondition(model.changed && model.preferences.site == "https://foundry.example")
+        precondition(model.changed && model.preferences.http)
         precondition(Notice.failure(CLIError(message: "Another checkout or profile is active."), action: "status")
             .contains("Another copy"))
         precondition(Notice.connection("module")?.contains("Update") == true)
         precondition(Notice.connection(nil) == nil)
-        precondition(model.settings?.origin == "")
-        model.autoStart = true
+        precondition(!model.canStart)
+        model.start()
+        precondition(!model.holding)
         await model.save()
+        precondition(!model.holding && model.canStart)
+        model.preferences.http = false
+        await model.save()
+        model.start()
         precondition(model.holding, model.failure)
         for _ in 1...30 {
             await model.refresh()
             if model.running { break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        precondition(model.running)
+        precondition(model.running && model.waitingForFoundry)
+        if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
+            try await preview(Dashboard(model: model, bundle: bundle), width: 785, height: 525, output: output + ".setup.png")
+        }
         await model.stop()
         model.autoStart = false
         precondition(model.settings?.configured == true, model.failure)
-        precondition(model.settings?.origin == "https://foundry.example")
+        precondition(model.settings?.http == false)
         precondition(!model.changed)
         precondition(model.settings?.libraries.isEmpty == true)
         var form = BucketConnection()
@@ -229,8 +235,11 @@ import SwiftUI
             return try JSONDecoder().decode(Status.self, from: Data(json.utf8))
         }
         model.status = try liveStatus(#""connected":false,"pending":{"id":"browser","origin":"https://foundry.example","name":"GM","world":"harbor"}"#)
-        precondition(model.foundryStatus == ConnectionStatus("Open Paired Worlds", .warning))
-        precondition(model.status?.bridge?.pending?.world == "harbor")
+        precondition(model.foundryStatus == ConnectionStatus("Pairing requested", .warning))
+        precondition(model.status?.bridge?.pending?.world == "harbor" && !model.waitingForFoundry)
+        if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
+            try await preview(PairingRequest(model: model, request: model.status!.bridge!.pending!), width: 440, height: 375, output: output + ".pair.png")
+        }
         let checked = try liveStatus(#""connected":true,"world":"harbor","compatibilityReport":"Adapter verified""#)
         let clipboard = NSPasteboard.withUniqueName()
         HelpView.copyCompatibility(checked.bridge!.compatibilityReport!, to: clipboard)
@@ -309,7 +318,7 @@ import SwiftUI
             try await preview(VStack(alignment: .leading, spacing: 16) {
                 StorageView(model: model, info: model.settings!)
             }.padding(22), width: 640, height: 680, output: output + ".storage.png")
-            try await preview(SpacesHelp(origin: model.settings!.origin).padding(22),
+            try await preview(SpacesHelp(origin: "https://foundry.example").padding(22),
                               width: 640, height: 530, output: output + ".spaces.png")
             model.appearance = .dark
             precondition(NSApp.appearance?.name == .darkAqua)
@@ -335,7 +344,7 @@ import SwiftUI
             precondition(model.running && model.holding && model.status?.pid != nil, model.failure)
             precondition(model.status?.build == model.settings?.build)
             precondition(model.serverStatus == ConnectionStatus("Server running", .success))
-            precondition(model.foundryStatus == ConnectionStatus("Foundry disconnected", .warning))
+            precondition(model.foundryStatus == ConnectionStatus("Waiting for Foundry"))
             precondition(model.connectedWorld == nil)
             if iteration == 1 {
                 var opened: URL?

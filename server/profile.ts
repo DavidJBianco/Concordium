@@ -6,6 +6,10 @@ import { fileURLToPath } from "node:url";
 import { missing, validateConfig } from "./campaign-paths.js";
 
 export const checkout = fileURLToPath(new URL("../../", import.meta.url));
+// The standalone CLI is compiled with this flag. Never select a profile from
+// a launch environment variable, the current directory or a file beside the app.
+declare const CONCORDIUM_INSTALLED: boolean;
+export const installed = typeof CONCORDIUM_INSTALLED !== "undefined" && CONCORDIUM_INSTALLED;
 
 export function applicationDirectory(home = homedir(), platform = process.platform) {
   const base = platform === "darwin" ? path.join(home, "Library", "Application Support")
@@ -14,6 +18,7 @@ export function applicationDirectory(home = homedir(), platform = process.platfo
 }
 
 export function profileDirectory(root = checkout, home = homedir(), platform = process.platform) {
+  if (installed) return path.join(applicationDirectory(home, platform), "installed");
   const id = createHash("sha256").update(root).digest("hex").slice(0, 16);
   return path.join(applicationDirectory(home, platform), "development", id);
 }

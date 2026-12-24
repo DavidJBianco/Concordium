@@ -4,7 +4,7 @@ import { parseArgs, parseEnv } from "node:util";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { CampaignWorkspace } from "./campaign-files.js";
-import { checkout, configFile, httpToken, privateDirectory, profileDirectory,
+import { checkout, installed, configFile, httpToken, privateDirectory, profileDirectory,
   openWorkspace, setup } from "./profile.js";
 import { cli, environmentId, loadBundle } from "./environment.js";
 import { claimEndpoint, localEndpoint, uploadMatch } from "./local.js";
@@ -42,6 +42,7 @@ Connection options for stdio and client-config:
   [--origin URL] [--http] [--port NUMBER]`;
 
 async function fallbackOrigin() {
+  if (installed) return undefined;
   return process.env.FOUNDRY_ORIGIN ??
     parseEnv(await readFile(path.join(checkout, ".env"), "utf8").catch(error => {
       if (error.code !== "ENOENT") throw error;
@@ -80,7 +81,7 @@ async function main() {
   const profile = await privateDirectory(path.resolve(values.profile ?? profileDirectory()));
   const environment = await environmentId(profile);
   if (values.environment !== undefined && values.environment !== environment)
-    throw new Error("Stale registration. Generate client-config from the intended checkout and profile.");
+    throw new Error("Stale registration. Configure the client again in the intended copy of Concordium.");
   if (command === "setup") {
     const root = await setup(profile, values.root);
     console.log("Config:", configFile(profile), "\nCampaigns:", root);
@@ -237,8 +238,9 @@ async function main() {
   // Keep the OS lock for the entire lifetime of this process.
   process.once("exit", () => lock.close());
   const { settings, root } = await openWorkspace(profile);
-  const origin = values.origin ?? settings.origin ?? await fallbackOrigin();
-  if (!origin) throw new Error("Set your Foundry origin in the companion, supply --origin or set FOUNDRY_ORIGIN in the checkout's .env.");
+  // Legacy preferences remain readable for existing registrations. Only an
+  // explicit launch flag restricts the server to one site and named targets.
+  const origin = values.origin ?? settings.origin;
   const workspace = new CampaignWorkspace(settings, root);
   const backups = await privateDirectory(path.join(profile, "backups"));
   const tokenFile = (http ?? settings.http) ? path.join(profile, "http-" + environment + ".token") : undefined;
@@ -253,9 +255,9 @@ async function main() {
     try { writeSync(fd, message + "\n"); }
     catch { /* A full log volume must not take down an active GM connection. */ }
   };
-  log("Development profile: " + profile);
+  log((installed ? "Installed profile: " : "Development profile: ") + profile);
   if (tokenFile) log("HTTP bearer credential file: " + tokenFile);
-  await serve({ origin, port: port ?? 8765, backups, workspace, token, socketPath: endpoint,
+  await serve({ origin, pinnedOrigin: values.origin, port: port ?? 8765, backups, workspace, token, socketPath: endpoint,
     bundle, environment, profile, tokenFile, log, companionPid: Number(values["owner-pid"]) });
 }
 

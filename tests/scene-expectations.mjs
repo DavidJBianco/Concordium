@@ -23,7 +23,7 @@ const token = (id, x) => {
 test("core-only MCP predicts directed segments, reports uncertainty and never grants player verification", async (t) => {
   const { address, connect } = await startNative(t);
   const client = await connect("scene-expectations");
-  await openGMTab(t, address, { id: "no-adapter", version: "1.0.0" });
+  await openGMTab(t, address, { system: { id: "no-adapter", version: "1.0.0" } });
   const caps = (await client.callTool({ name: "describe_capabilities", arguments: {} })).structuredContent;
   assert.equal(caps.adapter.operations.length, 0);
   const from = token("a", 5),

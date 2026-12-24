@@ -172,7 +172,6 @@ export async function runWorld(t, fixture, scenario, { positionWindow } = {}) {
     await gm.waitForFunction(() => window.game?.ready === true, undefined, { timeout: 25000 });
   }
   await gm.waitForSelector("#concordium-control button", { timeout: 6000 });
-  await gm.locator("#concordium-control button").evaluate((el) => el.click());
   const code = await gm.locator("#concordium-code strong").textContent({ timeout: 6000 });
   const { bridge } = await control(address, "status");
   await control(address, "pair", { id: bridge.pending.id, code });
