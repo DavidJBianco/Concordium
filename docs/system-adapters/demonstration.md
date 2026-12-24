@@ -31,7 +31,11 @@ The 147-test suite, existing headless Watchtower scenario and `demo:check` passe
 
 Inspection of both game pages caught first-run dialogs blocking each view. The runner now dismisses them, opens chat and frames both tokens. Checked the public attack cards on both clients and health bars on the GM only. The visible run confirmed separate windows on the primary and left displays and held before targeting. The runner used a temporary module copy and companion profile. No deployment or hosted access.
 
-**Awaiting the observer.** Verify simultaneous views, audibility during tool use, the question and resume before the shot, pacing through the outcome and a visible reset. Decide together whether to continue to B.7.2.
+**Observed run.** The GM confirmed both displays over voice and chose to proceed at the targeting pause. The courier rolled 9 for 15 against AC 10. One arrow was spent. The separate native roll yielded 8 piercing. Application removed 3 temporary and 5 regular HP, leaving 7 HP. The operator confirmed a clean reset and teardown. The observer rated the timing positively.
+
+Voice and game operations coexisted, with limits. The observer interrupted during the outcome narration, while the runner had already advanced to reset. Reopening the windows was easy to mistake for interference from another session. A garbled explanation needed repeating. Before the next reset, wait for explicit acknowledgment that the observer is finished looking. A successful voice interruption alone does not guarantee that the runner stopped. An interruption before a pending write still needs an observed test.
+
+**Observed replay.** The second run rolled a natural 20 for 26. The native critical damage roll returned 10 piercing. The sentry had 5 regular HP and no temporary HP after application. The courier had 11 arrows. The operator paused before reset to allow inspection of both views.
 
 ## Beyond the checkpoint
 
