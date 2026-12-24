@@ -1,7 +1,15 @@
-import { installed, lookup, permittedOperations, validateInput } from "./installed.js";
-import type { Contract, Operation, Data, Selection, SystemCommand } from "../shared/systems.js";
+import { coreCapabilities } from "./core.js";
+import { installed, effectiveChecks, lookup, permittedOperations, validateInput } from "./installed.js";
+import type { DecisionMaker, Contract, Operation, Data, Selection, SystemCommand } from "../shared/systems.js";
 import type { SheetItem, SheetActor } from "./sheet.js";
 import type { Doc } from "./documents.js";
+
+type Refusal = { status: "ineligible" | "unknown"; reason: string }
+  | { status: "requires_decision"; reason: string; decisionMaker: DecisionMaker };
+type Eligible = { status: "eligible" };
+// An adapter that waits for native data must supply a synchronous final
+// comparison against its subject references and observed revision(s).
+type DeferredEligibility = Promise<Refusal | (Eligible & { current(): boolean })>;
 
 export interface Adapter {
   contract: Contract;
@@ -16,7 +24,7 @@ export interface Adapter {
   html?(field: string): boolean;
   itemFields?: Record<string, (value: unknown) => void>;
   prepareItem?(system: Data, options: Data): void;
-  check?(op: Operation, input: Data, checks: string[]): void;
+  check?(op: Operation, input: Data, checks: string[]): Eligible | Refusal | DeferredEligibility;
   run(op: Operation, input: Data, valid: () => boolean, checks: string[]): Promise<Data>;
 }
 
@@ -35,7 +43,7 @@ export function deactivate() {
   }
 }
 function key() {
-  return JSON.stringify([game.world?.id, game.user?.id, game.user?.isGM, game.system?.id, game.system?.version, game.version]);
+  return JSON.stringify([game.world?.id, game.user?.id, game.user?.isGM, game.system?.id, game.system?.version, game.version, coreCapabilities()]);
 }
 export function probe(registry = installed): Selection | undefined {
   try {
@@ -43,15 +51,14 @@ export function probe(registry = installed): Selection | undefined {
     const match = registry.find(a => a.contract.id === id);
     const tier = match?.contract.compatibility(version, game.version);
     if (!match || !tier) return;
-    const restricted = match.contract.restrictions?.(version) ?? {};
-    const checks = Object.keys(match.contract.checks ?? {}).filter(key => {
-      if (Object.hasOwn(restricted, key)) return false;
+    const native = Object.keys(match.contract.checks ?? {}).filter(key => {
       try { return match.probes?.[key]?.() === true; } catch { return false; }
     });
+    const checks = effectiveChecks(match.contract, version, game.version, native).filter(c => c.available).map(c => c.id);
     const operations = permittedOperations(match.contract, tier, checks).filter(op => {
       try { return match.available?.(op) ?? true; } catch { return false; }
     }).map(op => op.id);
-    return { id, version, foundry: game.version, fingerprint: match.fingerprint, profile: match.profile(), checks, operations };
+    return { id, version, foundry: game.version, fingerprint: match.fingerprint, profile: match.profile(), native, checks, operations };
   } catch { return; }
 }
 export function activate(approved?: Selection, registry = installed) {
@@ -77,7 +84,7 @@ export function validSession() {
 export const currentAdapter = () => current;
 export const selection = () => active;
 export function activeFeatures() {
-  if (!current || !active || current.contract.compatibility(active.version, active.foundry) === "provisional") return [];
+  if (!current || !active) return [];
   return current.contract.features.filter(key => active?.checks.includes(key));
 }
 export function extensions(read: (adapter: Adapter) => Data | undefined) {
@@ -104,21 +111,34 @@ export function lease() {
 export async function invokeSystem(command: SystemCommand) {
   if (!current || !active?.operations.includes(command.operation) || !game.user.isGM || !validSession())
     throw new Error("System operation unavailable. Check describe_capabilities.");
-  const op = lookup(current.contract.operations, command);
+  const adapter = current;
+  const { checks } = active;
+  const op = lookup(adapter.contract.operations, command);
   const valid = lease();
-  const input = validateInput(op, command.input, active.checks);
+  const input = validateInput(op, command.input, checks);
   if (op.eligibility) {
-    if (!current.check) throw new NotStarted("Eligibility check unavailable.");
+    if (!adapter.check) throw new NotStarted("Eligibility check unavailable.");
+    let decision: Eligible | Refusal;
     try {
-      current.check(op, input, active.checks);
+      const result = adapter.check(op, input, checks);
+      if ("then" in result) {
+        const checked = await result;
+        if (!valid()) throw new NotStarted("Session changed during eligibility check.");
+        decision = checked.status === "eligible" && checked.current() !== true
+          ? { status: "ineligible", reason: "Subject changed. Inspect again." } : checked;
+      } else decision = result;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Subject unavailable.";
-      if (command.eligibility) return { data: { eligible: false, reason } };
-      throw new NotStarted(reason);
+      if (error instanceof NotStarted) throw error;
+      decision = { status: "unknown", reason: "Unable to verify eligibility. Inspect before acting." };
     }
-    if (command.eligibility) return { data: { eligible: true } };
+    if (!valid()) throw new NotStarted("Session changed during eligibility check.");
+    if (decision.status !== "eligible") {
+      if (command.eligibility) return { data: { eligible: false, ...decision } };
+      throw new NotStarted(decision.reason);
+    }
+    if (command.eligibility) return { data: { eligible: true, status: "eligible" } };
   }
-  const result = await current.run(op, input, valid, active.checks);
+  const result = await adapter.run(op, input, valid, checks);
   if (!valid() || !op.output.safeParse(result).success) throw new Error("Unknown system outcome. Inspect before retrying.");
   return { data: result };
 }

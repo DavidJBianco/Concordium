@@ -25,9 +25,11 @@ async function loopbackPort() {
 }
 
 // Never accept a server URL. Only a fresh process we started may receive a browser session.
-async function launch(t, systemDir) {
+async function launch(t, fixture) {
+  const systemDir = fixture.directory ?? path(data, "Data", "systems", fixture.id);
   const system = JSON.parse(await readFile(path(systemDir, "system.json"), "utf8"));
-  assert.equal(system.id, "dnd5e");
+  assert.equal(system.id, fixture.id);
+  assert.match(system.id, /^[a-zA-Z0-9_-]+$/);
   const dir = await realpath(await mkdtemp(path(tmpdir(), "concordium-live-")));
   const coreVersion = JSON.parse(await readFile(path(root, "package.json"), "utf8"))
     .version.split(".")
@@ -100,10 +102,8 @@ async function launch(t, systemDir) {
   return { origin: "http://127.0.0.1:" + port, version: system.version };
 }
 
-export async function runWorld(t, scenario) {
-  const { origin, version } = await launch(t, process.env.DND5E_PATH || path(data, "Data/systems/dnd5e"));
-  const edition = process.env.DND5E_EDITION || "modern";
-  assert.ok(["modern", "legacy"].includes(edition));
+export async function runWorld(t, fixture, scenario) {
+  const { origin, version } = await launch(t, fixture);
   const { address, connect } = await startNative(t, { origin });
   const client = await connect("adapter-test");
   const browser = await chromium.launch({
@@ -144,7 +144,7 @@ export async function runWorld(t, scenario) {
   }
   const gm = await join("Gamemaster");
   const reload = await gm.evaluate(
-    async ({ edition, world }) => {
+    async ({ settings, world }) => {
       if (game.world.id !== world || !game.user.isGM) throw Error("Expected disposable local GM");
       const enabled = game.modules.get("concordium")?.active;
       if (!enabled)
@@ -152,11 +152,15 @@ export async function runWorld(t, scenario) {
           ...game.settings.get("core", "moduleConfiguration"),
           concordium: true,
         });
-      const changed = game.settings.get("dnd5e", "rulesVersion") !== edition;
-      if (changed) await game.settings.set("dnd5e", "rulesVersion", edition);
+      let changed = false;
+      for (const [key, value] of Object.entries(settings)) {
+        if (game.settings.get(game.system.id, key) === value) continue;
+        await game.settings.set(game.system.id, key, value);
+        changed = true;
+      }
       return changed || !enabled;
     },
-    { edition, world },
+    { settings: fixture.settings ?? {}, world },
   );
   if (reload) {
     await gm.reload();
@@ -184,14 +188,7 @@ export async function runWorld(t, scenario) {
       return result.content[0].text;
     }
     if (result.isError) throw new Error(name + " " + result.content[0].text);
-    const response = result.structuredContent;
-    if (response.execution) {
-      assert.equal(response.delivery, "confirmed");
-      assert.equal(response.execution.status, name === "use_activity" ? "pending" : "complete");
-      assert.equal(response.execution.retrySafe, name === "query_system");
-      return response.result;
-    }
-    return response;
+    return result.structuredContent;
   };
   const caps = await call("describe_capabilities");
   context = caps.worldContext;
@@ -199,15 +196,15 @@ export async function runWorld(t, scenario) {
   assert.equal(caps.world, world);
   assert.equal(caps.systemVersion, version);
   assert.match(caps.foundryVersion, /^14\./);
-  console.log("Local", caps.foundryVersion, caps.systemVersion, edition, caps.adapter.support);
+  assert.equal(caps.system, fixture.id);
+  console.log("Local", caps.foundryVersion, caps.system, caps.systemVersion, caps.adapter.support);
   const user = await gm.evaluate(async () => {
     const name = "Fixture " + Date.now();
     await User.create({ name, role: 1 });
     return name;
   });
   const player = await join(user);
-  assert.equal(caps.adapter.profile.edition, edition === "legacy" ? "2014" : "2024");
   const refresh = async () =>
     assert.equal((await control(address, "compatibility")).bridge.compatibilityReport, caps.compatibilityReport);
-  await scenario({ gm, player, caps, call, edition, refresh });
+  await scenario({ gm, player, caps, call, refresh, join });
 }

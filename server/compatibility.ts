@@ -15,6 +15,12 @@ export function compatibilityReport(bridge: FoundryBridge) {
     "Adapter " + (adapter?.contract.version ?? "inactive") + " · " + bridge.support +
       (bridge.support === "partial" ? " (" + bridge.tier + ")" : "")
   ];
+  lines.push("Foundry core · " + bridge.core.tier);
+  for (const check of bridge.core.checks) if (!check.available) lines.push(check.id + " · " + check.reason);
+  if (bridge.core.modules.length) {
+    lines.push("Selected active modules · " + bridge.core.modules.map(m => m.id + " " + m.version).join(", "));
+    lines.push("Check native automation before applying damage or effects. Presence alone does not establish a conflict.");
+  }
   if (profile) lines.push(profile);
   if (!adapter) lines.push(bridge.adapterReason ?? "No active adapter.");
   if (bridge.tier === "provisional") lines.push("Unreviewed release. Adapter inspection only.");

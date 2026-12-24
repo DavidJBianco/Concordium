@@ -2,7 +2,8 @@ import { z } from "zod";
 import { compatibilityReport } from "./compatibility.js";
 import { createHmac } from "node:crypto";
 import type { Contract, Selection } from "../shared/systems.js";
-import { lookup, permittedOperations, validateInput } from "../shared/systems.js";
+import { blockedAction, corePolicy, type CorePolicy } from "../shared/core.js";
+import { effectiveChecks, lookup, permittedOperations, validateInput } from "../shared/systems.js";
 import type { Channel } from "../shared/pairing-wire.js";
 import type { SharedLibrary } from "./storage-config.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -27,7 +28,8 @@ export class FoundryBridge {
   campaign?: string;
   private world?: string;
   systemVersion?: string;
-  peer?: { foundry?: string; moduleVersion?: string; system?: string };
+  get core() { return this.peer?.core ?? corePolicy(undefined); }
+  peer?: { core: CorePolicy; foundry?: string; moduleVersion?: string; system?: string };
   adapterReason?: string;
   get compatibilityReport() { return compatibilityReport(this); }
   async recheck() {
@@ -97,11 +99,7 @@ export class FoundryBridge {
   }
   get checks() {
     const a = this.adapter;
-    const restrictions = a?.contract.restrictions?.(a.selection.version);
-    return Object.entries(a?.contract.checks ?? {}).map(([id, reason]) => {
-      const available = a!.selection.checks.includes(id);
-      return { id, available, ...(!available && { reason: restrictions?.[id] ?? reason }) };
-    });
+    return a ? effectiveChecks(a.contract, a.selection.version, a.selection.foundry, a.selection.native) : [];
   }
   private readonly catalogs = new Set<() => void>();
   observeCatalog(update: () => void) {
@@ -211,6 +209,8 @@ export class FoundryBridge {
     if (this.library?.provider === "s3" && (["browse_assets", "upload_asset", "create_asset_folder"].includes(command.action)
         || (command.action === "asset_io" && (command.op === "folder" || (command.op === "finish" && !command.download)))))
       throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
+    const reason = blockedAction(this.core, command);
+    if (reason) throw new DeliveryError(reason, "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
     if (command.action === "give_actor_item" && command.overrides !== undefined && !this.itemOptions?.safeParse(command.overrides).success)
       throw new DeliveryError("Unsupported item overrides. Check adapter.itemOptions.", "not_started");
@@ -236,8 +236,11 @@ export class FoundryBridge {
     const result = await this.dispatch(command, session);
     if (command.action === "system_operation") {
       if (session !== this.session || !("data" in result)) throw new DeliveryError("Session changed. Inspect before retrying.", "unknown");
-      const schema = command.eligibility ? z.discriminatedUnion("eligible", [
-        z.strictObject({ eligible: z.literal(true) }), z.strictObject({ eligible: z.literal(false), reason: z.string() })
+      const schema = command.eligibility ? z.discriminatedUnion("status", [
+        z.strictObject({ eligible: z.literal(true), status: z.literal("eligible") }),
+        z.strictObject({ eligible: z.literal(false), status: z.enum(["ineligible","unknown"]), reason: z.string() }),
+        z.strictObject({ eligible: z.literal(false), status: z.literal("requires_decision"), reason: z.string(),
+          decisionMaker: z.enum(["gm","player","keeper","participant"]) })
       ]) : lookup(this.operations, command).output;
       if (!schema.safeParse(result.data).success)
         throw new DeliveryError("Unexpected operation result. Inspect before retrying.", "unknown");

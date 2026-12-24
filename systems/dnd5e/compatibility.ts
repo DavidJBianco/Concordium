@@ -15,7 +15,7 @@ export function compatibility(version: string, foundry: string): Tier | undefine
 export function restrictions(version: string): Record<string, string> {
   if (!version.startsWith("5.")) return {};
   const reason = "D&D5e 5.3 lacks confirmed attack targets. Use native activity and damage cards.";
-  return { activity: reason, attack_details: reason, linked_damage: reason };
+  return { activity: reason, target_cards: reason, attack_details: reason, linked_damage: reason };
 }
 
 export const checks = {
@@ -29,5 +29,6 @@ export const checks = {
   spell_slots: "Slot configuration unavailable. Cast from the sheet.",
   structured_saves: "Save activity data unavailable. Verify the native card.",
   attack_details: "Native attacks unavailable. Use the weapon sheet.",
+  target_cards: "Cannot verify native card links. Use the weapon sheet.",
   linked_damage: "Cannot bind damage targets. Verify every recipient manually."
 };

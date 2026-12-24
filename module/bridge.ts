@@ -1,3 +1,5 @@
+import { coreOffer, coreCapabilities } from "./core.js";
+import { blockedAction } from "./installed.js";
 import { NotStarted, activate, deactivate, invokeSystem, probe, validSession } from "./adapters.js";
 import { expirePreviews } from "./update-preview.js";
 import { renderControl, updateControl, type ConnectionState } from "./control.js";
@@ -359,6 +361,8 @@ function connect(pair = false) {
   let ready = false;
   let gameEpoch = 0;
   let offer: ReturnType<typeof probe>;
+  let offeredCore: string;
+  const coreIdentity = () => JSON.stringify([game.version, game.system.id, coreCapabilities()]);
   const reject = (issue: keyof typeof problems) => {
     if (socket !== connection) return;
     if (issue === "busy" && previous) {
@@ -430,7 +434,8 @@ function connect(pair = false) {
       if (!proof || message.type !== "proof") return reject("unknown");
       channel = await proof.verify(message);
       offer = probe();
-      return channel.send(write, { type: "confirm", library: library(), moduleVersion, foundryVersion: game.version, systemVersion: game.system.version, adapter: offer });
+      offeredCore = coreIdentity();
+      return channel.send(write, { type: "confirm", library: library(), moduleVersion, foundryVersion: game.version, core: coreOffer(), systemVersion: game.system.version, adapter: offer });
     }
     const message = await channel.read(raw);
     if (!valid()) return socket.close();
@@ -440,6 +445,7 @@ function connect(pair = false) {
       dismiss?.();
       dismiss = undefined;
       if (!previous) localStorage.setItem(key, JSON.stringify({ id, secret: channel.secret }));
+      if (offeredCore !== coreIdentity()) return socket.close();
       if (message.adapter !== true) offer = undefined;
       activate(offer);
       ready = true;
@@ -448,6 +454,7 @@ function connect(pair = false) {
         reportGameState = connected => {
           if (!connected) gameEpoch++;
           else {
+            if (offeredCore !== coreIdentity()) return socket.close();
             try { activate(offer); } catch { socket.close(); return; }
           }
           void secure.send(write, { type: "game_status", connected }).catch(() => socket.close());
@@ -478,6 +485,8 @@ async function handle(request: BridgeRequest): Promise<BridgeReply> {
     let reply: BridgeReply;
     try {
       let result;
+      const blocked = blockedAction(coreCapabilities(), request);
+      if (blocked) throw new NotStarted(blocked);
       if ("world" in request && request.action.startsWith("asset_") && request.world !== game.world.id)
         throw new Error("World changed. Start the operation again.");
       switch (request.action) {

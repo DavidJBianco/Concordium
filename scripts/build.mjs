@@ -27,7 +27,8 @@ for (const [layer, entry] of [["shared", "contract"], ["module", "adapter"]]) {
   });
   const contents = [
     ...imports,
-    'export { lookup, permittedOperations, validateInput } from "./dist/shared/systems.js";',
+    'export * from "./dist/shared/core.js";',
+    'export { lookup, permittedOperations, effectiveChecks, validateInput } from "./dist/shared/systems.js";',
     `export const installed = [${rows.join(",")}];`
   ].join("\n");
   await build({ stdin: { contents, resolveDir: process.cwd() },
@@ -41,7 +42,7 @@ const { installed } = await import("../dist/shared/installed.js");
 // Fail a build before it can advertise an unusable contract.
 const names = new Set(["invoke_system", "query_system"]);
 for (const [i, c] of installed.entries()) {
-  if (c.id !== ids[i] || c.api !== 1 || !c.guideText.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.guide)) throw new Error("Invalid adapter " + ids[i]);
+  if (c.id !== ids[i] || c.api !== 2 || !c.guideText.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.guide)) throw new Error("Invalid adapter " + ids[i]);
   for (const op of c.operations) {
     if (!op.id.startsWith(c.id + ".") || !Number.isSafeInteger(op.revision) || op.revision < 1) throw new Error("Invalid operation " + op.id);
     for (const name of [op.id, op.tool].filter(Boolean)) {

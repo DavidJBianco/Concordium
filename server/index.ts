@@ -49,7 +49,7 @@ interface Runtime {
 }
 
 function operationFailure(outcome: "unknown" | "not_started", readOnly = false) {
-  return { status: outcome, delivery: outcome, execution: { status: outcome, completedSteps: [],
+  return { status: outcome, delivery: outcome, execution: { status: outcome, completedSteps: [], pendingSteps: [],
     remainingSteps: [outcome === "unknown" ? "Inspect before retrying." : "Review the request."],
     retrySafe: readOnly || outcome === "not_started" } };
 }
@@ -62,7 +62,10 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
     if (command.action === "describe_capabilities") {
       if (session !== bridge.session) throw new DeliveryError("Session changed. Refresh capabilities.", "not_started");
       const adapter = bridge.adapter;
-      result = { ...result, worldContext: bridge.context(), compatibilityReport: bridge.compatibilityReport, adapter: adapter ? {
+      const core = bridge.core;
+      const actions = Array.isArray(result.actions)
+        ? result.actions.filter(id => !core.checks.some(c => c.id === id && !c.available)) : undefined;
+      result = { ...result, ...(actions && { actions }), ...(bridge.peer?.foundry && { core }), worldContext: bridge.context(), compatibilityReport: bridge.compatibilityReport, adapter: adapter ? {
         id: adapter.contract.id, api: adapter.contract.api, version: adapter.contract.version,
         support: bridge.support, tier: bridge.tier, checks: bridge.checks,
         ...(bridge.itemOptions && { itemOptions: z.toJSONSchema(bridge.itemOptions, { io: "input" }) }),
@@ -76,7 +79,7 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
       const execution = (!command.eligibility && op.progress?.(result)) || {
         status: "complete", completedSteps: [command.eligibility ? "eligibility" : op.id], remainingSteps: []
       };
-      result = { delivery: "confirmed", execution: { ...execution, retrySafe: command.readOnly }, result };
+      result = { delivery: "confirmed", execution: { pendingSteps: [], ...execution, retrySafe: command.readOnly }, result };
     }
     if (command.action === "preview_scene_map") {
       const { image, ...metadata } = result;
@@ -142,7 +145,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     execute: (input: z.output<S>, ctx: { mcpReq: { signal: AbortSignal } }) => Promise<CallToolResult>
   ) {
     const schema: z.ZodObject = options.inputSchema ?? z.strictObject({});
-    return server.registerTool(name, { ...options, inputSchema: schema.safeExtend({
+    const tool = server.registerTool(name, { ...options, inputSchema: schema.safeExtend({
       worldContext: z.string().describe("Required for live work. Copy from the current describe_capabilities result.").optional()
     }) },
       async (args, ctx) => {
@@ -155,7 +158,10 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
         }
         return execute(input as z.output<S>, ctx);
       });
+    if (["set_condition", "set_initiative", "invoke_action"].includes(name)) trackerTools.set(name, tool);
+    return tool;
   }
+  const trackerTools = new Map<string, { enabled: boolean; enable(): void; disable(): void }>();
   const aliases = new Map<string, ReturnType<typeof live>>();
   for (const adapter of installed) for (const op of adapter.operations) {
     if (!op.tool) continue;
@@ -165,6 +171,11 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     }, input => runTool({ action: "system_operation", operation: op.id, revision: op.revision, readOnly: op.readOnly, input })));
   }
   function refreshAliases() {
+    for (const [name, tool] of trackerTools) {
+      const enabled = !bridge.gameConnected || bridge.core.checks.some(c => c.available &&
+        (name === "invoke_action" ? c.id.startsWith("combat.") : c.id === name));
+      if (tool.enabled !== enabled) enabled ? tool.enable() : tool.disable();
+    }
     const visible = new Set(bridge.visibleOperations(scope).map(op => op.id));
     for (const [id, tool] of aliases) {
       if (tool.enabled === visible.has(id)) continue;
@@ -172,8 +183,6 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
       else tool.disable();
     }
   }
-  refreshAliases();
-  if (onClose) onClose(bridge.observeCatalog(refreshAliases));
   for (const readOnly of [true, false]) {
     live(readOnly ? "query_system" : "invoke_system", {
       description: (readOnly ? "Read an advertised operation or pass eligibility=true to check a supported write without performing it."
@@ -399,6 +408,8 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     }
     return { isError: stopped, content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { results } };
   }));
+  refreshAliases();
+  if (onClose) onClose(bridge.observeCatalog(refreshAliases));
   return server;
 }
 

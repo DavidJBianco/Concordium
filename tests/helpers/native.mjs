@@ -66,7 +66,7 @@ export async function startNative(t, { http = true, args = [], profile, origin: 
 
 // Frozen wire example, intentionally independent of the current public version.
 export async function greeting(overrides = {}) {
-  return { type: "hello", protocol: 4, user: "gm", name: "Gamemaster", mode: "pair", id: crypto.randomUUID(), version: "0.3.7", environment: await treeId(),
+  return { type: "hello", protocol: 5, user: "gm", name: "Gamemaster", mode: "pair", id: crypto.randomUUID(), version: "0.3.7", environment: await treeId(),
     world: "test-world", system: "dnd5e",
     features: ["asset_io", "asset_scan", "asset_repair", "asset_picker_access", "asset_inventory"], ...overrides };
 }

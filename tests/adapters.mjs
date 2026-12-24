@@ -103,6 +103,16 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   assert.equal(gm.events.preCreateChatMessage, undefined);
   const caps = (await one.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
   assert.equal(caps.adapter.guide,"bellkeepers");
+  const listed = (await one.listTools()).tools.map(tool => tool.name);
+  for (const id of ["set_initiative","set_condition","combat.roll_initiative"]) {
+    assert.ok(!caps.actions.includes(id));
+    assert.ok(!listed.includes(id));
+  }
+  assert.ok(caps.actions.includes("combat.end") && listed.includes("invoke_action"));
+  const blocked = await one.callTool({name:"invoke_action",arguments:{worldContext:caps.worldContext,
+    name:"combat.roll_initiative",combatUuid:"Combat.x"}});
+  assert.equal(blocked.structuredContent.status,"not_started");
+  assert.match(blocked.content[0].text,/keepers draw/);
   assert.match((await one.callTool({ name:"get_skill", arguments:{skill:"bellkeepers"} })).content[0].text,/Read the tower/);
   const token = caps.worldContext, other = await context(two);
   const operation = (client, worldContext) => (op, input, read = op === "inspect") =>
@@ -175,6 +185,7 @@ test("failed checks disable only dependent paths and expire the session on API d
   assert.equal(adapter.itemOptions, undefined);
   assert.equal(tab.events.preCreateChatMessage,undefined);
   assert.ok(!bridgeFeatures.includes("linked_damage"));
+  assert.ok(!bridgeFeatures.includes("attack_details"));
   assert.equal(adapter.operations.length,4);
   assert.match(compatibilityReport,/Skill checks unavailable/);
   assert.doesNotMatch(compatibilityReport,/never-share-world|https|127\.0\.0\.1|\/Users|Private profile/);
@@ -197,6 +208,8 @@ test("provisional sessions keep core tools and inspection but offer no adapter h
   const tab=await openGMTab(t,address,{id:"dnd5e",version:"6.2.4"});
   const caps=(await call("describe_capabilities")).structuredContent;
   assert.equal(caps.adapter.support,"provisional");
+  assert.ok(caps.adapter.checks.every(c=>!c.available && /inspection only/.test(c.reason)));
+  assert.doesNotMatch(caps.compatibilityReport,/· OK/);
   assert.deepEqual(caps.adapter.operations,[]);
   assert.equal(caps.adapter.itemOptions,undefined);
   assert.ok(!caps.actions.includes("use_activity"));

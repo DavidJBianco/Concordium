@@ -10,7 +10,11 @@ function op(name, fields, readOnly = false) {
       ticket: z.uuid().optional(), color: z.string().optional() }) };
 }
 export const contract = {
-  id: "bellkeepers", version: "1.0.0", api: 1, features: [], guide: "bellkeepers",
+  id: "bellkeepers", version: "1.0.0", api: 2, features: [], guide: "bellkeepers",
+  coreRestrictions: {
+    set_initiative:"Tower order comes from the draw.", set_condition:"Use tower states.",
+    "combat.roll_initiative":"Eligible keepers draw instead."
+  },
   compatibility: version => version === "one" ? "compatible" : undefined,
   operations: [op("inspect", { keeper }, true), op("draw", change),
     op("offer", { ...choice, to: keeper }), op("accept", choice)]

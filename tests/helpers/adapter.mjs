@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 
 export function nativeAPIs() {
   return {
-    Actor: { documentClass: { prototype: { update() {}, rollSkill() {}, rollSavingThrow() {}, rollAbilityCheck() {}, applyDamage() {} } } },
+    Actor: { documentClass: { prototype: { toggleStatusEffect() {}, update() {}, rollSkill() {}, rollSavingThrow() {}, rollAbilityCheck() {}, applyDamage() {} } } },
+    Combat: { documentClass: { prototype: { setInitiative() {}, rollInitiative() {}, startCombat() {}, nextTurn() {}, previousTurn() {}, endCombat() {} } } },
     ChatMessage: { documentClass: { prototype: { getAssociatedRolls() {}, getOriginatingMessage() {} } } },
     Item: { documentClass: { schema:{getField(){}}, prototype: { use() {} } } },
     DND5E: { activityTypes: {save:{},attack:{documentClass:{prototype:{rollAttack(){}}}}}, damageTypes: {}, healingTypes: {}, spellcasting: {} }

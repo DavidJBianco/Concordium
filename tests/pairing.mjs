@@ -58,7 +58,7 @@ test("only the authenticated returning GM can reclaim a stale connection, withou
   });
   await assert.rejects(login({ world: "other" }), /reject/);
   await assert.rejects(login({ user: "other" }), /reject/);
-  await assert.rejects(login({ protocol: 5 }), /reject/);
+  await assert.rejects(login({ protocol: 6 }), /reject/);
   await assert.rejects(login({}, "invalid"), /reject/);
   assert.equal(probes, 0);
   await assert.rejects(login(), /reject/);

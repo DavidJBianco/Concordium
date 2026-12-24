@@ -20,7 +20,7 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
   const legacy = new WebSocket("ws://" + address + "/bridge", { origin });
   assert.match((await once(legacy, "error"))[0].message, /426/);
   assert.equal((await status()).issue, "module");
-  for (const [override, issue] of [[{ protocol: 5 }, "companion"], [{ protocol: 1 }, "module"], [{ protocol: undefined }, "unknown"],
+  for (const [override, issue] of [[{ protocol: 6 }, "companion"], [{ protocol: 1 }, "module"], [{ protocol: undefined }, "unknown"],
     [{ protocol: 0 }, "unknown"], [{ environment: "other" }, "environment"], [{ version: "" }, "unknown"]]) {
     const socket = open();
     await once(socket, "open");
@@ -84,7 +84,7 @@ test("compiled GM module rejects incompatible servers and commands before ready"
   const button = (await sceneControls()).render();
   // No real help dialog in this wire protocol test.
   delete globalThis.document;
-  for (const protocol of [5, 4]) {
+  for (const protocol of [6, 5]) {
     button.click();
     socket.onopen();
     const deliver = msg => socket.onmessage({ data: JSON.stringify(msg) });
@@ -92,7 +92,7 @@ test("compiled GM module rejects incompatible servers and commands before ready"
 
     assert.deepEqual(socket.sent.map(m => m.type), ["hello"]);
     assert.equal(button["aria-pressed"], "false");
-    assert.equal(socket.reason, protocol === 4 ? "unknown" : "module");
+    assert.equal(socket.reason, protocol === 5 ? "unknown" : "module");
   }
 });
 

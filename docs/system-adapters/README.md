@@ -1,6 +1,6 @@
 # System adapters • Milestones B.1–B.6
 
-**B.6 scope.** See [adapter hardening and verification](hardening.md). See [compatibility decisions, runtime contracts and live evidence](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**B.6 scope.** See [adapter hardening and verification](hardening.md) and the [B.5 compatibility baseline](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
 
 ## Agreed constraints
 
@@ -44,7 +44,7 @@ A GM switching worlds keeps the same client registration. Once the next GM tab c
 
 [TypeScript](../../tsconfig.json) builds four source roots. The [builder](../../scripts/build.mjs) discovers exact system directories and generates a registry for each side. A package provides `contract.ts`, `adapter.ts` and `guide.md`. [D&D5e](../../systems/dnd5e/contract.ts) is the sole production package. Imports are local and static. Registration has no Foundry side effects. Browser handlers share core module instances. The server bundles the guide and contract for [build identity and offline help](../../server/environment.ts). The [fictional package](../../tests/fixtures/bellkeepers/) enters a temporary checkout only.
 
-The builder checks directory names, contract identity, API, guide, operation namespace, revisions and duplicate bindings. The two registries include a fingerprint of the package sources. Protocol 4 carries the Foundry version, per-capability probe results and offer inside authenticated confirmation. A fingerprint disagreement disables the **whole package**, a conservative choice while both sides ship together. Per-operation probes can still produce partial support with a matching package. Never load code or schemas supplied by a world.
+The builder checks directory names, contract identity, API, guide, operation namespace, revisions and duplicate bindings. The two registries include a fingerprint of the package sources. Protocol 5 carries the Foundry version, native core and adapter checks, selected active module versions and offer inside authenticated confirmation. A fingerprint disagreement disables the **whole package**, a conservative choice while both sides ship together. Per-operation probes can still produce partial support with a matching package. Never load code or schemas supplied by a world.
 
 ## Session and activation
 
@@ -71,7 +71,7 @@ Offline help → authenticated GM → verify world and native versions → probe
 
 Build on [bridge session and game epoch](../../server/foundry-bridge.ts) and [module queue checks](../../module/bridge.ts). These protect requests already in flight. They cannot identify a stale plan first submitted after a switch. Reuse [asset review scoping](../../server/asset-tools.ts) where applicable. Keep authentication separate from context freshness.
 
-**Coordinated change.** Protocol 4 replaces protocol 3 on this branch. Install the matching module and companion together. Context, negotiated checks, namespaced fields and the operation envelope are mandatory for the new contract. No campaign migration is required. A protocol mismatch stops live work and leaves offline help available.
+**Coordinated change.** Protocol 5 and adapter API 2 replace protocol 4 and adapter API 1 on this branch. Install the matching module and companion together. Context, negotiated checks, namespaced fields and the operation envelope are mandatory for the new contract. No campaign migration is required. A protocol mismatch stops live work and leaves offline help available.
 
 ### One client across three worlds
 
@@ -84,7 +84,10 @@ Build on [bridge session and game epoch](../../server/foundry-bridge.ts) and [mo
 
 [Stdio](../../server/stdio.ts) binds the context to a client connection. [HTTP](../../server/index.ts) is stateless and uses the authenticated target scope. Clients sharing one HTTP credential and endpoint share a scope. A keyed digest binds the handle to a server instance, scope and live session counter. The counter advances on connection and game loss. The module independently checks the authenticated channel, game epoch, live identity, profile and active operations. A profile change blocks further dispatch and requires reconnecting. The opaque client handle never acts as a Foundry credential.
 
-## Implemented in the B.5 development build
+## Implemented through B.6
+
+- Foundry 14 has a separate [core policy](../../shared/core.ts). An adapter can narrow status and combat actions. The command must pass both peers. The [effective checks](../../shared/systems.ts) also resolve each game capability's prerequisites. Diagnostics distinguish version evidence from individual availability.
+- Subject checks can await native data. After a wait the session and observed subject revisions must still match. Uncertainty and human decisions prevent dispatch. Structured pending steps refer back to the native source and do not authorize replay. See [B.6](hardening.md) for the API, evidence and scope limits.
 
 - Discovery returns the authenticated context and the intersection of system, build, probe and package support. [Compatibility](compatibility.md) distinguishes tested builds from reviewed families and restricted sessions. The report and its refresh are local. Guard a live request by its current context even when tool names are cached.
 - Keep actor, item and encounter identity in core. Place interpretations in `extensions[systemId]` on the relevant object. The adapter validates optional copy overrides and contributes supported document paths. No system can replace core identity with its own data.

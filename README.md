@@ -122,7 +122,7 @@ Only one environment can run per user. Quit the old companion before switching t
 
 Open one world and connect its GM tab. Concordium selects the bundled adapter from Foundry’s exact system ID and version. There is no system picker. In **Help & Troubleshooting**, check the system version and adapter status. With core-only support you can still work with journals, scenes, ordinary dice and basic actor or roster data.
 
-This build targets **Foundry 14 only**. The D&D 5e adapter requires 14.367 or later in that generation. The [local test record](docs/system-adapters/compatibility.md) covers 14.371. Check what is enabled in your world before using a tool.
+This build targets **Foundry 14 only**. The D&D 5e adapter requires 14.367 or later in that generation. The [local test record](docs/system-adapters/hardening.md) covers 14.371. Check what is enabled in your world before using a tool.
 
 | D&D 5e release | What to expect |
 | --- | --- |
@@ -131,15 +131,17 @@ This build targets **Foundry 14 only**. The D&D 5e adapter requires 14.367 or la
 | Later stable 6.x minors | Provisional. Inspect the sheet and use core tools. No adapter actions or item overrides. |
 | Other versions, including previews | Core tools only, provided Foundry can run the world and connect. |
 
-For troubleshooting, open **Help & Troubleshooting → Technical details → Compatibility report**. Choose **Run compatibility checks** with your GM tab connected. **Copy report** copies just the version, rules profile, checks and available operations. You can also ask the AI to return just `compatibilityReport` from `describe_capabilities`. Keep the full status and discovery responses private.
+For troubleshooting, open **Help & Troubleshooting → Technical details → Compatibility report**. Choose **Run compatibility checks** with your GM tab connected. **Copy report** includes build versions, rules profile, checks, available operations and selected active module IDs and versions. Review the report before sharing it. A listed module may affect play. Check what it already did before applying damage or effects. You can also ask the AI to return just `compatibilityReport` from `describe_capabilities`. Keep the full status and discovery responses private.
+
+Foundry and game support are reported separately. Check `actions` and `core.checks` before changing initiative, status effects or turn order. Some systems have their own procedures and can restrict those commands.
 
 The world default can be 2014 or 2024. Check individual actor and item sources too, especially with imported material. Native Foundry rules control play. You still decide whether to roll saves, spend reactions, apply damage or select recipients for effects.
 
 When changing worlds, disconnect the previous GM tab, open the next world and confirm its identity. Keep the same AI client registration. For live work, call `describe_capabilities` first and pass its `worldContext` on every subsequent game or live asset call. After any reconnect, get a fresh context and review the current world before continuing. The example inputs below omit that common argument. Local campaign tools and built-in help work offline.
 
-Use the named tools shown for the current session. If the client cached its tool list, `adapter.operations` in discovery describes the same actions, schemas, revisions and audiences. Use `query_system` for a read or `invoke_system` for an action, with the advertised `operation` ID, `revision`, `input` and current `worldContext`. For a listed action with `eligibility: true`, use `query_system` with the same arguments and `eligibility: true` to check the specific subject without acting. For example, ask “Check whether this sentry can use the shortbow against the gate guard without firing it.” A check reserves nothing. Concordium checks again when you authorize the action.
+Use the named tools shown for the current session. If the client cached its tool list, `adapter.operations` in discovery describes the same actions, schemas, revisions and audiences. Use `query_system` for a read or `invoke_system` for an action, with the advertised `operation` ID, `revision`, `input` and current `worldContext`. For a listed action with `eligibility: true`, use `query_system` with the same arguments and `eligibility: true` to check the specific subject without acting. For example, ask “Check whether this sentry can use the shortbow against the gate guard without firing it.” Read `result.status`. An `ineligible` subject has a reason. For `unknown`, inspect the current state. For `requires_decision`, consult the indicated person. Only `eligible` lets the operation proceed. A check reserves nothing. Concordium checks again when you authorize the action.
 
-System replies separate `delivery`, `execution.status` and `result`. A confirmed reply can still report an unknown outcome. For `pending`, continue on the native card. For `partial` or `unknown`, inspect chat and resources before deciding what remains. Never repeat an unconfirmed use. An independent check does not fulfill a save on an existing card.
+System replies separate `delivery`, `execution.status` and `result`. A confirmed reply can still report an unknown outcome. For `pending`, read `execution.pendingSteps` to find the original card, decision maker and manual instructions. After D&D damage or healing, `result.evidence` separates a confirmed HP change from a completed operation with no change and an unconfirmed outcome. For `partial` or `unknown`, inspect chat and resources before deciding what remains. Never repeat an unconfirmed use. An independent check does not fulfill a save on an existing card.
 
 ### Built-in Foundry guides
 
@@ -277,7 +279,7 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 
 The companion, server and module share a product version and build number. For example, **About Concordium** and the module's **Setup and connection help** show `0.8.0-dev` build 1. Foundry shows the same build as `0.8.0.1`. The last number orders updates even when a prerelease label changes.
 
-This feature branch uses **bridge protocol 4**. Install the module and companion from the same build. A protocol mismatch prevents a live connection. A mismatched system package leaves the core available. Rebuild and restart both sides if the adapter is missing after an update. The development checkout has its own registration. You can select the same campaign folder as before. Avoid simultaneous writes from two checkouts.
+This feature branch uses **bridge protocol 5**. Install the module and companion from the same build. A protocol mismatch prevents a live connection. A mismatched system package leaves the core available. Rebuild and restart both sides if the adapter is missing after an update. The development checkout has its own registration. You can select the same campaign folder as before. Avoid simultaneous writes from two checkouts.
 
 ### Update a development installation
 

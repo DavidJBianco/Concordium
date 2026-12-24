@@ -2,7 +2,7 @@ import { type Token, same, viewed, onCanvas, withTargets } from "../../module/pl
 import type { Command } from "./contract.js";
 import { resolve } from "../../module/documents.js";
 import { actorFor, exclusive } from "../../module/session.js";
-import { ownedItem, type Activity, type AttackRoll, type SheetActor, type SheetItem } from "./sheet.js";
+import { behavesAs, ownedItem, type Activity, type AttackRoll, type SheetActor, type SheetItem } from "./sheet.js";
 
 type Data = Record<string, unknown>;
 type Use = Extract<Command, { action: "use_activity" }>;
@@ -69,7 +69,7 @@ function configure(actor: SheetActor, item: SheetItem, a: Activity, command: Use
         || item.getFlag?.("dnd5e", "spellLevel") || item.getFlag?.("dnd5e", "cachedFor"))
       throw new Error("Unavailable or incompatible spell slot. Inspect this actor or use the native dialog without a slot.");
   }
-  const attack = a.type === "attack" && !!a.rollAttack;
+  const attack = behavesAs(a, "attack") && typeof a.rollAttack === "function";
   if (!attack && (command.advantage || command.disadvantage)) throw new Error("Choose an attack activity for advantage or disadvantage.");
   if (attackMode && (!attack || !s.attackModes?.some(o => !o.disabled && o.value === attackMode)))
     throw new Error("Choose an available attack mode on this item.");
@@ -77,7 +77,7 @@ function configure(actor: SheetActor, item: SheetItem, a: Activity, command: Use
     throw new Error("Choose available ammunition on this actor.");
   const dialog = command.mode === "dialog" || !!(usesSlot && !spellSlot) || !!a.target?.template?.type
     || !!(a.requiresConcentration && actor.concentration?.effects.size)
-    || !!(!usesSlot && a.consumption.scaling?.allowed) || a.type === "cast";
+    || !!(!usesSlot && a.consumption.scaling?.allowed) || behavesAs(a, "cast");
   const attackDialog = attack && (dialog || (!attackMode && (s.attackModes?.length ?? 0) > 1)
     || (!ammunitionId && !!s.properties?.has("amm")) || (s.masteryOptions?.length ?? 0) > 1);
   return { dialog, attack, attackDialog };
@@ -104,12 +104,12 @@ export function prepareActivity(command: Use, checks?: string[]) {
   }
   if (typeof (a ?? item).use !== "function") throw new Error("Native use unavailable on this item.");
   for (const candidate of a ? [a] : activities) {
-    if (candidate.type === "attack" && (typeof candidate.rollAttack !== "function" ||
+    if (behavesAs(candidate, "attack") && (typeof candidate.rollAttack !== "function" ||
         (checks && (!checks.includes("attack_details") || !checks.includes("linked_damage")))))
       throw new Error("Attack or target binding unavailable. Use the native sheet.");
     if (checks && candidate.requiresSpellSlot && !checks.includes("spell_slots"))
       throw new Error("Slot support unavailable. Use the native sheet.");
-    if (checks && candidate.type === "save" && !checks.includes("structured_saves"))
+    if (checks && behavesAs(candidate, "save") && !checks.includes("structured_saves"))
       throw new Error("Save activity support unavailable. Use the native sheet.");
   }
   const plan = a && configure(actor, item, a, command);
@@ -137,7 +137,7 @@ export async function useActivity(command: Use, valid = () => true, checks?: str
       info.messageUuid = result.message.uuid;
       if (!a) return { ...info, status: "used", attack: "not_confirmed",
         followUp: "Activity chosen in Foundry. Check the usage card for any attack or follow-up before rolling." };
-      if (a && plan?.attack) {
+      if (plan?.attack) {
         if (!valid() || !same(game.user.targets, targets) || !Object.is(actorFor(subject.uuid), actor) || ownedItem(actor, item.uuid) !== item || !item.system.activities?.contents.includes(a)) {
           return { ...info, status: "used", attack: "not_confirmed",
             followUp: "Targets changed or subject no longer available before the attack. Verify the usage card and targets before rolling." };
@@ -161,7 +161,12 @@ export async function useActivity(command: Use, valid = () => true, checks?: str
         return { ...info, status: "used",
           followUp: "Verify the attack outcome, reactions and exact damage recipients on the linked card. Check HP before applying once." };
       }
-      return { ...info, status: "used", followUp: "Check the native card for remaining actions." };
+      // Only a known utility with no roll, template or effect has no action left.
+      const simple = a.type === "utility" && !behavesAs(a, "save") && !behavesAs(a, "cast")
+        && a.roll?.formula === "" && a.effects?.length === 0 && !a.target?.template?.type;
+      if (simple) return { ...info, status: "used", followUpKind: "none" };
+      return { ...info, status: "used", followUpKind: behavesAs(a, "save") ? "save" : "review",
+        followUp: "Check the native card for remaining actions." };
     } catch (error) {
       return { ...info, status: "unknown", message: "Inspect resources and chat before retrying.",
         reason: error instanceof Error ? error.message : "Native activity failed." };

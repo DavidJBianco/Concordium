@@ -395,3 +395,52 @@ test("subject checks cannot execute, failed rechecks spend nothing, and native u
   assert.equal(unknown.execution.retrySafe,false);
   assert.deepEqual([...targets].map(t=>t.id),["c"]);
 });
+
+test("derived saves and attacks use the same eligibility gates as their native kinds", async t => {
+  const {address,connect}=await startNative(t);
+  const client=await connect("derived");
+  await openGMTab(t,address,undefined,"custom",config=>{
+    delete config.DND5E.activityTypes.save;
+    delete config.ChatMessage.documentClass.prototype.getAssociatedRolls;
+  });
+  const {calls,activity,input}=fixture();
+  const caps=(await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
+  for(const kind of ["save","attack"]) {
+    for(const type of [kind,"custom"]) {
+      activity.type=type;
+      activity.isLike=key=>key===kind;
+      const args={worldContext:caps.worldContext,operation:"dnd5e.use_activity",revision:1,input};
+      const result=await client.callTool({name:"query_system",arguments:{...args,eligibility:true}});
+      assert.equal(result.structuredContent.result.status,"ineligible");
+      const denied=await client.callTool({name:"invoke_system",arguments:args});
+      assert.equal(denied.structuredContent.execution.status,"not_started");
+    }
+  }
+  assert.equal(calls.length,0);
+});
+
+test("known simple utilities complete, derived attacks retain target binding and manual steps reference the card", async t => {
+  const {address,connect}=await startNative(t);
+  const client=await connect("progress");
+  await openGMTab(t,address);
+  const {activity,input,calls}=fixture();
+  const {worldContext}=(await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
+  const invoke=async()=> (await client.callTool({name:"use_activity",arguments:{worldContext,...input}})).structuredContent;
+  activity.type="custom";
+  activity.isLike=key=>key==="attack";
+  const attack=await invoke();
+  assert.equal(attack.result.attack,"rolled");
+  assert.equal(calls[0][3].data.flags.concordium.attackTargets,true);
+  assert.equal(attack.execution.pendingSteps[0].sourceUuid,"ChatMessage.m");
+  assert.equal(attack.execution.pendingSteps[0].id,"review_damage");
+  activity.isLike=key=>key==="save";
+  const save=await invoke();
+  assert.equal(save.execution.pendingSteps[0].decisionMaker,"participant");
+  delete activity.isLike;
+  Object.assign(activity,{type:"utility",roll:{formula:""},effects:[]});
+  const utility=await invoke();
+  assert.equal(utility.execution.status,"complete");
+  assert.deepEqual(utility.execution.pendingSteps,[]);
+  activity.roll.formula="1d4";
+  assert.equal((await invoke()).execution.status,"pending");
+});

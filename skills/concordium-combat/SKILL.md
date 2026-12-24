@@ -5,6 +5,8 @@ description: Operate Foundry VTT encounters, initiative, actor sheets, selection
 
 # Operate Foundry during play
 
+Check `actions` and `core.checks` before changing initiative, conditions or turn order. Use the active system's procedure when a generic action is restricted. Resolve `execution.pendingSteps` manually with the indicated person and source. Check for native automation and existing outcomes before applying damage or effects.
+
 For advice only, use built-in help without opening the game or files. For live work, start with `describe_capabilities`. Confirm world, system and supported actions. Pass the returned `worldContext` with live calls. Refresh after reconnecting. Keep answers short during play. Let Foundry apply its game mechanics. If unsupported, explain the limitation and offer a manual step or a specific edit for GM approval. Leave rules calculations to the GM and their AI.
 
 ## Resolve the subject

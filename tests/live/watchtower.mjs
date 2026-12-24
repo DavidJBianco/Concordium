@@ -1,49 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { edition, dnd5e, watchtowerActors, nativeHP } from "./dnd5e.mjs";
 import { runWorld } from "./harness.mjs";
 test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
-  runWorld(t, async ({ gm, player, caps, call, edition, refresh }) => {
-    const seed = await gm.evaluate(async () => {
-      const scene = await Scene.create({
-        name: "The Broken Watchtower",
-        width: 2000,
-        height: 1500,
-        grid: { size: 100 },
-        navigation: true,
-        tokenVision: false,
-      });
-      const sentry = await Actor.create({
-        name: "Tower sentry",
-        type: "npc",
-        system: { attributes: { hp: { max: 12, value: 12, temp: 3 } }, details: { type: { value: "humanoid" } } },
-      });
-      const hero = await Actor.create({
-        name: "Courier",
-        type: "npc",
-        system: {
-          attributes: { hp: { max: 12, value: 12, temp: 3 }, spellcasting: "int" },
-          spells: { spell3: { override: 3, value: 3 }, spell2: { override: 3, value: 3 } },
-          abilities: { dex: { value: 18 }, int: { value: 18 } },
-        },
-      });
-      const journal = await JournalEntry.create({ name: "Watchtower clue" });
-      const packs = ["items", "equipment24", "spells24"];
-      const items = [];
-      for (const id of packs) {
-        const pack = game.packs.get("dnd5e." + id);
-        const index = await pack.getIndex();
-        for (const name of id === "spells24"
-          ? ["Hold Person"]
-          : id === "items"
-            ? ["Shortbow", "Arrow", "Arrows"]
-            : ["Dagger"]) {
-          const row = index.find((d) => d.name === name);
-          if (row) items.push([name, pack.getUuid(row._id)]);
-        }
+  runWorld(t, dnd5e, async ({ gm, player, caps, call: request, refresh }) => {
+    assert.equal(caps.adapter.profile.edition, edition === "legacy" ? "2014" : "2024");
+    assert.ok(
+      caps.core.checks.every((c) => c.available),
+      JSON.stringify(caps.core.checks),
+    );
+    const call = async (name, args = {}, expect = false) => {
+      const response = await request(name, args, expect);
+      if (!response.execution) return response;
+      assert.equal(response.delivery, "confirmed");
+      assert.equal(response.execution.status, name === "use_activity" ? "pending" : "complete");
+      assert.equal(response.execution.retrySafe, name === "query_system");
+      if (name === "use_activity") {
+        const [step] = response.execution.pendingSteps;
+        assert.equal(step.sourceUuid, response.result.messageUuid);
+        assert.equal(step.id, response.result.attack === "rolled" ? "review_damage" : "linked_saves");
       }
-      return { scene: scene.uuid, hero: hero.uuid, sentry: sentry.uuid, journal: journal.uuid, items };
-    });
-
+      return response.result;
+    };
+    const seed = await watchtowerActors(gm);
     await call("switch_scene", { operation: "activate", sceneUuid: seed.scene });
     for (const p of [gm, player])
       await p.waitForFunction((scene) => canvas.ready && canvas.scene.uuid === scene, seed.scene, { timeout: 7000 });
@@ -96,6 +75,17 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
       await gm.evaluate((id) => fromUuidSync(id).combatants.filter((c) => c.initiative !== null).length, combatUuid),
       2,
     );
+    const combatantUuid = placements[0].combatantUuid;
+    await call("set_initiative", { combatantUuid, initiative: 11 });
+    assert.equal(await gm.evaluate((id) => fromUuidSync(id).initiative, combatantUuid), 11);
+    for (const active of [true, false]) {
+      await call("set_condition", { subjectUuid: gate, condition: "prone", active });
+      const states = await gm.evaluate(
+        (ids) => ids.map((id) => fromUuidSync(id).actor.statuses.has("prone")),
+        [gate, loft],
+      );
+      assert.deepEqual(states, [active, false]);
+    }
     const inspect = (subjectUuid) => call("inspect_actor", { subjectUuid });
     const snapshot = () =>
       gm.evaluate(() =>
@@ -130,16 +120,7 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
     );
     assert.ok(before === (await snapshot()), "Read-only checks changed world data or token selection");
     assert.equal(new Set(sheet.inventory.map((i) => i.extensions.dnd5e.rules)).size, 2);
-    const state = () =>
-      gm.evaluate(
-        (ids) =>
-          ids.map((id) => {
-            const doc = fromUuidSync(id);
-            const { value, temp } = (doc.actor ?? doc).system.attributes.hp;
-            return [value, temp];
-          }),
-        [gate, loft, seed.sentry, hero],
-      );
+    const state = () => nativeHP(gm, [gate, loft, seed.sentry, hero]);
     assert.deepEqual(await state(), Array(4).fill([12, 3]));
     const native = await gm.evaluate(async (id) => {
       const a = fromUuidSync(id).actor;
@@ -149,7 +130,18 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
       return [value, temp];
     }, gate);
     assert.deepEqual(native, [7, 0]);
-    await call("apply_actor_damage", { subjectUuid: gate, amount: 8, type: "fire" });
+    // Overhealing a full subject finishes normally without changing HP.
+    const full = await call("apply_actor_damage", { subjectUuid: gate, amount: 2, type: "healing" });
+    assert.equal(full.evidence, "no_change");
+    await gm.evaluate(() => {
+      Hooks.once("dnd5e.preApplyDamage", () => false);
+    });
+    const cancelled = await request("apply_actor_damage", { subjectUuid: gate, amount: 8, type: "fire" });
+    assert.equal(cancelled.execution.status, "unknown");
+    assert.equal(cancelled.execution.retrySafe, false);
+    assert.deepEqual(await state(), Array(4).fill([12, 3]));
+    const hit = await call("apply_actor_damage", { subjectUuid: gate, amount: 8, type: "fire" });
+    assert.equal(hit.evidence, "changed");
     assert.deepEqual(await state(), [
       [7, 0],
       [12, 3],

@@ -1,3 +1,5 @@
+import { corePolicy } from "../shared/core.js";
+import { effectiveChecks } from "../shared/systems.js";
 import { installed } from "../shared/installed.js";
 import { WebSocket } from "ws";
 import { z } from "zod";
@@ -176,20 +178,26 @@ export class Negotiation {
       const library = sharedLibrary.parse(confirm.library);
       let adapter: FoundryBridge["adapter"];
       const foundry = label.optional().parse(confirm.foundryVersion);
+      const offer = z.strictObject({
+        native: z.array(label).max(32),
+        modules: z.array(z.strictObject({ id: label, version: z.string().optional() })).max(32)
+      }).optional().parse(confirm.core);
+      const bundled = installed.find(c => c.id === peer?.system);
+      const core = corePolicy(foundry, offer, bundled);
       const systemVersion = label.optional().parse(confirm.systemVersion);
       let reason = installed.some(c => c.id === peer?.system)
         ? "Unsupported version or unsuccessful system probe." : "No bundled adapter for this game system.";
       if (peer.features.includes("system_adapters") && confirm.adapter) {
         const selection = z.strictObject({
           id: label, version: label, foundry: label, fingerprint: label, profile: z.record(z.string(), z.json()),
-          checks: z.array(label).max(128), operations: z.array(label).max(128)
+          native: z.array(label).max(128), checks: z.array(label).max(128), operations: z.array(label).max(128)
         }).parse(confirm.adapter);
         const contract = installed.find(c => c.id === selection.id);
         reason = "Adapter builds differ. Rebuild and install the matching module.";
         if (contract && foundry === selection.foundry && selection.id === peer.system && selection.version === systemVersion && contract.fingerprint === selection.fingerprint &&
             contract.compatibility(selection.version, selection.foundry)) {
-          const blocked = contract.restrictions?.(selection.version) ?? {};
-          selection.checks = selection.checks.filter(key => Object.hasOwn(contract.checks ?? {}, key) && !Object.hasOwn(blocked, key));
+          selection.checks = effectiveChecks(contract, selection.version, selection.foundry, selection.native)
+            .filter(c => c.available).map(c => c.id);
           adapter = { selection, contract };
         }
       }
@@ -214,7 +222,7 @@ export class Negotiation {
       this.failure = this.bridge.unavailable = undefined;
       void channel.send(text => socket.send(text), { type: "ready", adapter: !!adapter, gameStatus: peer.features.includes("game_status") }).catch(() => socket.terminate());
       this.bridge.connect(socket, origin, peer.features, channel, library, peer.world, adapter, systemVersion, adapter ? undefined : reason,
-        { foundry, moduleVersion: confirm.moduleVersion, system: installed.find(c => c.id === peer?.system)?.id });
+        { foundry, core, moduleVersion: confirm.moduleVersion, system: bundled?.id });
       if (library.provider === "filepicker") {
         this.bridge.storageState = "ready";
       } else {

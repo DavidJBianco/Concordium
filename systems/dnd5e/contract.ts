@@ -31,8 +31,10 @@ export const damageInput = z.strictObject({
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 1, version: "1.1.0", guide: "dnd5e",
+  id: "dnd5e", api: 2, version: "1.2.0", guide: "dnd5e",
   compatibility, checks, restrictions,
+  observedModules: ["midi-qol", "dae", "dfreds-convenient-effects", "tidy5e-sheet"],
+  dependencies: { attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
   tested: "Foundry 14.371 with D&D5e 5.3.3 (partial), 6.0.6, 6.1.0 and 6.1.2",
   profileLabel: profile => profile.edition === "2014" ? "2014 rules" : profile.edition === "2024" ? "2024 rules" : "Unknown rules setting",
   features: ["structured_saves", "attack_details", "linked_damage"],
@@ -43,16 +45,24 @@ export const contract = {
       readOnly: false, eligibility: true, interactive: true, audience: "self by default, temporary targets broadcast",
       description: "Use a D&D5e weapon, spell or consumable with GM authority. May spend resources. Inspect first. Check range and situational advantage or disadvantage before attacking. Supply activityId or use the dialog. Temporary targeting broadcasts. Audience covers the usage card and supported attack. Check attackRolls for actual mode, d20, critical, fumble and targets. Verify damage recipients on the linked card. Never repeat an unconfirmed use.",
       progress(result: Record<string, unknown>): Progress {
-        const usage = result.status === "used";
-        const steps = usage || result.messageUuid ? ["usage_card"] : [];
-        if (result.attack === "rolled") steps.push("attack");
-        return { status: !usage ? "unknown" : result.attack === "not_confirmed" ? "partial" : "pending",
-          completedSteps: steps, remainingSteps: [!usage ? "Inspect chat and resources before any retry."
-            : result.attack === "not_confirmed" ? "Check the card for an attack before continuing."
-            : "Review the native card for any remaining rolls, damage and effects."] };
+        const sourceUuid = result.messageUuid;
+        const completedSteps = typeof sourceUuid === "string" ? ["usage_card"] : [];
+        if (result.attack === "rolled") completedSteps.push("attack");
+        if (result.status !== "used" || typeof sourceUuid !== "string" || result.temporaryTargets === "unknown")
+          return { status: "unknown", completedSteps, remainingSteps: ["Inspect chat, targets and resources before any retry."] };
+        if (result.followUpKind === "none") return { status: "complete", completedSteps, remainingSteps: [] };
+        const unconfirmed = result.attack === "not_confirmed";
+        const id = unconfirmed ? "verify_attack" : result.attack === "rolled" ? "review_damage"
+          : result.followUpKind === "save" ? "linked_saves" : "review_card";
+        const instruction = unconfirmed ? "Check the existing card for an attack before continuing."
+          : id === "review_damage" ? "Verify the hit, reactions and recipients before applying damage once."
+          : id === "linked_saves" ? "Resolve saves on the linked card. Verify effect recipients separately."
+          : "Review the native card for any remaining rolls, damage and effects.";
+        return { status: unconfirmed ? "partial" : "pending", completedSteps, remainingSteps: [instruction],
+          pendingSteps: [{ id, sourceUuid, decisionMaker: id === "linked_saves" ? "participant" : "gm", instruction }] };
       },
       output: z.looseObject({ status: z.enum(["used", "unknown"]), subjectUuid: uuid, itemUuid: uuid,
-        attack: z.enum(["rolled", "not_confirmed"]).optional(), messageUuid: uuid.optional(), targetUuids: z.array(uuid) }) },
+        followUpKind: z.enum(["none", "save", "review"]).optional(), attack: z.enum(["rolled", "not_confirmed"]).optional(), messageUuid: uuid.optional(), targetUuids: z.array(uuid) }) },
     { id: "dnd5e.set_actor_hp", tool: "set_actor_hp", requiresAny: ["hp"], revision: 1, input: hpInput,
       readOnly: false, eligibility: true, audience: "visible on sheet",
       description: "Set current D&D5e HP on a world actor or the effective actor of a token. Supply the last observed HP.",
@@ -65,7 +75,13 @@ export const contract = {
     { id: "dnd5e.apply_actor_damage", tool: "apply_actor_damage", requiresAny: ["damage"], revision: 1, input: damageInput,
       readOnly: false, eligibility: true, audience: "visible on sheet",
       description: "Apply typed D&D5e damage or healing to a token or world actor using system rules. Returns before and after hit points.",
-      output: z.strictObject({ subjectUuid: uuid, before: hitPoints, after: hitPoints }) },
+      progress(result: Record<string, unknown>): Progress {
+        return result.evidence === "unconfirmed"
+          ? { status: "unknown", completedSteps: [], remainingSteps: ["Check HP and native automation before any retry."] }
+          : { status: "complete", completedSteps: ["native_damage"], remainingSteps: [] };
+      },
+      output: z.strictObject({ subjectUuid: uuid, before: hitPoints, after: hitPoints.nullable(),
+        evidence: z.enum(["changed", "no_change", "unconfirmed"]) }) },
   ] as const
 } satisfies Contract;
 export type Command = { [O in typeof contract.operations[number] as O["tool"]]:

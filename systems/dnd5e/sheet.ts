@@ -27,6 +27,7 @@ export interface Activity {
   isLike?(type: string): boolean;
   ability?: string | null; save?: ActivitySave;
   damage?: { onSave?: string };
+  roll?: { formula?: string };
   effects?: { _id?: string; uuid?: string; onSave?: boolean }[];
   consumption: { spellSlot?: boolean; scaling?: { allowed: boolean }; targets: unknown[] };
   target?: { template?: { type?: string } };
@@ -55,10 +56,13 @@ function uses(u?: Uses) {
 function options(list?: Option[]) {
   return list?.length ? list.map(({ value, label, disabled }) => ({ value, label, disabled })) : undefined;
 }
+export function behavesAs(a: Activity, kind: string) {
+  return a.type === kind || a.isLike?.(kind) === true;
+}
 function saveDetails(a: Activity) {
   // The localized save label can name the caster's ability. D&D5e builds its
   // actual roll buttons from save.ability and the prepared save.dc.value.
-  if (a.type !== "save" && !a.isLike?.("save")) return;
+  if (!behavesAs(a, "save")) return;
   const { ability, dc, bonus, visible } = a.save ?? {};
   const choices = typeof ability === "string" ? [ability] : Array.from(ability ?? []);
   const { calculation, value } = dc ?? {};
