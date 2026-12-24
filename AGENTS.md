@@ -32,6 +32,14 @@ Build the affected components and run the relevant regression tests. For Foundry
 
 For player-visible behavior, check a player client when available and report which side you verified. Restore fixtures and scene state changed during testing. Use a hosted world only when hosted testing is in scope.
 
+## Prepare and promote releases
+
+Follow the [release procedure](docs/releases.md) for versioning, verification and distribution. Branch features from `dev` and merge them back there. Stabilize releases on `release/*` from `dev`. Branch urgent fixes from `main` on `hotfix/*`. Promote to `main` only through a reviewed pull request with passing release checks and explicit GM approval. Bring release and hotfix changes back to `dev`.
+
+Use one product version and build number across the companion, server and module. Generate a four-part numeric Foundry version. Version the bridge protocol independently. Test the packaged downloads and record which installation and upgrade checks ran.
+
+Keep the source repository private. Prepare prereleases privately by default. Obtain explicit GM approval before external distribution and settle licensing before the first such distribution. Publish only approved files to the separate distribution repository. Never replace published artifacts or point stable updates at a prerelease.
+
 ## Finish and hand off
 
 Update the [roadmap](docs/roadmap.md) when work advances. Record verification, remaining limits and the next step there. Keep the README user-facing and update it when a public workflow changes. Keep development plans and test records in `docs/`.

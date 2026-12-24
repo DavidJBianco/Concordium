@@ -1,12 +1,22 @@
 # Concordium development roadmap
 
-**Next combat priority — protect successful defenders from ineligible effects.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) confirmed a manual safeguard. Resume the [five-guide selection check](desktop-checks.md#five-guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
+**Next up — prepare a private 0.8.0 build** for D&D 5e on Foundry v14 and Apple Silicon macOS. Start with [release versioning](#release-preparation) from `dev`. Keep the system-adapter research separate. The GM has approved the [release policy](releases.md). Implementation and distribution remain pending.
 
-Stay on the macOS development checkout until the GM is satisfied with the experience. Keep engineering choices portable. Installers and public distribution are deferred.
+**Next combat priority — protect successful defenders from ineligible effects.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) confirmed a manual safeguard. Resume the [five-guide selection check](desktop-checks.md#five-guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
 
 Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap analysis](skill-gaps.md) for existing capabilities and missing operations, and the [acceptance scenarios](skill-gaps.md#recommended-implementation-order) for verification. The order below is recommended. Follow the GM's current priorities.
 
 ## Active work
+
+### Release preparation
+
+- [x] **Agree on release policy.** Record [promotion, verification and distribution rules](releases.md). In memory, Foundry 14.371 ranked `0.8.0-rc.4` above `0.8.0`, accepted four-part numeric module versions and ordered the tested numeric examples correctly. Actual installation and update checks remain open.
+- [ ] **Coordinate versions.** Generate product, build and Foundry versions from one release record. Test the bridge validator, upgrade ordering, feature trials and stable promotion. Keep bridge protocol changes independent.
+- [ ] **Package the companion.** Build a self-contained Apple Silicon DMG. Separate installed and development identities, provide a migration path and preserve profiles, registrations, pairings and campaigns across replacements.
+- [ ] **Package the module.** Generate version-specific manifests and ZIPs. Automate install and upgrade through Foundry Setup in an isolated local D&D 5e world. Check the packaged companion through MCP and verify GM and player behavior.
+- [ ] **Qualify a private build.** Add manually triggered private GitHub Actions artifacts and fresh-runner installation and upgrade checks. Complete initial manual Mac qualification and record [release checks](releases.md#verification) and any limits.
+- [ ] **Prepare external distribution.** Resolve licensing with the GM, review notices and [artwork](desktop-checks.md#artwork-and-release-review), and prepare GM installation and upgrade instructions. With approval, configure the separate public repository, restricted publishing workflow and stable manifest. Rehearse publication privately first.
+- [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
 ### Companion and local server
 
@@ -113,8 +123,8 @@ Revisit these only when the GM wants to resume them.
 - [ ] Level 3 combat resolution through native follow-up rolls, saves, damage and effects. Current scope is Level 2 with native dialogs for choices that need the GM.
 - [ ] [Source mappings, reference indexing, GM preferences and migration access controls](skill-decisions.md#deferred-work).
 - [ ] [Browser pairing credential protection](desktop-checks.md#deferred-work).
-- [ ] macOS installer builds and testing in GitHub Actions, then Windows and Linux support.
-- [ ] [Artwork and release review](desktop-checks.md#artwork-and-release-review), repository publication, GitHub Releases and the official Foundry registry listing with a route to the companion.
+- [ ] Windows and Linux installers and platform qualification. Revisit macOS Developer ID signing, notarization and automatic desktop updates separately.
+- [ ] Moving alpha, beta and nightly manifest URLs, scheduled nightly builds and an official Foundry registry listing with a route to the companion.
 
 ## Maintaining this plan
 
