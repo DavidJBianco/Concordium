@@ -2,7 +2,7 @@
 
 [Architecture](README.md) · [Author templates](review-template.md) · [Built-in Review guide](../../skills/concordium-review/SKILL.md) · [Roadmap](../roadmap.md#system-adapters)
 
-**B.8.4 complete.** See the [character pilot](character-review.md). Adopt a shared way of describing and checking work. Ship the guidance through the existing skill catalog. Reuse existing tools and contracts. No additional execution framework is needed at this checkpoint. A second implementation and native choice automation remain deferred.
+**B.8 complete.** Use the shared review guide and templates with the existing contracts. The [character pilot](character-review.md) and [core scene exercise](scene-review.md) have different conflict and recovery rules. Keep enforcement with the operation that understands the data. [Native choices](native-advancement.md) stay with the GM or designated player.
 
 ## B.8.1 · When to use review
 
@@ -35,7 +35,7 @@ These are logical stages. Review can happen more than once. A new session invali
 | GM module | Enforce permissions, inspect current state, protect supported writes from stale values and verify saved records. | Existing document previews, command handlers and adapter dispatch. |
 | Game adapter | Interpret native mechanics, applicable versions, legal choices, costs, native effects and the meaning of evidence. | Existing adapter hooks and typed operation schemas. Keep system-specific terms here. |
 
-The guide is available offline through `get_skill` with `{"skill":"review"}` and `concordium://skills/concordium-review/SKILL.md`. Its registration in [the bundle](../../server/environment.ts) is the only runtime source addition. Existing task guides refer to it where applicable. Loading a guide never grants live authority.
+The guide is available offline through `get_skill` with `{"skill":"review"}` and `concordium://skills/concordium-review/SKILL.md`. B.8.2 registered it in [the bundle](../../server/environment.ts). Existing task guides refer to it where applicable. Loading a guide never grants live authority.
 
 ### MCP contract mapping
 
@@ -60,7 +60,7 @@ Use [existing execution semantics](README.md#execution-and-recovery). A refusal 
 | [Adapter dispatch](../../module/adapters.ts), [contracts](../../shared/systems.ts) and [hardening tests](../../tests/adapter-hardening.mjs) | Distinguish preflight decisions from execution. Recheck session and subject after awaited eligibility. Use typed progress and native pending references. | A pending reference describes manual work. It cannot resume a native dialog or prove completion. |
 | [Preview implementation](../../module/update-preview.ts), [teardown](../../module/bridge.ts) and [tests](../../tests/campaign-workflows.mjs) | Session-local proposals for existing supported fields, selected apply, stale conflicts, saved-value comparison and conditional undo. | No arbitrary new fields, character progression or cross-document transaction. Partial application and selective undo require per-field state. A globally single-use preview ID would break these semantics. |
 | [Batches](../../server/index.ts), [staging and locks](../../module/session.ts) and [recovery tests](../../tests/session-workflows.mjs) | Batches stop and report unattempted rows. Encounter staging can reconcile a matching key. Local locks serialize or reject competing work on a key. | Keys protect only the operations that define them. Local locks do not exclude independent Foundry edits. A lost reply does not make an ordinary create safe to repeat. |
-| [Character adapter](../../systems/dnd5e/character.ts) and [tests](../../tests/dnd5e-characters.mjs) | Expected revisions, base-value checks, native manager guard and saved progression evidence for the covered cases. | No general forecast of future choices or comparison of a completed build with an independent intent. A changed dependency can invalidate assumptions even when a single field still matches. |
+| [Character adapter](../../systems/dnd5e/character.ts) and [tests](../../tests/dnd5e-characters.mjs) | Expected revisions, base-value checks, native manager guard and saved progression evidence for the covered cases. | B.8.4 adds a bounded forecast and independent comparison of supplied goals. Other choices can still emerge. A changed dependency can invalidate assumptions even when a single field still matches. |
 | [Scene checks](../../module/scene-paths.ts) and [tests](../../tests/scene-expectations.mjs) | Compare explicit expectations with bounded evidence and report unknowns even without an adapter. | The semantics are specific to visibility and geometry. General verification needs a reader appropriate to each goal. |
 
 ### Minimum shared change
@@ -69,12 +69,12 @@ Use [existing execution semantics](README.md#execution-and-recovery). A refusal 
 
 **B.8.4.** Existing sheet inspection covers much of the saved state but omits the proposed compendium choices and costs. A [single read-only D&D operation](character-review.md) supplies native configuration and compares supplied goals. It reuses the operation catalog and typed outputs. The assistant retains the intent and checks the actual result. Existing writes and native decision handling remain unchanged.
 
-**At B.8.5, if approved.** Try an unrelated core task such as reviewing wall changes while preserving locks and checking visibility. Compare the two implementations. Only extract common code when they need the same invariant, for example a typed goal comparison with an evidence reference. Share data shapes in `shared/` and enforcement at the authoritative write boundary. Keep game-specific evaluation in the adapter. A new privilege, durable plan, approval token or resumable write would need separate design and tests.
+**B.8.5.** The [core scene exercise](scene-review.md) reused previews, selective apply and undo, document reads and scene checks. A stale selected field blocked its document. An independent edit succeeded. Shared intent and reporting guidance fits both workflows. Neither case requires a shared implementation. An excluded field needs a fresh check, and prerequisites spanning documents need explicit sequencing. A new privilege, durable plan, approval token or resumable write would require separate design and tests.
 
-**At B.8.6.** Evaluate native automation separately. A supported, version-checked native interface, late choices, cancellation and stale-state protection are prerequisites for considering automation. Leaving native prompts in place is a valid outcome. No additional advancement work is authorized by this document.
+**B.8.6.** The [native evaluation](native-advancement.md) found no supported path for submitting a chosen allocation and progressing through new decisions on the sampled releases. Keep the native prompts and existing guard. Browser interaction remains test-only.
 
 ## Checkpoint evidence
 
 The Node 24 build and all 157 source tests passed, including offline tool and resource discovery, stale preview and eligibility checks, uncertain updates and selective undo. The TypeScript template type-checked, the JSON example parsed and the macOS companion checks passed. The [desktop runtime test](../../tests/desktop-clients.js) used temporary profiles and a simulated GM. Both Codex and Claude Code read the seven bundled guides through MCP, including Review. Codex also compared the resources. This tests explicit retrieval. [Automatic guide selection](../desktop-checks.md#guide-selection-check) in fresh conversations remains unverified.
 
-The [B.8.4 evidence](character-review.md#verification) is separate from these B.8.3 checks. The next decision is whether to authorize B.8.5. The reviewer should be able to trace a requested outcome through the [templates](review-template.md), identify the evidence needed to confirm it and distinguish any native decision from authorization to continue. The [acceptance cases](scenarios.md#b8-reviewed-workflows) cover the pilot and later work. B.8.3 used no live game. B.8.4 ran in isolated local worlds.
+[B.8.4](character-review.md#verification) added read-only forecasts and saved goal comparisons. [B.8.5](scene-review.md#observed-results) ran in a world with no adapter. [B.8.6](native-advancement.md#live-evidence-and-recovery) covered normal progression, cancellation, late steps and a stale completion attempt. The final run passed all 162 source tests and four live tests with the extracted package. All 32 module files matched. No hosted world or observed demonstration was used.

@@ -10,7 +10,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**B.8.4 complete. Stop for review before B.8.5.** See the [D&D5e pilot and verification](system-adapters/character-review.md) and the [workflow design and reuse assessment](system-adapters/reviewed-workflows.md). The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
+**B.8 complete. Stop for review.** The [core exercise](system-adapters/scene-review.md) supports keeping shared guidance and separate enforcement. The [native advancement evaluation](system-adapters/native-advancement.md) recommends retaining D&D5e prompts. The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
 
 [Architecture](system-adapters/README.md) · [Implementation](system-adapters/milestone-b.md) · [Compatibility](system-adapters/compatibility.md) · [Hardening](system-adapters/hardening.md) · [Local showcase](system-adapters/showcase-build.md) · [Pre-play fixes and research](system-adapters/showcase-checks.md)
 
@@ -45,9 +45,10 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] **B.8.2 · Reusable guidance.** Added the [Review guide](../skills/concordium-review/SKILL.md) to existing offline MCP discovery and provided [skill and developer templates](system-adapters/review-template.md). No additional tool.
 - [x] **B.8.3 · Reuse assessment.** [Mapped existing contracts and gaps](system-adapters/reviewed-workflows.md#b83-reuse-and-gaps). Keep protocol 5, adapter API 2 and existing writers. All 157 source tests, companion checks and explicit guide retrieval in both desktop coding runtimes passed. Automatic guide selection is still open.
 - [x] **B.8.4 · D&D5e pilot.** Added [read-only character planning and goal verification](system-adapters/character-review.md) in adapter 1.4.0. Tested the score overshoot, unresolved choices, stale revision, native cancellation and 23 goals for each showcase PC. All 162 tests passed. All 32 ZIP files matched. Packaged local character and combat regressions passed on Foundry 14.371 and D&D5e 6.1.2.
-- **Stop after B.8.4 for GM review.** Existing character writes and native advancement decisions remain unchanged. The observed showcase still requires its own start cue.
-- [ ] **B.8.5 · Independent core example.** Try a reviewed scene change without an adapter. Compare guarantees with the pilot before factoring common code.
-- [ ] **B.8.6 · Native advancement decision.** Evaluate supported automation, failure handling and version evidence. Require a separate decision before changing how native choices are made.
+- [x] **B.8.5 · Independent core example.** [Window and locked gate](system-adapters/scene-review.md) passed with no adapter. Selected apply skipped the conflicted gate. Independent player visibility changed only through the window. Selective undo kept the later edit. Reuse the templates and existing contracts. Dependencies across documents still require separate checks.
+- [x] **B.8.6 · Native advancement decision.** [Compared four releases](system-adapters/native-advancement.md). Retain native prompts and automatic grants. No supported manager API found to submit the proposed ability choice. An actual stale wizard completion was vetoed after two new steps appeared. Production automation requires a separate decision.
+- [x] **B.8.5–6 verification.** All 162 source tests, 32 ZIP comparisons and four packaged local MCP tests passed on Foundry 14.371. Core used a minimal system. Live advancement used D&D5e 6.1.2 with 2024 content only. No changes to production code or protocol.
+- **Stop after B.8.6 for review.** Next, review these decisions and the paused B.7 showcase. Wait for an explicit start cue for observed play and a separate go-ahead for C.
 - [ ] **C · 8–9.** When the GM approves moving on to CoC7, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
 - [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 

@@ -3,7 +3,13 @@ import { test } from "node:test";
 import { runWorld } from "./harness.mjs";
 import { dnd5e } from "./dnd5e.mjs";
 
-// Answer only choices in the system's real GM dialog. All sheet changes start at MCP.
+async function prepareGM(gm) {
+  await gm.evaluate(() => document.querySelector("#concordium-help")?.close());
+  // A first-run Foundry tour can cover the advancement dialog in a fresh profile.
+  await gm.addLocatorHandler(gm.locator('.step-button[data-action="exit"]'), (exit) => exit.click());
+}
+
+// Answer the native GM dialog only in the disposable test. Advancement always starts through MCP.
 async function choices(gm, role, subclass) {
   const app = gm.locator(".advancement.manager");
   const rogue = role === "Rogue";
@@ -64,7 +70,7 @@ async function choices(gm, role, subclass) {
 
 test("Foundry 14 • build two player characters through D&D5e", { timeout: 160000 }, (t) =>
   runWorld(t, dnd5e, async ({ gm, player, call, caps }) => {
-    await gm.evaluate(() => document.querySelector("#concordium-help")?.close());
+    await prepareGM(gm);
     assert.ok(
       caps.actions.includes("configure_character") && caps.actions.includes("advance_character"),
       JSON.stringify(caps.adapter),
@@ -240,5 +246,75 @@ test("Foundry 14 • build two player characters through D&D5e", { timeout: 1600
         console.log("Hold Person spent a third-level slot and left the saves pending.");
       }
     }
+  }),
+);
+
+test("A changed actor vetoes native wizard completion even after late steps", { timeout: 100000 }, (t) =>
+  runWorld(t, dnd5e, async ({ gm, call }) => {
+    await prepareGM(gm);
+    const { results } = await call("apply_document_batch", {
+      operations: [{ op: "create", type: "Actor", data: { name: "Draft", type: "character" } }],
+    });
+    const subjectUuid = results[0].document.uuid;
+    const inspect = async () => (await call("inspect_actor", { subjectUuid })).extensions.dnd5e.character;
+    const source = async (name, type) => {
+      const { entries } = await call("search_compendium", { pack: "dnd5e.classes24", query: name });
+      return entries.find((e) => e.name === name && e.type === type).uuid;
+    };
+    const wizard = await source("Wizard", "class");
+    const evoker = await source("Evoker", "subclass");
+    // Observe this manager in the disposable tab. Never patch or supply answers to a hook.
+    await gm.evaluate((uuid) => {
+      const trace = (window.reviewTrace = { counts: [], synthetic: false, completed: false });
+      Hooks.on("dnd5e.preAdvancementManagerRender", (manager) => {
+        if (manager.actor.uuid !== uuid) return;
+        trace.counts.push(manager.steps.length);
+        trace.synthetic ||= manager.steps.some((step) => step.synthetic === true);
+      });
+      Hooks.on("dnd5e.advancementManagerComplete", (manager) => {
+        if (manager.actor.uuid === uuid) trace.completed = true;
+      });
+    }, subjectUuid);
+    const before = await inspect();
+    const request = {
+      subjectUuid,
+      expectedRevision: before.revision,
+      step: { kind: "add", sourceUuid: wizard, levels: 5 },
+    };
+    const response = await call("advance_character", request);
+    assert.equal(response.execution.status, "pending");
+    await gm.waitForSelector(".advancement.manager", { timeout: 5000 });
+    // A native edit invalidates the working copy. The test operator finishes the real
+    // dialog to exercise the guard at commit, beyond the initial eligibility check.
+    const changed = await gm.evaluate(async (uuid) => {
+      const actor = fromUuidSync(uuid);
+      await actor.update({ name: "Edited while pending" });
+      return actor.toObject();
+    }, subjectUuid);
+    assert.equal(changed.name, "Edited while pending");
+    await Promise.all([
+      gm
+        .getByText("Concordium stopped advancement because the character changed.", { exact: false })
+        .first()
+        .waitFor({ state: "visible", timeout: 45000 }),
+      choices(gm, "Wizard", evoker),
+    ]);
+    await gm.waitForSelector(".advancement.manager", { state: "detached", timeout: 5000 });
+    const trace = await gm.evaluate(() => window.reviewTrace);
+    assert.ok(trace.synthetic && Math.max(...trace.counts) > trace.counts[0]);
+    assert.equal(trace.completed, false);
+    const after = await inspect();
+    assert.equal(after.advancementOpen, false);
+    assert.equal(after.level, 0);
+    assert.equal(after.abilities.int.score, before.abilities.int.score);
+    assert.deepEqual(await gm.evaluate((uuid) => fromUuidSync(uuid).toObject(), subjectUuid), changed);
+    const eligibility = await call("query_system", {
+      operation: "dnd5e.advance_character",
+      revision: 1,
+      input: request,
+      eligibility: true,
+    });
+    assert.equal(eligibility.result.eligible, false);
+    console.log("Wizard steps", trace.counts[0], "to", Math.max(...trace.counts), "with stale completion blocked.");
   }),
 );

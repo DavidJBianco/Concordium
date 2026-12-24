@@ -61,4 +61,4 @@ A changed actor revision, replacement actor or expired session invalidates the r
 - On an isolated copy of the [authored showcase](showcase-build.md), all 23 goals per PC matched, including ability scores, level, maximum HP, AC, skill ranks, progression and gear. Ivo’s prepared spells and available third-level slot and Nessa’s equipped gear and ammunition were checked. Deliberately wrong and missing goals returned different and unverified. Both native actor records, scene, pause state, chat and dialog counts remained unchanged.
 - The packaged two-character and original combat regressions ran on separate fixtures. The new review operation has live evidence only on the pair above. Other versions, 2014 source choices and third-party automation remain unverified. No hosted server or observed demonstration was used.
 
-Stop before the independent core exercise in B.8.5. No shared implementation has been extracted.
+The subsequent [independent core exercise](scene-review.md) retained separate implementations. See the [native advancement decision](native-advancement.md) for the limits on automating choices.
