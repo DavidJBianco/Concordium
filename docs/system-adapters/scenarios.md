@@ -4,6 +4,10 @@
 
 These are original briefs and proposed tests. See [original Milestone B coverage](milestone-b.md) and the [B.5 matrix and reusable local scenario](compatibility.md). Use only local disposable worlds unless the GM explicitly authorizes a hosted test. The agent can operate independent GM and player browser sessions. Human participation is optional for usability. The D&D and CoC7 scenarios are initial adapter targets. Alien and Carl exercise the core, native comparison and design limits. The fifth system runs only in a test checkout.
 
+## B.7 feasibility checkpoint
+
+Use the [one-attack rehearsal](demonstration.md) with two visible local clients and a human observer. Ask the observer to interrupt before the shot, explain what is selected, then resume without repeating the action. Confirm the actual roll, ammunition, target, damage if applicable and final HP. Stop and reset before considering a full adventure.
+
 ## B.6 acceptance criteria
 
 Simulate missing dependencies, a provisional release and derived activities. Check that discovery, diagnostics, hooks and invocation agree. Delay and reject a subject check, switch worlds while it waits and assert no handler runs. Exercise a fictional adapter that constrains tracker actions. Check completion, manual decisions, cancellation and uncertain outcomes separately. Compare active module diagnostics with an allowlist. Run the shared local harness against the packaged build, including a second Foundry 14 build when available.

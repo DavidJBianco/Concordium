@@ -1,6 +1,6 @@
-# System adapters • Milestones B.1–B.6
+# System adapters • Milestones B.1–B.7
 
-**B.6 scope.** See [adapter hardening and verification](hardening.md) and the [B.5 compatibility baseline](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**B.7 feasibility review.** See the [demonstration design](demonstration.md). See [adapter hardening and verification](hardening.md) and the [B.5 compatibility baseline](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
 
 ## Agreed constraints
 
@@ -184,4 +184,8 @@ Branch `feature/system-adapters` starts at `dev` commit `0b5528eb7f740aec87b5756
 - `npm run test:companion` passed for a clean archive of the same commit under an isolated build directory with the local dependencies. The first runs encountered a restricted Swift cache and a temporary-path registration mismatch. The final run built the unmodified app and passed lifecycle, preferences and simulated storage checks.
 - The original Phase 2 review included no live verification or deployment. See [Milestone B](milestone-b.md) for new checks. Historical live results cover only their recorded builds.
 
-**Stop after B.6 for review.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
+## B.7 · Observed play
+
+Reuse local test provisioning for a separate, operator-paced demonstration. A game fixture owns its content, system checks and expected outcomes. Presentation code owns the two visible clients, timing and narration cues. Use bounded, verified transitions with explicit human pauses. Keep narrative delivery independent of input control and never give the narrator a write capability. Keep private facts out of the player view. The [checkpoint](demonstration.md) precedes full adventure production.
+
+**Stop after B.7.1 for review.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.

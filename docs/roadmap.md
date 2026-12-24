@@ -10,7 +10,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**Stopped at B.6 for GM review.** See [adapter hardening](system-adapters/hardening.md). See the [compatibility matrix, test evidence and client contract](system-adapters/compatibility.md). Foundry 14 only. No external distribution or CoC7 implementation. [Implementation and test record](system-adapters/milestone-b.md). Local Foundry only unless the GM explicitly authorizes hosted work. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
+**Active through the [B.7 feasibility checkpoint](system-adapters/demonstration.md) only.** See [adapter hardening](system-adapters/hardening.md). See the [compatibility matrix, test evidence and client contract](system-adapters/compatibility.md). Foundry 14 only. No external distribution or CoC7 implementation. [Implementation and test record](system-adapters/milestone-b.md). Local Foundry only unless the GM explicitly authorizes hosted work. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
 
 - [x] **0. Establish the baseline.** Branch from `dev` at `0b5528e`. On Node 24, all 126 tests passed with no skips. The unmodified macOS companion checks passed in an isolated build. See the [baseline record](system-adapters/README.md#baseline-and-stop-point).
 - [x] **1. Study four systems.** Compare pinned D&D5e, CoC7, Alien Evolved and Dungeon Crawler Carl source with available rules and prior checks. Record the [capability matrix, profiles and remaining evidence gaps](system-adapters/study.md). No test world or player was accessed.
@@ -28,7 +28,9 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] **B.6 verification.** All 145 tests, companion checks, 31 ZIP comparisons and eight packaged local scenarios passed. See [evidence and limits](system-adapters/hardening.md#verification-and-stop-point). No second local Foundry 14 build was available. Only 14.371 was exercised live. Repeat on another build when available. Optional module diagnostics were tested with fixtures.
 - **Review before C.** Check the effective permissions, human decision handoff and tester report. Real automation module combinations, desktop client tool refresh and installation or upgrade testing remain release work. No hosted or external deployment.
 
-- [ ] **C · 8–9.** After Milestone B.6 review, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
+- [ ] **B.7.1 · Feasibility.** Share the disposable local infrastructure. Put the GM on the primary display and a player on the second. Rehearse one shortbow attack with third-person narration of intent, mechanics and verified consequences. Test pacing, interruption, resume and a clean reset with the observer. Record any voice limitations and stop for review.
+- [ ] **B.7.2–6 · After feasibility review.** Refine controls and pace, prepare the illustrated Watchtower adventure, rehearse, demonstrate and debrief. Evaluate reusable adventure packages, free play and explicitly guided runs separately.
+- [ ] **C · 8–9.** After B.7 review, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
 - [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 
 ### Release preparation
