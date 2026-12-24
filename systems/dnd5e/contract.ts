@@ -1,6 +1,6 @@
 import { compatibility, checks, restrictions } from "./compatibility.js";
 import { z } from "zod";
-import type { Contract, Progress } from "../../shared/systems.js";
+import type { Contract, Progress, Data } from "../../shared/systems.js";
 
 const uuid = z.string().min(1);
 const actor = { subjectUuid: uuid.describe("World Actor UUID or scene Token UUID. A token selects its own effective actor.") };
@@ -28,19 +28,58 @@ export const damageInput = z.strictObject({
   properties: z.array(z.string().min(1)).max(30).default([])
 });
 
+const character = {
+  subjectUuid: z.string().regex(/^Actor\.[a-zA-Z0-9_-]+$/).describe("World character UUID from inspect_actor."),
+  expectedRevision: z.number().int().nonnegative().describe("Observed extensions.dnd5e.character.revision. Inspect again after any edit.")
+};
+const score = z.number().int().min(1).max(30);
+const training = z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)]);
+const statKey = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/);
+export const configureInput = z.strictObject({
+  ...character,
+  changes: z.array(z.discriminatedUnion("kind", [
+    z.strictObject({kind:z.literal("ability"),key:statKey, expected:score,value:score}),
+    z.strictObject({kind:z.literal("skill"),key:statKey,expected:training,value:training}),
+    z.strictObject({kind:z.literal("slot"),key:z.string().regex(/^spell[1-9]$/),expected:z.number().int().nonnegative(),value:z.number().int().nonnegative()}),
+    z.strictObject({kind:z.literal("spell"),itemUuid:uuid,expected:z.boolean(),value:z.boolean()})
+  ])).min(1).max(30).describe("A batch of base scores, skill ranks and available spell slots, or one owned spell preparation toggle.")
+});
+export const advanceInput = z.strictObject({
+  ...character,
+  step:z.discriminatedUnion("kind",[
+    z.strictObject({kind:z.literal("add"),sourceUuid:z.string().regex(/^Compendium\.[^.]+\.[^.]+\.Item\.[a-zA-Z0-9_-]+$/),
+      levels:z.number().int().min(1).max(20).optional()}),
+    z.strictObject({kind:z.literal("level"),itemUuid:uuid,levels:z.number().int().min(1).max(20)})
+  ]).describe("Add a compendium class, race or background, or increase an owned class to a target level. Levels are absolute.")
+});
+
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 2, version: "1.2.0", guide: "dnd5e",
+  id: "dnd5e", api: 2, version: "1.3.0", guide: "dnd5e",
   compatibility, checks, restrictions,
   observedModules: ["midi-qol", "dae", "dfreds-convenient-effects", "tidy5e-sheet"],
-  dependencies: { attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
+  dependencies: { advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
   tested: "Foundry 14.371 with D&D5e 5.3.3 (partial), 6.0.6, 6.1.0 and 6.1.2",
   profileLabel: profile => profile.edition === "2014" ? "2014 rules" : profile.edition === "2024" ? "2024 rules" : "Unknown rules setting",
   features: ["structured_saves", "attack_details", "linked_damage"],
   itemCapability: "item_overrides",
   itemOptions: z.strictObject({ quantity: z.number().int().positive().optional(), equipped: z.boolean().optional() }),
   operations: [
+    { id: "dnd5e.configure_character", tool:"configure_character", revision:1, input:configureInput,
+      requiresAny:["character_setup"], capabilityFor: input => (input as z.infer<typeof configureInput>).changes.some(c=>c.kind==="slot") ? "spell_slots" : undefined, eligibility:true, readOnly:false, audience:"visible on character sheet",
+      description:"Set reviewed D&D5e PC base scores, skill ranks or available standard slots, or toggle preparation of one owned spell. Inspect first. Skill ranks are 0, 0.5, 1 or 2. Use advance_character for class choices.",
+      output:z.strictObject({subjectUuid:uuid, changed:z.boolean(), revision:z.number()}) },
+    { id: "dnd5e.advance_character", tool:"advance_character", revision:1, input:advanceInput,
+      requiresAny:["advancement"], eligibility:true, readOnly:false, interactive:true, audience:"GM advancement dialog and character sheet",
+      description:"Start native D&D5e advancement for a world PC. Use a class, race or background from search_compendium or level an owned class. The GM completes choices in Foundry, including subclass. Inspect the saved character before continuing.",
+      progress(result:Data):Progress {
+        if(result.completed===true)return {status:"complete",completedSteps:["native_advancement"],remainingSteps:[]};
+        const instruction="Finish or cancel the native advancement in Foundry, then inspect the saved character before any other edits.";
+        return {status:"pending",completedSteps:["advancement_requested"],remainingSteps:[instruction],
+          pendingSteps:[{id:"review_advancement",sourceUuid:String(result.subjectUuid),decisionMaker:"gm",instruction}]};
+      },
+      output:z.strictObject({subjectUuid:uuid,completed:z.boolean(),sourceUuid:uuid,steps:z.number().int(),targetLevel:z.number().nullable()}) },
     { id: "dnd5e.use_activity", tool: "use_activity", requiresAny: ["activity"], revision: 1, input: activityInput,
       readOnly: false, eligibility: true, interactive: true, audience: "self by default, temporary targets broadcast",
       description: "Use a D&D5e weapon, spell or consumable with GM authority. May spend resources. Inspect first. Check range and situational advantage or disadvantage before attacking. Supply activityId or use the dialog. Temporary targeting broadcasts. Audience covers the usage card and supported attack. Check attackRolls for actual mode, d20, critical, fumble and targets. Verify damage recipients on the linked card. Never repeat an unconfirmed use.",

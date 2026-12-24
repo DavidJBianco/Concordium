@@ -13,7 +13,7 @@ The [module manifest](../../module/module.json) limits installation to Foundry 1
 | Installed system on a qualifying Foundry 14 build | Decision after successful checks |
 | --- | --- |
 | Stable 6.0.x and 6.1.x | Compatible. Verified only for the exact pairs exercised below. |
-| Stable 5.3.x | Partial. Withhold activity use, attack details and the linked-damage hook. Keep unrelated capabilities. |
+| Stable 5.3.x | Partial. Withhold character setup and advancement, activity use, attack details and the linked-damage hook. Keep unrelated capabilities. |
 | Other stable 6.x minors | Provisional. Allow adapter inspection. Suppress adapter writes, item overrides and hooks. Core operations remain available. |
 | Other major versions, older families, preview or malformed versions, unrecognized systems | Core only if the bridge can connect. |
 | Package fingerprint disagreement | Core only. Install matching builds. |

@@ -15,10 +15,12 @@ export function compatibility(version: string, foundry: string): Tier | undefine
 export function restrictions(version: string): Record<string, string> {
   if (!version.startsWith("5.")) return {};
   const reason = "D&D5e 5.3 lacks confirmed attack targets. Use native activity and damage cards.";
-  return { activity: reason, target_cards: reason, attack_details: reason, linked_damage: reason };
+  return { character_setup: "Use the native 5.3 character sheet.", advancement: "Use native 5.3 advancement.", activity: reason, target_cards: reason, attack_details: reason, linked_damage: reason };
 }
 
 export const checks = {
+  character_setup: "Character edits unavailable. Use the native sheet.",
+  advancement: "Advancement manager unavailable. Use native class and level controls.",
   ability: "Ability checks unavailable. Use the actor sheet.",
   skill: "Skill checks unavailable. Use the actor sheet.",
   save: "Independent saves unavailable. Use the native card.",

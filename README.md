@@ -127,7 +127,7 @@ This build targets **Foundry 14 only**. The D&D 5e adapter requires 14.367 or la
 | D&D 5e release | What to expect |
 | --- | --- |
 | Stable 6.0.x and 6.1.x | Native operations that pass the session checks. Tested with 6.0.6, 6.1.0 and 6.1.2. |
-| Stable 5.3.x | Partial support. Use Foundry for item activities and linked damage cards. Independent rolls, HP edits and typed damage remain available when their checks pass. Tested with 5.3.3. |
+| Stable 5.3.x | Partial support. Use Foundry for character setup, advancement, item activities and linked damage cards. Independent rolls, HP edits and typed damage remain available when their checks pass. Tested with 5.3.3. |
 | Later stable 6.x minors | Provisional. Inspect the sheet and use core tools. No adapter actions or item overrides. |
 | Other versions, including previews | Core tools only, provided Foundry can run the world and connect. |
 
@@ -153,7 +153,7 @@ Your AI app can read five core guides and the D&D supplement before you connect 
 | **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
 | **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
 | **Combat & Gameplay** | Initiative, player requests, targeting, token placement and scene transitions |
-| **D&D 5e** | Sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
+| **D&D 5e** | Character setup and advancement, sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
 | **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
 
 Your AI app can use several guides together. The example above uses Setup and Content Management. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
@@ -185,6 +185,12 @@ The delivery guide recommends lasting access for all campaign players unless you
 Find the journal or page UUID with `find_documents`, then call `list_handout_recipients` with that `handoutUuid`. It returns connected players, their IDs, and whether each can already observe the handout. Pass the UUID and your selected `userIds` to `show_handout`. Use a page UUID to reveal one clue from a larger journal.
 
 By default, every selected player must already have Observer access. To reveal a private clue, set `temporaryReveal: true`. Foundry opens the handout on the selected clients and preserves the saved ownership settings. The response confirms Foundry accepted the request.
+
+## Build a D&D 5e character
+
+On supported D&D 5e 6.x worlds, try asking “Create a rogue named Nessa. Start with Dexterity 16 and Constitution 14. Use the Rogue class from the 2024 compendium. Bring her to level five, let me pick her skills and subclass, then check her HP and shortbow attack.”
+
+The assistant creates a character and uses `inspect_actor` and `configure_character` for reviewed scores and proficiencies. `advance_character` starts the system’s native process. Finish any choices in the GM window before editing the sheet again. Ask the assistant to verify the saved class, level, features, equipment and spells. It can also prepare a leveled spell or set an agreed starting number of available spell slots within the sheet maximum. Handle multiclassing and level decreases in Foundry. Check available operations before starting. See the [D&D 5e guide](systems/dnd5e/guide.md#build-a-player-character).
 
 ## Prepare a scene and run an encounter
 

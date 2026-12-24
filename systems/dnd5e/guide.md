@@ -1,6 +1,6 @@
 ---
 name: concordium-dnd5e
-description: D&D 5e checks, saving throws, attacks, spell slots, damage, HP and reactions.
+description: D&D 5e character building, advancement, checks, saving throws, attacks, spell slots, damage, HP and reactions.
 ---
 
 # D&D 5e in Foundry
@@ -11,6 +11,16 @@ Read sheet and roster data under `extensions.dnd5e`, including each inventory it
 
 - Inspect D&D5e spell slots (including pact slots), preparation, uses, recovery, defenses, concentration, effects and inventory activities before acting. Request `detail` of `system`, `effects` or `item` with its owned `itemUuid` for more. Join large JSON fragments using `nextOffset` as the next `offset`. Keep GM-only data private.
 - For an authorized D&D5e check or save, use the requested actor or token, `kind` and a supported `key` from its sheet.
+
+## Build a player character
+
+1. Confirm the intended world, rules, character owner, concept, starting level, source books, base scores and any delegated choices. Use `find_documents` before creating a world Actor with `type: "character"` via `apply_document_batch`. Keep the returned world UUID. A named actor is only the start. Do not substitute a token, NPC or another character.
+2. Call `inspect_actor` on the world UUID. Use `extensions.dnd5e.character` for the revision, base and effective scores, skill ranks and totals, applied classes, species, background, proficiency bonus and current level. Use the character's latest `revision` as `expectedRevision` on every edit. Use only advertised tools. Check proposed changes with `query_system` and the matching operation, revision 1 and `eligibility: true`. Reinspect after each step.
+3. Use `configure_character` with `subjectUuid`, `expectedRevision` and an array of `changes`. Example changes for a new rogue are `[{"kind":"ability","key":"dex","expected":10,"value":16},{"kind":"skill","key":"ste","expected":0,"value":1}]`. Read expected values from **base** and **rank**. Use the native choices for proficiencies and ability increases granted by advancement. Count each grant only once. Direct assignment is for explicit setup or corrections. It does not verify build legality.
+4. Find the actual class, species or background Item with `search_compendium`. Use `advance_character` with the same subject and revision and a `step` of kind `add`, the exact `sourceUuid` and, for a class only, the target `levels`. For an existing class use `{"kind":"level","itemUuid":"<owned class UUID>","levels":5}`. Levels are absolute. Adding another class, changing subclasses and leveling down belong in Foundry. Never use a plain inventory copy to simulate advancement.
+5. Let the GM resolve the native prompts for skills, HP, features, subclass and other choices. Wait while the manager is open. Keep the sheet free of concurrent edits. Pending means a request was made. After completion or cancellation compare the saved class levels, subclass, feature items and derived values with the plan. Reconcile before retrying. A missing pack, skipped choice or unsupported tool is a gap to report.
+6. Add ordinary gear and spells with `give_actor_item`. Check item source, proficiency, preparation and activity labels on the owned copy. To toggle one ordinary leveled spell, pass one change such as `{"kind":"spell","itemUuid":"<owned spell UUID>","expected":false,"value":true}`. Leave always-prepared spells and cantrips to the system. Check actual available slots separately from maximum slots. For explicit initial resources or a reviewed correction only, use a change such as `{"kind":"slot","key":"spell3","expected":0,"value":2}` within the native maximum. Never replenish slots implicitly or use this to resolve a cast.
+7. Check HP, AC, attacks, skill modifiers, inventory, spell DC, slots and readiness with the GM. Assign only the requested player’s ownership and place linked tokens. Verify control and sight on the player client. Report any untested choices and native assistance.
 
 ## Saving throws
 
