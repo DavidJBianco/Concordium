@@ -1,3 +1,4 @@
+import { reviewInput, reviewOutput } from "./review-contract.js";
 import { compatibility, checks, restrictions } from "./compatibility.js";
 import { z } from "zod";
 import type { Contract, Progress, Data } from "../../shared/systems.js";
@@ -56,7 +57,7 @@ export const advanceInput = z.strictObject({
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 2, version: "1.3.1", guide: "dnd5e",
+  id: "dnd5e", api: 2, version: "1.4.0", guide: "dnd5e",
   compatibility, checks, restrictions,
   observedModules: ["midi-qol", "dae", "dfreds-convenient-effects", "tidy5e-sheet"],
   dependencies: { advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
@@ -66,6 +67,9 @@ export const contract = {
   itemCapability: "item_overrides",
   itemOptions: z.strictObject({ quantity: z.number().int().positive().optional(), equipped: z.boolean().optional() }),
   operations: [
+    { id:"dnd5e.review_character", tool:"review_character", revision:1, readOnly:true, requiresAny:["character_review"],
+      input:reviewInput,output:reviewOutput,audience:"GM only via MCP",
+      description:"Read-only world PC review. Plan new class, background and species grants and estimate ability scores from proposed allocations. Verify the original goals against the current sheet with no proposal. Inspect first. No advancement, corrections or dialogs." },
     { id: "dnd5e.configure_character", tool:"configure_character", revision:1, input:configureInput,
       requiresAny:["character_setup"], capabilityFor: input => (input as z.infer<typeof configureInput>).changes.some(c=>c.kind==="slot") ? "spell_slots" : undefined, eligibility:true, readOnly:false, audience:"visible on character sheet",
       description:"Set reviewed D&D5e PC base scores, skill ranks or available standard slots, or toggle preparation of one owned spell. Inspect first. Skill ranks are 0, 0.5, 1 or 2. Use advance_character for class choices.",

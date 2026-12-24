@@ -133,7 +133,7 @@ test("Character writes are gated by native support and D&D compatibility", () =>
       .map((x) => x.id);
     assert.equal(
       permittedOperations(contract, contract.compatibility(version, "14.371"), checks).filter((x) =>
-        x.tool?.endsWith("_character"),
+        !x.readOnly && x.tool?.endsWith("_character"),
       ).length,
       expected,
     );

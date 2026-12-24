@@ -1,3 +1,4 @@
+import { reviewCharacter, supportsReview } from "./review.js";
 import { guardAdvancements, buildCharacter, characterSummary, checkBuilder, supportsAdvancement } from "./character.js";
 import { actorFor, chat, recipients, exclusive } from "../../module/session.js";
 import type { Doc } from "../../module/documents.js";
@@ -53,6 +54,7 @@ function sheet(actor: Actor) {
 
 async function execute(command: Command, valid: () => boolean, checks: string[]) {
   switch (command.action) {
+    case "review_character": return {data:await reviewCharacter(command,valid)};
     case "configure_character": case "advance_character": return {data:await buildCharacter(command,valid)};
     case "use_activity": return exclusive("canvas-activity", async () => ({ data: await useActivity(command, valid, checks) }));
     case "set_actor_hp": {
@@ -119,6 +121,7 @@ export const adapter: Adapter = {
     return { rulesVersion: rules ?? null, edition: rules === "legacy" ? "2014" : rules === "modern" ? "2024" : null };
   },
   probes: {
+    character_review: supportsReview,
     character_setup: () => typeof CONFIG.Actor.documentClass.prototype.update === "function" && typeof CONFIG.Item.documentClass.prototype.update === "function",
     advancement: supportsAdvancement,
     ability: () => typeof CONFIG.Actor.documentClass.prototype.rollAbilityCheck === "function",

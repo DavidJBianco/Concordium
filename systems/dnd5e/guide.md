@@ -1,6 +1,6 @@
 ---
 name: concordium-dnd5e
-description: D&D 5e character building, advancement, checks, saving throws, attacks, spell slots, damage, HP and reactions.
+description: D&D 5e character planning, verification, building, advancement, checks, saving throws, attacks, spell slots, damage, HP and reactions.
 ---
 
 # D&D 5e in Foundry
@@ -13,6 +13,15 @@ Read sheet and roster data under `extensions.dnd5e`, including each inventory it
 - When an activity has `type: "forward"`, use `forwardsTo` and `effectiveActivityId` to identify its mechanics. A free casting can still cost a limited use. `canUse` describes Foundry. For `requiresNative`, use the native sheet and verify resources afterward. Select a standard activity by ID only when its cost is intended. Check `extensionIssues` on the item for the affected activity index and inspect incomplete entries before acting.
 - For an authorized D&D5e check or save, use the requested actor or token, `kind` and a supported `key` from its sheet.
 
+## Plan and verify a character
+
+Use the `review` guide for a multi-step build. Advice only uses supplied details. For a live review use `review_character` only when advertised, or `query_system` with operation `dnd5e.review_character`, revision 1 and the same input. Omit eligibility. Both phases are private reads. If there is no existing world character, ask before creating one unless creation was requested. Never create one for a plan-only request.
+
+1. Call `inspect_actor` first. Keep the world character's `subjectUuid`, latest `expectedRevision` from `extensions.dnd5e.character.revision` and the original `goals`. Use exact `value` for ability (with key), level, maxHP and ac. Use `atLeast` with a key for skill rank or available slot count. For an item supply `ref` as an exact owned UUID or an unambiguous compendium source UUID. Optional item criteria are `levels`, `quantity`, `equipped` and `prepared`. A source link can be missing even on an imported item. Confirm identity independently before using its owned UUID. Never silently change a goal to pass verification.
+2. For `phase: "plan"`, use `search_compendium` for new progression sources. Pass `proposal.sources` with each `sourceUuid` and the target `levels` for a new class only. Use `proposal.baseScores` for hypothetical starting values such as `[{"key":"int","value":16}]`. Omit already owned categories. Read the returned steps for each source. `automatic_grant` indicates a configured unconditional item grant. Review remaining steps natively. Further choices may appear.
+3. For an `ability_choice`, check points, cap and locked abilities. Model a proposed allocation by repeating the plan with `choices` on that source, for example `[{"advancementId":"<returned ID>","increases":[{"key":"int","amount":2}]}]`. Count each grant once. Report predicted differences, unallocated points and limits. A forecast covers only listed contributions. It cannot establish build legality, choose feats, or reproduce all native effects. **Stop here for planning requests.** Use existing authorized character tools separately for writes.
+4. For `phase: "verify"`, refresh the revision, omit `proposal` and resubmit the same goals. Read `result.checks` and `result.verified`. A completed query can return `different` or `unverified`. If advancement is open, let the GM finish or cancel before checking again. Report actual saved values, mismatches and unchecked goals. Never infer a correction, resource refill or permission to retry from a failed comparison.
+
 ## Build a player character
 
 1. Confirm the intended world, rules, character owner, concept, starting level, source books, base scores and any delegated choices. Use `find_documents` before creating a world Actor with `type: "character"` via `apply_document_batch`. Keep the returned world UUID. A named actor is only the start. Do not substitute a token, NPC or another character.
@@ -21,7 +30,7 @@ Read sheet and roster data under `extensions.dnd5e`, including each inventory it
 4. Find the actual class, species or background Item with `search_compendium`. Use `advance_character` with the same subject and revision and a `step` of kind `add`, the exact `sourceUuid` and, for a class only, the target `levels`. For an existing class use `{"kind":"level","itemUuid":"<owned class UUID>","levels":5}`. Levels are absolute. Adding another class, changing subclasses and leveling down belong in Foundry. Never use a plain inventory copy to simulate advancement.
 5. Let the GM resolve the native prompts for skills, HP, features, subclass and other choices. Wait while the manager is open. Keep the sheet free of concurrent edits. Pending means a request was made. After completion or cancellation compare the saved class levels, subclass, feature items and derived values with the plan. Reconcile before retrying. A missing pack, skipped choice or unsupported tool is a gap to report.
 6. Add ordinary gear and spells with `give_actor_item`. Check item source, proficiency, preparation and activity labels on the owned copy. To toggle one ordinary leveled spell, pass one change such as `{"kind":"spell","itemUuid":"<owned spell UUID>","expected":false,"value":true}`. Leave always-prepared spells and cantrips to the system. Check actual available slots separately from maximum slots. For explicit initial resources or a reviewed correction only, use a change such as `{"kind":"slot","key":"spell3","expected":0,"value":2}` within the native maximum. Never replenish slots implicitly or use this to resolve a cast.
-7. Check HP, AC, attacks, skill modifiers, inventory, spell DC, slots and readiness with the GM. Assign only the requested player’s ownership and place linked tokens. Verify control and sight on the player client. Report any untested choices and native assistance.
+7. Use `review_character` in verify mode when available. Check HP, AC, attacks, skill modifiers, inventory, spell DC, slots and readiness with the GM. Assign only the requested player’s ownership and place linked tokens. Verify control and sight on the player client. Report any untested choices and native assistance.
 
 ## Saving throws
 

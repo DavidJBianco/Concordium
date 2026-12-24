@@ -77,7 +77,7 @@ export function supportsAdvancement() {
     !game.settings.get("dnd5e", "disableAdvancements")
   );
 }
-function dialog(actor: PC) {
+export function dialog(actor: Pick<PC,"id">) {
   // Foundry keys this registry by application instance, not by the manager's DOM id.
   const id = "actor-" + actor.id + "-advancement";
   return Array.from(foundry.applications?.instances?.values() ?? []).some((app) => app.id === id);

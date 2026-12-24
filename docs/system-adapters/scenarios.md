@@ -16,7 +16,7 @@ Use [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) as the entire 
 
 **Through B.8.3.** Verify the [Review guide](../../skills/concordium-review/SKILL.md) is discoverable offline by tool and resource. Read the [templates](review-template.md) alongside existing session, eligibility, preview and recovery tests. A plan-only request ends before any mutation. A conflict after review preserves the GM’s change. A pending decision does not authorize replay. A completed write alone cannot prove a matched goal. See [checkpoint evidence](reviewed-workflows.md#checkpoint-evidence).
 
-**Future acceptance cases, pending review**
+**B.8.4 passed** on the [tested local pair](character-review.md#verification). B.8.5 and B.8.6 await review.
 
 | Stage | Exercise | Pass condition |
 | --- | --- | --- |

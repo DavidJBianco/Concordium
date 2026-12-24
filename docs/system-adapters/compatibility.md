@@ -13,13 +13,15 @@ The [module manifest](../../module/module.json) limits installation to Foundry 1
 | Installed system on a qualifying Foundry 14 build | Decision after successful checks |
 | --- | --- |
 | Stable 6.0.x and 6.1.x | Compatible. Verified only for the exact pairs exercised below. |
-| Stable 5.3.x | Partial. Withhold character setup and advancement, activity use, attack details and the linked-damage hook. Keep unrelated capabilities. |
+| Stable 5.3.x | Partial. Withhold character review, setup and advancement, activity use, attack details and the linked-damage hook. Keep unrelated capabilities. |
 | Other stable 6.x minors | Provisional. Allow adapter inspection. Suppress adapter writes, item overrides and hooks. Core operations remain available. |
 | Other major versions, older families, preview or malformed versions, unrecognized systems | Core only if the bridge can connect. |
 | Package fingerprint disagreement | Core only. Install matching builds. |
 | Protocol mismatch, wrong environment or no authenticated GM | No live work. Local help remains available. |
 
 A compatible release is a policy decision for a reviewed family. It has less evidence than a verified pair. Foundry and the game system must also accept one another. A world’s 2014 or 2024 default and each document’s source rules are independent of the software version. The harness changes defaults only in its own disposable worlds.
+
+The later [character review pilot](character-review.md) has its own read probe for the 6.0 and 6.1 families. Its live evidence covers 6.1.2 only.
 
 ## B.2 · Runtime checks and limits
 

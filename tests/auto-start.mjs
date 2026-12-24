@@ -171,7 +171,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity|roll_actor_check/i);
     }
     if (skill === "dnd5e") {
-      for (const term of ["use_activity", "manual fallback",
+      for (const term of ["review_character", "use_activity", "manual fallback",
         "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
         assert.ok(text.includes(term), term);
     }

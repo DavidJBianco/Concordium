@@ -1,6 +1,6 @@
 # System adapters • Milestones B.1–B.8
 
-**B.8.3 review point.** Read the [workflow design and reuse assessment](reviewed-workflows.md) and [author templates](review-template.md) before deciding on the D&D5e pilot. The foundation, fictional test package and D&D5e adapter are implemented. CoC7 remains a proposal for C. Full cross-system testing follows in D.
+**B.8.4 review point.** Review the [D&D5e character pilot](character-review.md), [workflow design](reviewed-workflows.md) and [templates](review-template.md) before the independent core exercise. The foundation, fictional test package and D&D5e adapter are implemented. CoC7 remains a proposal for C. Full cross-system testing follows in D.
 
 - [Roadmap](../roadmap.md#system-adapters) · [Four-system study](study.md) · [Acceptance scenarios](scenarios.md)
 - [Milestone B](milestone-b.md) · [Compatibility](compatibility.md) · [Hardening](hardening.md)
@@ -200,7 +200,7 @@ The [showcase checks and advancement review](showcase-checks.md) place scene pre
 
 Use [Plan, Review, Apply, Verify](reviewed-workflows.md) for work with dependencies, important choices or outcomes that need separate evidence. The [Review skill](../../skills/concordium-review/SKILL.md) guides the assistant. The [developer template](review-template.md) describes how to use existing operation and preview contracts. The GM module and adapter remain responsible for enforcement and native behavior. A successfully delivered operation can still leave the requested goal unresolved.
 
-B.8.3 stops at guidance, templates and the reuse assessment. Review the proposed read-only D&D5e pilot before B.8.4. Later stages test generality in core and evaluate native automation separately. The [acceptance cases](scenarios.md#b8-reviewed-workflows) are proposals.
+B.8.4 uses the existing read-only adapter contract. [Character review](character-review.md) compares proposed allocations with ability goals and independently checks saved values. An estimate has no authority to write. B.8.5 and B.8.6 remain [future acceptance cases](scenarios.md#b8-reviewed-workflows).
 
 ## Remaining gates
 

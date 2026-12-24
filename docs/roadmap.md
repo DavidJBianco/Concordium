@@ -10,7 +10,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**B.8.3 complete. Stop for review before B.8.4.** See the [workflow design and reuse assessment](system-adapters/reviewed-workflows.md). The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
+**B.8.4 complete. Stop for review before B.8.5.** See the [D&D5e pilot and verification](system-adapters/character-review.md) and the [workflow design and reuse assessment](system-adapters/reviewed-workflows.md). The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
 
 [Architecture](system-adapters/README.md) · [Implementation](system-adapters/milestone-b.md) · [Compatibility](system-adapters/compatibility.md) · [Hardening](system-adapters/hardening.md) · [Local showcase](system-adapters/showcase-build.md) · [Pre-play fixes and research](system-adapters/showcase-checks.md)
 
@@ -44,8 +44,8 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] **B.8.1 · Shared workflow.** Defined [intent, planning, review, execution and verification](system-adapters/reviewed-workflows.md), including delegated choices, protected values, audience, conflicts and uncertain effects.
 - [x] **B.8.2 · Reusable guidance.** Added the [Review guide](../skills/concordium-review/SKILL.md) to existing offline MCP discovery and provided [skill and developer templates](system-adapters/review-template.md). No additional tool.
 - [x] **B.8.3 · Reuse assessment.** [Mapped existing contracts and gaps](system-adapters/reviewed-workflows.md#b83-reuse-and-gaps). Keep protocol 5, adapter API 2 and existing writers. All 157 source tests, companion checks and explicit guide retrieval in both desktop coding runtimes passed. Automatic guide selection is still open.
-- **Stop after B.8.3 for GM review.** No character planning, goal comparison, new advancement automation or shared execution framework has been implemented. The observed showcase remains on its own explicit start cue.
-- [ ] **B.8.4 · D&D5e pilot, subject to approval.** Start with read-only character planning and verification against requested final values. Separate native decisions from automatic grants. See [acceptance cases](system-adapters/scenarios.md#b8-reviewed-workflows).
+- [x] **B.8.4 · D&D5e pilot.** Added [read-only character planning and goal verification](system-adapters/character-review.md) in adapter 1.4.0. Tested the score overshoot, unresolved choices, stale revision, native cancellation and 23 goals for each showcase PC. All 162 tests passed. All 32 ZIP files matched. Packaged local character and combat regressions passed on Foundry 14.371 and D&D5e 6.1.2.
+- **Stop after B.8.4 for GM review.** Existing character writes and native advancement decisions remain unchanged. The observed showcase still requires its own start cue.
 - [ ] **B.8.5 · Independent core example.** Try a reviewed scene change without an adapter. Compare guarantees with the pilot before factoring common code.
 - [ ] **B.8.6 · Native advancement decision.** Evaluate supported automation, failure handling and version evidence. Require a separate decision before changing how native choices are made.
 - [ ] **C · 8–9.** When the GM approves moving on to CoC7, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.

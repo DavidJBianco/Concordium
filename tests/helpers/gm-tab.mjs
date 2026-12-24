@@ -19,7 +19,6 @@ export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.
   const socket = Object.assign(new EventEmitter(), { connected: true, session: { sessionId: "demo", userId: "gm" } });
   globalThis.game = { socket, user: { id: "gm", isGM: false }, system, world: { id: world }, version: "14.371", journal: { contents: [entry] } };
   globalThis.CONFIG = { ...nativeAPIs(), Canvas: { visionModes: {} } };
-  configure?.(CONFIG);
   globalThis.CONST = { FOG_EXPLORATION_MODES: {} };
   function connect(nextAddress) {
     address = nextAddress;
@@ -32,6 +31,8 @@ export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.
     const {bridge} = await control(address, "status");
     await control(address, "pair", {id:bridge.pending.id,code});
   });
+  // Populate fixture APIs after sceneControls creates the Foundry namespace and before pairing.
+  configure?.(CONFIG);
   assert.equal(controls.render(), undefined);
   game.user.isGM = true;
   const button = controls.render();
