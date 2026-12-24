@@ -9,7 +9,7 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run build` | Compile the server and Foundry module. |
 | `npm run package:module` | Build and package `dist/concordium.zip`. |
 | `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
-| `node --test tests/asset-schema.mjs` | After building, compare native file and HTML fields with the migration policies and apply and undo repairs in memory using the installed Foundry models. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these two checks when the default installation is absent. |
+| `node --test tests/asset-schema.mjs` | After building, compare native fields with migration policies, apply and undo repairs, validate the generated module manifest and check version ordering in memory. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these checks when the default installation is absent. |
 | `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
 | `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |

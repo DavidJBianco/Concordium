@@ -85,7 +85,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const file = p => path.join(dir, p);
   t.after(() => rm(dir, {recursive:true, force:true}));
   for (const name of ["dist/server","dist/module","dist/shared","dist/systems","module","systems","skills",
-    "package.json","LICENSE","scripts/build.mjs","tests/helpers"])
+    "package.json","LICENSE","scripts/build.mjs","scripts/release.mjs","tests/helpers"])
     await cp(name, file(name), {recursive:true});
   await symlink(path.resolve("node_modules"),file("node_modules"),"dir");
   for (const root of ["systems","dist/systems"])

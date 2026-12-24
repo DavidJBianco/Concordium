@@ -4,7 +4,7 @@ import { renderControl, updateControl, type ConnectionState } from "./control.js
 import { binding, answer, type Channel, type Identity } from "./pairing-wire.js";
 import { permitted, library, registerWorld, recordDevice, showCode, saved, pairKey } from "./world.js";
 import { connectionHelp, setupPairing } from "./setup.js";
-import { bridgePath, environment, features, handshakeTimeout, mismatch, problems, protocol, version } from "./build-info.js";
+import { bridgePath, environment, features, handshakeTimeout, mismatch, problems, protocol, version, moduleVersion } from "./build-info.js";
 import { assetIO, clearTransfers, pickerAccess } from "./asset-io.js";
 import { referenceScan, repair, clearRepairs } from "./references.js";
 import { handlePrep } from "./prep.js";
@@ -430,7 +430,7 @@ function connect(pair = false) {
       if (!proof || message.type !== "proof") return reject("unknown");
       channel = await proof.verify(message);
       offer = probe();
-      return channel.send(write, { type: "confirm", library: library(), systemVersion: game.system.version, adapter: offer });
+      return channel.send(write, { type: "confirm", library: library(), moduleVersion, systemVersion: game.system.version, adapter: offer });
     }
     const message = await channel.read(raw);
     if (!valid()) return socket.close();

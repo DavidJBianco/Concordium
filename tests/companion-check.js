@@ -1,7 +1,14 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { version, buildNumber } from "../dist/shared/build-info.js";
+
+const info = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", "dist/Concordium.app/Contents/Info.plist"]));
+assert.equal(info.CFBundleShortVersionString, version.split("-")[0]);
+assert.equal(info.CFBundleVersion, String(buildNumber));
+assert.equal(info.ConcordiumProductVersion, version);
 
 const home = mkdtempSync(path.join(tmpdir(), "concordium-mac-"));
 const env = { ...process.env, HOME: home, FOUNDRY_ORIGIN: "" };

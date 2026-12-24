@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { installed } from "../shared/installed.js";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { validateOrigin } from "./campaign-paths.js";
-import { readFileSync } from "node:fs";
+import { version } from "../shared/build-info.js";
 import { bridgePath } from "../shared/bridge-protocol.js";
 import { pairs } from "./pairs.js";
 import { Negotiation } from "./negotiation.js";
@@ -32,7 +32,6 @@ import { typeInput, findInput, documentInput, actionInput, tableInput, fogInput,
 
 import { browseAssetsInput, assetFolderInput, uploadAssetInput, listPacksInput, searchPackInput, importEntryInput } from "../shared/library.js";
 
-const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 interface Runtime {
   origin: string;
   port: number;
@@ -387,7 +386,7 @@ export async function serve(runtime: Runtime) {
   validateOrigin(origin);
   const allowedOrigins = new Set([origin, ...Object.values(settings.targets).map(t => t.origin)]);
   const bridge = new FoundryBridge(origin);
-  const negotiation = new Negotiation(bridge, await treeId(), version, activity, await pairs(runtime.profile, runtime.environment), workspace.config.storage, runtime.log);
+  const negotiation = new Negotiation(bridge, await treeId(), activity, await pairs(runtime.profile, runtime.environment), workspace.config.storage, runtime.log);
   const client = () => activity.track(() => createServerForClient(bridge, runtime, activity));
   const mcpHandler = toNodeHandler(createMcpHandler(client, bodyLimits), bodyLimits);
   const validateHost = localhostHostValidation();

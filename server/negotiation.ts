@@ -1,7 +1,8 @@
 import { installed } from "../shared/installed.js";
 import { WebSocket } from "ws";
 import { z } from "zod";
-import { handshakeTimeout, mismatch, protocol, problems } from "../shared/bridge-protocol.js";
+import { version, buildNumber } from "../shared/build-info.js";
+import { handshakeTimeout, isModuleVersion, mismatch, protocol, problems } from "../shared/bridge-protocol.js";
 import { binding, challenge, type Channel } from "../shared/pairing-wire.js";
 import { device, type pairs } from "./pairs.js";
 import { reviewedLibrary, revision } from "./workspace-admin.js";
@@ -21,12 +22,12 @@ type Peer = z.infer<typeof hello>;
 type Problem = keyof typeof problems;
 
 export class Negotiation {
-  private active?: Peer;
+  private active?: Peer & { moduleVersion?: string };
   private pending?: { info: ReturnType<typeof device>; approve(code: string): void; cancel(): void };
   private failure?: { issue: Problem; guidance: string; moduleVersion?: string; moduleProtocol?: number };
 
   constructor(private bridge: FoundryBridge, readonly environment: string,
-    readonly version: string, private activity: ServerActivity, private store: Awaited<ReturnType<typeof pairs>>, private storage: Record<string, StorageConfig>,
+    private activity: ServerActivity, private store: Awaited<ReturnType<typeof pairs>>, private storage: Record<string, StorageConfig>,
     private log: (message: string) => void) {}
 
   private matching = false;
@@ -60,9 +61,10 @@ export class Negotiation {
   status() {
     // Only a live game should appear as Connected in Paired Worlds and Storage.
     const active = this.bridge.gameConnected ? this.active : undefined;
-    return { protocol, serverVersion: this.version, environment: this.environment,
+    return { protocol, serverVersion: version, serverBuildNumber: buildNumber, environment: this.environment,
       connected: !!active, ...this.failure, paired: this.store.list(), pending: this.pending?.info,
-      ...(active && { moduleVersion: active.version, moduleProtocol: active.protocol,
+      ...(active && { moduleVersion: active.moduleVersion ?? active.version, moduleProductVersion: active.version,
+        moduleProtocol: active.protocol,
         world: active.world, system: active.system, features: active.features,
         systemVersion: this.bridge.systemVersion, adapterVersion: this.bridge.adapter?.contract.version,
         adapterSupport: this.bridge.support, adapterReason: this.bridge.adapterReason,
@@ -106,7 +108,7 @@ export class Negotiation {
       socket.off("message", receive);
       this.record(issue, peer);
       if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "reject", issue, version: this.version, protocol }));
+        socket.send(JSON.stringify({ type: "reject", issue, version, protocol }));
         socket.close(4001, issue);
       }
     };
@@ -146,7 +148,7 @@ export class Negotiation {
           timer = setTimeout(cancel, handshakeTimeout);
           void begin(p, code).catch(cancel);
         } };
-        socket.send(JSON.stringify({ type: "pending", version: this.version, protocol, environment: peer.environment }));
+        socket.send(JSON.stringify({ type: "pending", version, protocol, environment: peer.environment }));
         return;
       }
       if (!channel) {
@@ -170,6 +172,7 @@ export class Negotiation {
       }
       const confirm = await channel.read(raw);
       if (done || confirm.type !== "confirm") return cancel();
+      if (confirm.moduleVersion !== undefined && !isModuleVersion(confirm.moduleVersion, peer.version)) return fail("unknown");
       const library = sharedLibrary.parse(confirm.library);
       let adapter: FoundryBridge["adapter"];
       const systemVersion = label.optional().parse(confirm.systemVersion);
@@ -189,7 +192,7 @@ export class Negotiation {
       const info = device(origin, peer);
       if (secret ? this.store.lookup(info) !== secret : this.store.has(peer.id)) return cancel();
       this.store.remember(info, secret ?? channel.secret);
-      this.active = peer;
+      this.active = { ...peer, moduleVersion: confirm.moduleVersion };
       this.pending?.cancel();
       const free = this.activity.hold("gm");
       clear();

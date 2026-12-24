@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
+import { buildRelease } from "./release.mjs";
 import { treeId } from "../dist/server/environment.js";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
@@ -52,7 +53,13 @@ for (const [i, c] of installed.entries()) {
 const moduleDir = new URL("../dist/module/", import.meta.url);
 await mkdir(moduleDir, { recursive: true });
 await copyFile("node_modules/zod/LICENSE", new URL("zod-LICENSE", moduleDir));
-await copyFile(new URL("../module/module.json", import.meta.url), new URL("module.json", moduleDir));
+const { version, base, buildNumber, moduleVersion } = await buildRelease();
+const manifest = JSON.parse(await readFile(new URL("../module/module.json", import.meta.url), "utf8"));
+const { compatibility } = manifest;
+manifest.version = moduleVersion;
+await writeFile(new URL("module.json", moduleDir), JSON.stringify(manifest, null, 2) + "\n");
+const metadata = `export const { version, buildNumber, moduleVersion } = ${JSON.stringify({ version, buildNumber, moduleVersion })};\n`;
+await writeFile(new URL("../shared/build-info.js", moduleDir), metadata);
 for (const file of ["setup.html", "control.css"]) {
   await copyFile(new URL("../module/" + file, import.meta.url), new URL(file, moduleDir));
 }
@@ -63,14 +70,12 @@ await build({ entryPoints: ["dist/shared/pairing-wire.js"], bundle: true, platfo
 await copyFile("node_modules/tssrp6a/LICENSE", new URL("tssrp6a-LICENSE", moduleDir));
 await copyFile(new URL("../shared/asset-path.js", moduleDir), new URL("asset-path.js", moduleDir));
 
-const { version, compatibility } = JSON.parse(await readFile(new URL("module.json", moduleDir), "utf8"));
 const contract = await readFile(new URL("../shared/bridge-protocol.js", moduleDir), "utf8");
-await writeFile(new URL("build-info.js", moduleDir), contract +
-  `\nexport const version = ${JSON.stringify(version)}, environment = ${JSON.stringify(await treeId())};\n`);
+await writeFile(new URL("build-info.js", moduleDir), contract + metadata +
+  `export const environment = ${JSON.stringify(await treeId())};\n`);
 
 if (process.argv.includes("--companion")) {
   const contents = new URL("../Concordium.app/Contents/", moduleDir);
-  const app = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const template = await readFile(new URL("../companion/macos/Info.plist", import.meta.url), "utf8");
   const license = await readFile(new URL("LICENSE", moduleDir), "utf8");
   const notice = license.match(/^Copyright \(c\) (.+)$/m)?.[1];
@@ -81,7 +86,8 @@ if (process.argv.includes("--companion")) {
   await mkdir(new URL("Resources/", contents), { recursive: true });
   await copyFile(new URL("LICENSE", moduleDir), new URL("Resources/LICENSE.txt", contents));
   await writeFile(new URL("Info.plist", contents),
-    template.replaceAll("@VERSION@", app.version).replace("@FOUNDRY@", supported)
+    template.replace("@BASE@", base).replace("@BUILD@", String(buildNumber))
+      .replace("@VERSION@", version).replace("@FOUNDRY@", supported)
       .replace("@COPYRIGHT@", "© " + notice.replaceAll("&", "&amp;").replaceAll("<", "&lt;")));
 }
 

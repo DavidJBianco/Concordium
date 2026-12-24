@@ -82,7 +82,11 @@ struct HelpView: View {
         let activity = state?.activity ?? [:]
         return VStack(alignment: .leading, spacing: 8) {
             Text("Bridge protocol \(info.protocolNumber)").font(.headline)
-            Text("Server \(bridge?.serverVersion ?? "—")  ·  Module \(bridge?.moduleVersion ?? "—")  ·  Module protocol \(bridge?.moduleProtocol.map(String.init) ?? "—")")
+            Text("Server \(bridge?.serverVersion ?? "—")  ·  Build \(bridge?.serverBuildNumber.map(String.init) ?? "—")")
+            Text("Module \(bridge?.moduleVersion ?? "—")  ·  Module protocol \(bridge?.moduleProtocol.map(String.init) ?? "—")")
+            if let product = bridge?.moduleProductVersion, product != bridge?.moduleVersion {
+                Text("Module product version \(product)")
+            }
             if let bridge, bridge.connected, let system = bridge.system {
                 Text([system, bridge.systemVersion].compactMap { $0 }.joined(separator: " "))
                 if let version = bridge.adapterVersion {

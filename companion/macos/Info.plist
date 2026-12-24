@@ -7,8 +7,9 @@
   <key>CFBundleName</key><string>Concordium</string>
   <key>CFBundleExecutable</key><string>Concordium</string>
   <key>CFBundleIconFile</key><string>Concordium.icns</string>
-  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
-  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleShortVersionString</key><string>@BASE@</string>
+  <key>CFBundleVersion</key><string>@BUILD@</string>
+  <key>ConcordiumProductVersion</key><string>@VERSION@</string>
   <key>ConcordiumFoundryVersions</key><string>@FOUNDRY@</string>
   <key>NSHumanReadableCopyright</key><string>@COPYRIGHT@</string>
   <key>CFBundlePackageType</key><string>APPL</string>

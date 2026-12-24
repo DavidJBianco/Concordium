@@ -50,6 +50,9 @@ test("the welcome is GM-only and appears once, with the same guide in settings a
   await hooks.ready();
   assert.equal(welcomed, true);
   assert.match(active.innerHTML, /automatically/);
+  const { version, buildNumber, moduleVersion } = await import("../dist/module/build-info.js");
+  assert.ok(active.innerHTML.includes(`Concordium ${version} · Build ${buildNumber}`));
+  assert.ok(active.innerHTML.includes(`Module ${moduleVersion}`));
   assert.equal(active.querySelector("b").textContent, location.origin);
   const guide = new URL("../dist/module/setup.html", import.meta.url).href;
   assert.equal(active.querySelector("a").href, guide);
