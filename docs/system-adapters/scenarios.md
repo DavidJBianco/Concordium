@@ -8,6 +8,10 @@ These are original briefs and proposed tests. See [original Milestone B coverage
 
 Use the [one-attack rehearsal](demonstration.md) with two visible local clients and a human observer. Ask the observer to interrupt before the shot, explain what is selected, then resume without repeating the action. Confirm the actual roll, ammunition, target, damage if applicable and final HP. Stop and reset before considering a full adventure.
 
+## B.7 showcase
+
+Use [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) as the entire handoff to a fresh assistant. Score authoring and play separately. The [character check](../../tests/live/characters.mjs) exercises the D&D tools in a disposable world. Do not seed a showcase run with its test data.
+
 ## B.6 acceptance criteria
 
 Simulate missing dependencies, a provisional release and derived activities. Check that discovery, diagnostics, hooks and invocation agree. Delay and reject a subject check, switch worlds while it waits and assert no handler runs. Exercise a fictional adapter that constrains tracker actions. Check completion, manual decisions, cancellation and uncertain outcomes separately. Compare active module diagnostics with an allowlist. Run the shared local harness against the packaged build, including a second Foundry 14 build when available.

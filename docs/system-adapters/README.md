@@ -1,6 +1,6 @@
 # System adapters • Milestones B.1–B.7
 
-**B.7 feasibility review.** See the [demonstration design](demonstration.md). See [adapter hardening and verification](hardening.md) and the [B.5 compatibility baseline](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**B.7 showcase preparation.** See [The Bell at Broken Watchtower](bell-at-broken-watchtower.md). See the [demonstration design](demonstration.md). See [adapter hardening and verification](hardening.md) and the [B.5 compatibility baseline](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
 
 ## Agreed constraints
 
@@ -188,4 +188,6 @@ Branch `feature/system-adapters` starts at `dev` commit `0b5528eb7f740aec87b5756
 
 Reuse local test provisioning for a separate, operator-paced demonstration. A game fixture owns its content, system checks and expected outcomes. Presentation code owns the two visible clients, timing and narration cues. Use bounded, verified transitions with explicit human pauses. Keep narrative delivery independent of input control and never give the narrator a write capability. Keep private facts out of the player view. The [checkpoint](demonstration.md) precedes full adventure production.
 
-**Stop after B.7.1 for review.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
+The observed checkpoint exposed a separate preparation need. The D&D adapter owns the typed sheet changes, native advancement manager and skill instructions. Shared Foundry operations still create the actor record, assign ownership, transfer equipment and place linked tokens. Native choices remain visible to the GM. See the [test record](demonstration.md#character-authoring) and [standalone build and play brief](bell-at-broken-watchtower.md).
+
+Review the prepared adventure before an observed run. Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
