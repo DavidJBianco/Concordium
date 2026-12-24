@@ -1,6 +1,6 @@
-# System adapters • Milestone B review
+# System adapters • Milestones B.1–B.5
 
-**Stopped for GM review.** The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**Current scope through B.5.** See the [compatibility and contract plan](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
 
 ## Agreed constraints
 
@@ -84,7 +84,7 @@ Build on [bridge session and game epoch](../../server/foundry-bridge.ts) and [mo
 
 [Stdio](../../server/stdio.ts) binds the context to a client connection. [HTTP](../../server/index.ts) is stateless and uses the authenticated target scope. Clients sharing one HTTP credential and endpoint share a scope. A keyed digest binds the handle to a server instance, scope and live session counter. The counter advances on connection and game loss. The module independently checks the authenticated channel, game epoch, live identity, profile and active operations. A profile change blocks further dispatch and requires reconnecting. The opaque client handle never acts as a Foundry credential.
 
-## What Milestone B exposes
+## Milestone B baseline before the compatibility work
 
 - Call `describe_capabilities` to obtain `worldContext`, system and Foundry versions, support, adapter API and version, profile, guide, actions and operations. `core_only` preserves generic functions. `partial` lists only successful operation probes. `compatible` indicates a declared pair of versions with successful probes. See the evidence record for what was exercised.
 - The existing named D&D tools appear only in a matching live session. Stdio updates its list on connection changes. HTTP builds a fresh list per request. `query_system` and `invoke_system` remain stable for cached clients. Both sides validate the input, access mode, revision and output. The D&D adapter contributes existing summary fields directly to preserve sheet and encounter workflows. A new adapter can define its own result shapes.
@@ -180,4 +180,4 @@ Branch `feature/system-adapters` starts at `dev` commit `0b5528eb7f740aec87b5756
 - `npm run test:companion` passed for a clean archive of the same commit under an isolated build directory with the local dependencies. The first runs encountered a restricted Swift cache and a temporary-path registration mismatch. The final run built the unmodified app and passed lifecycle, preferences and simulated storage checks.
 - The original Phase 2 review included no live verification or deployment. See [Milestone B](milestone-b.md) for new checks. Historical live results cover only their recorded builds.
 
-**Milestone B is the review boundary.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
+**Stop after B.5 for review.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
