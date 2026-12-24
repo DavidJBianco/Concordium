@@ -1,4 +1,4 @@
-import { activate, deactivate, invokeSystem, probe, validSession } from "./adapters.js";
+import { NotStarted, activate, deactivate, invokeSystem, probe, validSession } from "./adapters.js";
 import { expirePreviews } from "./update-preview.js";
 import { renderControl, updateControl, type ConnectionState } from "./control.js";
 import { binding, answer, type Channel, type Identity } from "./pairing-wire.js";
@@ -430,7 +430,7 @@ function connect(pair = false) {
       if (!proof || message.type !== "proof") return reject("unknown");
       channel = await proof.verify(message);
       offer = probe();
-      return channel.send(write, { type: "confirm", library: library(), moduleVersion, systemVersion: game.system.version, adapter: offer });
+      return channel.send(write, { type: "confirm", library: library(), moduleVersion, foundryVersion: game.version, systemVersion: game.system.version, adapter: offer });
     }
     const message = await channel.read(raw);
     if (!valid()) return socket.close();
@@ -513,7 +513,7 @@ async function handle(request: BridgeRequest): Promise<BridgeReply> {
       }
       reply = { id: request.id, result };
     } catch (error) {
-      reply = { id: request.id, error: error instanceof Error ? error.message : "Journal operation failed." };
+      reply = { id: request.id, ...(error instanceof NotStarted && { notStarted: true }), error: error instanceof Error ? error.message : "Journal operation failed." };
     }
     return reply;
 }

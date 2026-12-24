@@ -98,12 +98,12 @@ test("party inspection reports effective token spell preparation, senses and pas
   activateFixture();
   const read = async () => (await handleSession({ action: "inspect_actor", subjectUuid: token.uuid })).data;
   const sheet = await read();
-  assert.equal(sheet.spells[0].prepared, 0);
-  assert.deepEqual(sheet.passiveScores, { prc: 13 });
-  assert.deepEqual(sheet.senses.ranges, { darkvision: 60 });
+  assert.equal(sheet.extensions.dnd5e.spells[0].prepared, 0);
+  assert.deepEqual(sheet.extensions.dnd5e.passiveScores, { prc: 13 });
+  assert.deepEqual(sheet.extensions.dnd5e.senses.ranges, { darkvision: 60 });
   game.system.id = "other";
   activateFixture();
-  assert.equal((await read()).spells, undefined);
+  assert.equal((await read()).extensions, undefined);
   deactivate();
 });
 

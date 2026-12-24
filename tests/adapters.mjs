@@ -6,9 +6,9 @@ import { promisify } from "node:util";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { installed } from "../dist/shared/installed.js";
-import { activate, deactivate, invokeSystem, probe } from "../dist/module/adapters.js";
+import { activate, deactivate, invokeSystem, probe, validSession } from "../dist/module/adapters.js";
 import { installed as browser } from "../dist/module/installed.js";
-import { startNative } from "./helpers/native.mjs";
+import { control, startNative } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
 import { context } from "./helpers/adapter.mjs";
 
@@ -21,7 +21,7 @@ test("exact version probes, partial support, hook cleanup and core fallback", as
   assert.equal(probe().profile.edition, "2014");
   game.system.version = "6.0.6";
   assert.ok(probe());
-  for (const version of ["6.1.3", "6.1.2-beta", "7.0.0", ""]) {
+  for (const version of ["6.1.2-beta", "7.0.0", ""]) {
     game.system.version = version;
     assert.equal(probe(), undefined);
   }
@@ -112,7 +112,8 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const success = async (op, input) => {
     const reply = await send(op, input);
     assert.ok(!reply.isError, reply.content[0].text);
-    return reply.structuredContent;
+    assert.equal(reply.structuredContent.execution.status, "complete");
+    return reply.structuredContent.result;
   };
   const request = {keeper:"Ada",revision:0};
   const draw = await success("draw", request);
@@ -142,4 +143,73 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   for (const r of [await send("accept",choice),await fresh("accept",choice),await fresh("bogus",{}),
     await fresh("offer",{revision:2}),await fresh("draw",request,true)]) assert.ok(r.isError);
   assert.equal(game.tower.revision,2);
+});
+
+test("stable family boundaries separate real evidence, previews, unsupported cores and provisional releases", () => {
+  const dnd = installed.find(a => a.id === "dnd5e");
+  for (const system of ["5.3.3", "6.0.6", "6.1.0", "6.1.2"]) {
+    assert.equal(dnd.compatibility(system, "14.371"), "verified");
+    assert.equal(dnd.compatibility(system, "14.367"), "compatible");
+    assert.equal(dnd.compatibility(system, "14.400"), "compatible");
+  }
+  for (const core of ["13.351", "14.366", "15.1", "14.test", "14.371-beta", "14.0371"])
+    assert.equal(dnd.compatibility("6.1.2", core), undefined);
+  for (const system of ["5.2.9", "5.4.0", "6.1", "6.01.1", "6.0.0-alpha", "6.1.2+dev", "7.0.0", "6.1.9007199254740992"])
+    assert.equal(dnd.compatibility(system, "14.371"), undefined);
+  assert.equal(dnd.compatibility("6.1.20", "14.371"), "compatible");
+  assert.equal(dnd.compatibility("6.2.0", "14.371"), "provisional");
+});
+
+test("failed checks disable only dependent paths and expire the session on API drift", async t => {
+  const {address, connect} = await startNative(t);
+  const client = await connect("checks");
+  const tab = await openGMTab(t, address, {id:"dnd5e",version:"6.1.9"}, "never-share-world", config => {
+    delete config.Actor.documentClass.prototype.rollSkill;
+    delete config.ChatMessage.documentClass.prototype.getAssociatedRolls;
+    delete config.Item.documentClass.schema.getField;
+  });
+  const call = (name, args={}) => client.callTool({name, arguments:args});
+  const {worldContext, adapter, compatibilityReport, bridgeFeatures} = (await call("describe_capabilities")).structuredContent;
+  assert.equal(adapter.support,"partial");
+  assert.equal(adapter.tier,"compatible");
+  assert.equal(adapter.itemOptions, undefined);
+  assert.equal(tab.events.preCreateChatMessage,undefined);
+  assert.ok(!bridgeFeatures.includes("linked_damage"));
+  assert.equal(adapter.operations.length,4);
+  assert.match(compatibilityReport,/Skill checks unavailable/);
+  assert.doesNotMatch(compatibilityReport,/never-share-world|https|127\.0\.0\.1|\/Users|Private profile/);
+  assert.ok(!compatibilityReport.includes(worldContext));
+  assert.equal((await control(address, "compatibility")).bridge.compatibilityReport, compatibilityReport);
+  const invalid = await call("give_actor_item",{worldContext,actorUuid:"Actor.x",itemUuid:"Item.x",overrides:{quantity:1}});
+  assert.equal(invalid.structuredContent.status,"not_started");
+  const input={subjectUuid:"Actor.x",key:"arc",kind:"skill"};
+  const denied=await call("invoke_system",{worldContext,operation:"dnd5e.roll_actor_check",revision:1,input});
+  assert.equal(denied.structuredContent.execution.status,"not_started");
+  assert.equal(validSession(),true);
+  CONFIG.Actor.documentClass.prototype.rollSkill=()=>{};
+  assert.equal(validSession(),false);
+});
+
+test("provisional sessions keep core tools and inspection but offer no adapter hooks, overrides or writes", async t => {
+  const {address,connect}=await startNative(t);
+  const client=await connect("limited");
+  const call=(name,args={})=>client.callTool({name,arguments:args});
+  const tab=await openGMTab(t,address,{id:"dnd5e",version:"6.2.4"});
+  const caps=(await call("describe_capabilities")).structuredContent;
+  assert.equal(caps.adapter.support,"provisional");
+  assert.deepEqual(caps.adapter.operations,[]);
+  assert.equal(caps.adapter.itemOptions,undefined);
+  assert.ok(!caps.actions.includes("use_activity"));
+  assert.ok(!caps.bridgeFeatures.includes("linked_damage"));
+  assert.equal(tab.events.preCreateChatMessage,undefined);
+  assert.match(caps.compatibilityReport,/inspection only/);
+  const {worldContext}=caps;
+  assert.equal((await call("read_journal_title",{worldContext})).structuredContent.journal.uuid,tab.entry.uuid);
+  const denied=await call("invoke_system",{worldContext,operation:"dnd5e.set_actor_hp",revision:1,input:{subjectUuid:"Actor.x",hp:1,expectedHP:10}});
+  assert.equal(denied.structuredContent.status,"not_started");
+  await tab.disconnect();
+  await openGMTab(t,address,{id:"private-custom",version:"local-secret"},"private-world");
+  const unknown=(await call("describe_capabilities")).structuredContent;
+  assert.equal(unknown.adapter.support,"core_only");
+  assert.doesNotMatch(unknown.compatibilityReport,/private|secret/);
 });

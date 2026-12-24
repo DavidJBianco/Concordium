@@ -18,12 +18,12 @@ export async function requestServer(endpoint: string, profile: string, request: 
   const persistent = request.command === "stdio";
   if (!socket && persistent)
     throw new Error("Open the Concordium companion and choose Start Server, then reconnect your AI app.");
-  if (!socket && ["pair", "forget", "match-uploads"].includes(request.command)) throw new Error("Start Concordium first.");
+  if (!socket && ["pair", "forget", "match-uploads", "compatibility"].includes(request.command)) throw new Error("Start Concordium first.");
   if (!socket) return console.log(JSON.stringify({ running: false, profile }));
   socket.on("error", () => { process.exitCode = 1; });
   try {
     socket.write(JSON.stringify(request) + "\n");
-    const reply = await readControl(socket, request.command === "match-uploads" ? 40000 : undefined) as { error?: string; ok?: boolean; status?: unknown };
+    const reply = await readControl(socket, request.command === "match-uploads" ? 40000 : request.command === "compatibility" ? 12000 : undefined) as { error?: string; ok?: boolean; status?: unknown };
     if (reply.error) throw new Error(reply.error);
     if (reply.ok !== true) throw new Error("Unrecognized local server.");
     if (!persistent) {

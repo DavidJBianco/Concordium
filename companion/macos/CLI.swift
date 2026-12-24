@@ -45,7 +45,7 @@ struct Status: Decodable {
         let serverVersion: String
         let serverBuildNumber: Int?
         let moduleVersion, moduleProductVersion, world, system, issue: String?
-        let systemVersion, adapterVersion, adapterSupport, adapterReason: String?
+        let systemVersion, adapterVersion, adapterSupport, adapterReason, compatibilityReport: String?
         let moduleProtocol: Int?
         let features: [String]?
     }

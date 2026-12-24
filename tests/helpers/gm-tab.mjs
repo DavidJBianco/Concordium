@@ -7,7 +7,7 @@ import { origin, control } from "./native.mjs";
 
 // Run the compiled module against a minimal Foundry fixture. Only the test
 // server address changes. Use the GM's actual toolbar button for both transitions.
-export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.1.2" }, world = "test-world") {
+export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.1.2" }, world = "test-world", configure) {
   let moduleSocket;
   globalThis.WebSocket = class extends WebSocket {
     constructor(url) {
@@ -17,8 +17,9 @@ export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.
   };
   const entry = { name: "The old watchtower", uuid: "JournalEntry.example" };
   const socket = Object.assign(new EventEmitter(), { connected: true, session: { sessionId: "demo", userId: "gm" } });
-  globalThis.game = { socket, user: { id: "gm", isGM: false }, system, world: { id: world }, version: "14.test", journal: { contents: [entry] } };
+  globalThis.game = { socket, user: { id: "gm", isGM: false }, system, world: { id: world }, version: "14.371", journal: { contents: [entry] } };
   globalThis.CONFIG = { ...nativeAPIs(), Canvas: { visionModes: {} } };
+  configure?.(CONFIG);
   globalThis.CONST = { FOG_EXPLORATION_MODES: {} };
   function connect(nextAddress) {
     address = nextAddress;

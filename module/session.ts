@@ -1,4 +1,4 @@
-import { currentAdapter, lease } from "./adapters.js";
+import { extensions, itemAdapter, lease } from "./adapters.js";
 import { sheetDetail, type SheetItem, type SheetActor } from "./sheet.js";
 import { resolve, type Doc } from "./documents.js";
 import type { Audience, SessionCommand } from "../shared/session.js";
@@ -59,11 +59,11 @@ export function actorFor(uuid: string) {
   throw new Error("Select a world actor or a token with an actor.");
 }
 function basicItem(item: Item) {
-  return { uuid: item.uuid, name: item.name, type: item.type };
+  return { uuid: item.uuid, name: item.name, type: item.type, ...extensions(a => a.inventory?.(item)) };
 }
 function sheet(subjectUuid: string) {
   const actor = actorFor(subjectUuid);
-  return currentAdapter()?.actor?.(subjectUuid, actor) ?? { subjectUuid, actorUuid: actor.uuid, name: actor.name,
+  return { ...extensions(a => a.actor?.(subjectUuid, actor)), subjectUuid, actorUuid: actor.uuid, name: actor.name,
     type: actor.type, inventory: actor.items.contents.map(basicItem) };
 }
 type Stage = Extract<SessionCommand, { action: "stage_encounter" }>;
@@ -288,14 +288,14 @@ export async function handleSession(command: SessionCommand): Promise<{ data: Da
       delete data.folder;
       delete data.ownership;
       const system = data.system as Data;
-      if (command.quantity !== undefined || command.equipped !== undefined) {
-        const prepare = currentAdapter()?.prepareItem;
-        if (!prepare) throw new Error("This system does not support item overrides.");
-        prepare(system, command);
+      if (command.overrides !== undefined) {
+        const adapter = itemAdapter();
+        if (!adapter?.prepareItem || !adapter.contract.itemOptions) throw new Error("This system does not support item overrides.");
+        adapter.prepareItem(system, adapter.contract.itemOptions.parse(command.overrides));
       }
       const [item] = await actor.createEmbeddedDocuments("Item", [data], { renderSheet: false });
       if (!item) throw new Error("Foundry cancelled item creation.");
-      return { data: currentAdapter()?.inventory?.(item) ?? basicItem(item) };
+      return { data: basicItem(item) };
     }
     case "place_actor_token": return { data: await placeToken(command) };
     case "stage_encounter": return { data: await stage(command) };

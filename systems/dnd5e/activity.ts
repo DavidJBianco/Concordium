@@ -83,7 +83,7 @@ function configure(actor: SheetActor, item: SheetItem, a: Activity, command: Use
   return { dialog, attack, attackDialog };
 }
 
-export async function useActivity(command: Use, valid = () => true): Promise<Data> {
+export function prepareActivity(command: Use, checks?: string[]) {
   if (game.system.id !== "dnd5e") throw new Error("Requires D&D5e.");
   const actor = actorFor(command.subjectUuid) as unknown as SheetActor;
   const item = ownedItem(actor, command.itemUuid);
@@ -98,8 +98,27 @@ export async function useActivity(command: Use, valid = () => true): Promise<Dat
     viewed();
     onCanvas(subject.uuid);
   }
-  const speaker = ChatMessage.getSpeaker(subject.documentName === "Token" ? { token: subject } : { actor });
+  if (command.targetUuids) {
+    viewed();
+    command.targetUuids.forEach(onCanvas);
+  }
+  if (typeof (a ?? item).use !== "function") throw new Error("Native use unavailable on this item.");
+  for (const candidate of a ? [a] : activities) {
+    if (candidate.type === "attack" && (typeof candidate.rollAttack !== "function" ||
+        (checks && (!checks.includes("attack_details") || !checks.includes("linked_damage")))))
+      throw new Error("Attack or target binding unavailable. Use the native sheet.");
+    if (checks && candidate.requiresSpellSlot && !checks.includes("spell_slots"))
+      throw new Error("Slot support unavailable. Use the native sheet.");
+    if (checks && candidate.type === "save" && !checks.includes("structured_saves"))
+      throw new Error("Save activity support unavailable. Use the native sheet.");
+  }
   const plan = a && configure(actor, item, a, command);
+  return { actor, item, a, subject, plan };
+}
+
+export async function useActivity(command: Use, valid = () => true, checks?: string[]): Promise<Data> {
+  const { actor, item, a, subject, plan } = prepareActivity(command, checks);
+  const speaker = ChatMessage.getSpeaker(subject.documentName === "Token" ? { token: subject } : { actor });
   const dialog = plan?.dialog ?? true;
   // D&D5e normally starts follow-up rolls without awaiting them. Keep explicit control of
   // the first attack and leave damage, saves and effect application on the native card.
@@ -131,9 +150,14 @@ export async function useActivity(command: Use, valid = () => true): Promise<Dat
           ...(command.ammunitionId && { ammunition: command.ammunitionId })
         }, { configure: plan.attackDialog }, { rollMode: command.audience, data: { speaker, system: { origin: result.message.id } } });
         info.attackTotals = rolls?.map(r => r.total) ?? [];
-        info.attackRolls = rolls?.map(attackResult) ?? [];
+        const details = rolls?.map(attackResult) ?? [];
+        info.attackRolls = details;
         if (!rolls?.length) return { ...info, status: "used", attack: "not_confirmed" };
         info.attack = "rolled";
+        if (checks && targetUuids.length && details.some(r => !r.messageUuid || r.targets?.length !== targetUuids.length
+            || targetUuids.some(id => !r.targets?.some(target => target.tokenUuid === id)))) {
+          return { ...info, status: "unknown", message: "Attack rolled without verified target evidence. Inspect the native card before proceeding." };
+        }
         return { ...info, status: "used",
           followUp: "Verify the attack outcome, reactions and exact damage recipients on the linked card. Check HP before applying once." };
       }

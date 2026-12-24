@@ -15,7 +15,8 @@ function fixture() {
   const activity = { id: "fire", name: "Fire", type: "attack", canUse: true, labels: { toHit: "+4" },
     consumption: { targets: [] },
     async use(...args) { calls.push(["use", ...args]); return { message: { id: "m", uuid: "ChatMessage.m" } }; },
-    async rollAttack(...args) { calls.push(["attack", ...args]); return [{ total: 17 }]; } };
+    async rollAttack(...args) { calls.push(["attack", ...args]); return [{ total: 17,
+      parent: { uuid: "ChatMessage.attack", system: { evaluatedTargets: [{ token:"Scene.s.Token.b", ac:12, isMiss:false }] } } }]; } };
   const item = { uuid: "Scene.s.Token.a.Actor.x.Item.b", type: "weapon", name: "Bow",
     system: { properties: new Set(["amm"]), activities: { contents: [activity] }, attackModes: [{ value: "twoHanded" }],
       ammunitionOptions: [{ value: "arrow" }], uses: { value: 1, max: 2, spent: 1, recovery: [{ period: "lr" }] } } };
@@ -83,16 +84,17 @@ test("compiled MCP exposes a clone, exact selection, native attack and confirmed
     damage: { onSave: "none" }
   });
   const sheet = await call("inspect_actor", { subjectUuid: input.subjectUuid });
-  assert.equal(sheet.inventory[0].activities[0].save, undefined);
-  assert.deepEqual(sheet.inventory[0].activities[1].save, {
+  assert.equal(sheet.inventory[0].extensions.dnd5e.activities[0].save, undefined);
+  assert.deepEqual(sheet.inventory[0].extensions.dnd5e.activities[1].save, {
     abilities: ["dex"], dc: 14, dcCalculation: "spellcasting", dcAbility: "int", damageOnSuccess: "none"
   });
-  assert.equal(sheet.spellSlots.pact.value, 1);
-  assert.deepEqual(sheet.defenses.resistances.value, ["fire"]);
-  assert.equal(sheet.effects[0].duration.remaining, 2);
-  assert.equal(sheet.inventory[0].uses.recovery[0].period, "lr");
-  const result = await call("use_activity", { ...input, activityId: sheet.inventory[0].activities[0].id,
+  assert.equal(sheet.extensions.dnd5e.spellSlots.pact.value, 1);
+  assert.deepEqual(sheet.extensions.dnd5e.defenses.resistances.value, ["fire"]);
+  assert.equal(sheet.extensions.dnd5e.effects[0].duration.remaining, 2);
+  assert.equal(sheet.inventory[0].extensions.dnd5e.uses.recovery[0].period, "lr");
+  const { result, execution } = await call("use_activity", { ...input, activityId: sheet.inventory[0].extensions.dnd5e.activities[0].id,
     attackMode: "twoHanded", ammunitionId: "arrow" });
+  assert.equal(execution.status, "pending");
   assert.deepEqual(result.attackTotals, [17]);
   assert.equal(result.temporaryTargets, "restored");
   assert.equal([...targets][0].id, "c");
@@ -351,4 +353,45 @@ test("cancelling a multi-activity picker leaves no confirmed card or attack and 
   assert.deepEqual(calls, []);
   assert.equal(data.temporaryTargets, "restored");
   assert.deepEqual([...targets].map(t => t.id), ["c"]);
+});
+
+test("subject checks cannot execute, failed rechecks spend nothing, and native uncertainty never invites replay", async t => {
+  const {address,connect}=await startNative(t);
+  const client=await connect("eligibility");
+  await openGMTab(t,address);
+  const {calls,activity,input,targets,item}=fixture();
+  const caps=(await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
+  assert.ok(caps.adapter.itemOptions.properties.quantity);
+  const args={worldContext:caps.worldContext,operation:"dnd5e.use_activity",revision:1,input:{...input,activityId:activity.id}};
+  const invoke=()=>client.callTool({name:"invoke_system",arguments:args});
+  const check=()=>client.callTool({name:"query_system",arguments:{...args,eligibility:true}});
+  assert.equal((await check()).structuredContent.result.eligible,true);
+  const invalid=await client.callTool({name:"give_actor_item",arguments:{worldContext:caps.worldContext,
+    actorUuid:"Actor.x",itemUuid:item.uuid,overrides:{quantity:0,forbidden:true}}});
+  assert.equal(invalid.structuredContent.status,"not_started");
+  activity.canUse=false;
+  assert.equal((await check()).structuredContent.result.eligible,false);
+  assert.equal((await invoke()).structuredContent.execution.status,"not_started");
+  activity.canUse=true;
+  const attack=activity.rollAttack;
+  delete activity.rollAttack;
+  assert.equal((await check()).structuredContent.result.eligible,false);
+  assert.equal(calls.length,0);
+  assert.deepEqual([...targets].map(t=>t.id),["c"]);
+  activity.rollAttack=async()=>[];
+  const partial=(await invoke()).structuredContent;
+  assert.equal(partial.execution.status,"partial");
+  assert.deepEqual(partial.execution.completedSteps,["usage_card"]);
+  assert.equal(partial.execution.retrySafe,false);
+  activity.rollAttack=async()=>[{total:17}];
+  const noTargets=(await invoke()).structuredContent;
+  assert.equal(noTargets.execution.status,"unknown");
+  assert.deepEqual(noTargets.execution.completedSteps,["usage_card","attack"]);
+  activity.rollAttack=attack;
+  activity.use=async()=>{throw new Error("lost native acknowledgement")};
+  const unknown=(await invoke()).structuredContent;
+  assert.equal(unknown.delivery,"confirmed");
+  assert.equal(unknown.execution.status,"unknown");
+  assert.equal(unknown.execution.retrySafe,false);
+  assert.deepEqual([...targets].map(t=>t.id),["c"]);
 });

@@ -10,19 +10,21 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**Current goal — finish B.1 through B.5 and stop for GM review.** Foundry 14 only. No external distribution or CoC7 implementation. [Implementation and test record](system-adapters/milestone-b.md). Local Foundry only unless the GM explicitly authorizes hosted work. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
+**Stopped at B.5 for GM review.** See the [compatibility matrix, test evidence and client contract](system-adapters/compatibility.md). Foundry 14 only. No external distribution or CoC7 implementation. [Implementation and test record](system-adapters/milestone-b.md). Local Foundry only unless the GM explicitly authorizes hosted work. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
 
 - [x] **0. Establish the baseline.** Branch from `dev` at `0b5528e`. On Node 24, all 126 tests passed with no skips. The unmodified macOS companion checks passed in an isolated build. See the [baseline record](system-adapters/README.md#baseline-and-stop-point).
 - [x] **1. Study four systems.** Compare pinned D&D5e, CoC7, Alien Evolved and Dungeon Crawler Carl source with available rules and prior checks. Record the [capability matrix, profiles and remaining evidence gaps](system-adapters/study.md). No test world or player was accessed.
 - [x] **2. Propose the design.** Document peer adapters, compatibility, session binding, custom operations, skills, extraction boundaries and [acceptance scenarios](system-adapters/scenarios.md), including the fictional Bellkeepers test. No implementation or new live verification.
 - [x] **Design review.** Clean protocol/schema break. Preserve shared campaign directories, storage paths, flags and the existing Level 2 manual boundaries. Test both D&D editions and mixed content. Use agent-operated local clients.
 - [x] **A · 3–4.** Added protocol 3, per-session activation, core-only fallback, operation schemas and discovery. Exercised the Bellkeepers package in a separate build.
-- [x] **B · 5–7.** Extracted D&D5e and its guide. All 130 tests passed. The macOS companion checks passed and all 30 ZIP files matched. Tested the local module through MCP on Foundry 14.371 with D&D5e 6.1.2 in both editions, mixed equipment, separate GM/player views and manual linked follow-ups. No hosted work. Live 6.0.6 and desktop app refresh remain unverified. Review before C.
-- [ ] **B.1** Assess Foundry 14 and D&D 5e compatibility boundaries. Keep Foundry 13 out of scope.
-- [ ] **B.2** Replace the exact patch list with family policies and independent, non-mutating capability checks. Withhold uncertain writes.
-- [ ] **B.3** Maintain a disposable local GM/player test harness and a representative version matrix.
-- [ ] **B.4** Expose compatibility checks and a sanitized, copyable tester report through the companion and MCP.
-- [ ] **B.5** Separate system extensions, normalize operation outcomes, expose subject eligibility and test read-only guarantees. Stop for review.
+- [x] **B · 5–7.** Extracted D&D5e and its guide. All 130 tests passed. The macOS companion checks passed and all 30 ZIP files matched. Tested the local module through MCP on Foundry 14.371 with D&D5e 6.1.2 in both editions, mixed equipment, separate GM/player views and manual linked follow-ups. No hosted work. The [B.5 evidence](system-adapters/compatibility.md) supersedes these version limits.
+- [x] **B.1** Target generation 14 only. Set a common D&D5e floor of 14.367. Reviewed the 5.3, 6.0 and 6.1 families.
+- [x] **B.2** Replaced the patch allowlist with per-family support and independent runtime checks. Restricted activity use on 5.3 after observing missing target evidence. Unreviewed 6.x minors get inspection only from the adapter.
+- [x] **B.3** Added the disposable [local harness](../tests/live/watchtower.mjs). Passed eight packaged-module runs on Foundry 14.371, covering both edition defaults and mixed sources on 5.3.3, 6.0.6, 6.1.0 and 6.1.2.
+- [x] **B.4** Added a privacy-filtered report and a read-only refresh to the companion and MCP workflow. Verified CLI parity, decoding and isolated clipboard copy.
+- [x] **B.5** Protocol 4 separates namespaced interpretations, item overrides, subject eligibility and execution results. Verified unchanged state on read paths. All 139 regressions and macOS companion checks passed. All 30 ZIP entries matched. No hosted or external installation.
+- **Review before C.** Decide whether to accept the partial 5.3 scope and provisional 6.x policy. Live evidence covers one Foundry build. Other builds, desktop tool-list refresh, visual Help controls and clean install/upgrade paths remain unverified. Keep external distribution separate.
+
 - [ ] **C · 8–9.** After Milestone B.5 review, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
 - [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 

@@ -7,6 +7,8 @@ description: D&D 5e checks, saving throws, attacks, spell slots, damage, HP and 
 
 Use with the combat guide for D&D 5e. For offline advice use the supplied edition and facts. For live work check `describe_capabilities` and the adapter profile. Confirm the world uses `dnd5e`. Check each actor and item's `rules` as well as the world default. Mixed 2014 and 2024 content is possible. Ask about unresolved choices. Use only advertised operations with the current `worldContext`. Never automatically resolve a follow-up.
 
+Read sheet and roster data under `extensions.dnd5e`, including each inventory item's own extension. System operation replies have `delivery`, `execution` and `result`. The roll, card or HP data is under `result`. For an operation advertising eligibility, send its exact arguments to `query_system` with `eligibility: true` first when uncertain. A positive check reserves nothing. Check again after changes. Treat pending steps as manual. Reconcile partial and unknown outcomes before proceeding. On 5.3.x use Foundry itself for activities and linked damage cards.
+
 - Inspect D&D5e spell slots (including pact slots), preparation, uses, recovery, defenses, concentration, effects and inventory activities before acting. Request `detail` of `system`, `effects` or `item` with its owned `itemUuid` for more. Join large JSON fragments using `nextOffset` as the next `offset`. Keep GM-only data private.
 - For an authorized D&D5e check or save, use the requested actor or token, `kind` and a supported `key` from its sheet.
 

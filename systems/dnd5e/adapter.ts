@@ -3,15 +3,16 @@ import type { Doc } from "../../module/documents.js";
 import type { Adapter } from "../../module/adapters.js";
 import type { Data } from "../../shared/systems.js";
 import { contract, type Command } from "./contract.js";
-import { bindAttackDamage, useActivity } from "./activity.js";
+import { bindAttackDamage, prepareActivity, useActivity } from "./activity.js";
 import { combatDetails, inventoryItem, type SheetActor, type SheetItem as Item } from "./sheet.js";
 
 declare const game: { system: {id:string}; settings?: { get(scope:string,key:string): unknown } };
 declare const Hooks: { on(name:string, fn:typeof bindAttackDamage): number; off(name:string, id:number): void };
 declare const CONFIG: {
-  DND5E: { spellcasting: Data; damageTypes: Data; healingTypes: Data };
+  ChatMessage: { documentClass: { prototype: { getAssociatedRolls?: unknown; getOriginatingMessage?: unknown } } };
+  DND5E: { activityTypes: { attack: { documentClass: { prototype: { rollAttack?: unknown } } }; save: unknown }; spellcasting: Data; damageTypes: Data; healingTypes: Data };
   Actor: { documentClass: { prototype: Actor & BattleActor } };
-  Item: { documentClass: { prototype: Item } };
+  Item: { documentClass: { prototype: Item; schema: { getField: unknown } } };
 };
 interface List<T> { contents: T[] }
 interface Rolled { formula: string; total: number }
@@ -27,14 +28,14 @@ interface BattleActor extends Doc {
   concentration?: { items: Set<Doc>; effects: Set<Doc> };
   applyDamage(damage: { value: number; type: string; properties: Set<string> }[]): Promise<unknown>;
 }
-function hp(actor: BattleActor | null) {
+function hpValue(actor: Pick<BattleActor, "system"> | null) {
   const h = actor?.system.attributes?.hp;
   return h ? { value: h.value, max: h.max, temp: h.temp ?? 0 } : null;
 }
-function sheet(subjectUuid: string, actor = actorFor(subjectUuid) as unknown as Actor) {
+function sheet(actor: Actor) {
   const attributes = actor.system.attributes;
   const hp = attributes?.hp;
-  return { subjectUuid, actorUuid: actor.uuid, name: actor.name, type: actor.type, inventory: actor.items.contents.map(i => inventoryItem(i, true)),
+  return {
     rules: actor.system.source?.rules ?? null, ...combatDetails(actor), hp: hp ? { value: hp.value, max: hp.max, temp: hp.temp ?? 0 } : null,
       senses: attributes?.senses ? { ranges: attributes.senses.ranges ?? {}, units: attributes.senses.units ?? null,
         special: attributes.senses.special ?? "" } : null,
@@ -47,9 +48,9 @@ function sheet(subjectUuid: string, actor = actorFor(subjectUuid) as unknown as 
       ac: attributes?.ac?.value ?? null, abilities: Object.keys(actor.system.abilities ?? {}), skills: Object.keys(actor.system.skills ?? {}) };
 }
 
-async function execute(command: Command, valid: () => boolean) {
+async function execute(command: Command, valid: () => boolean, checks: string[]) {
   switch (command.action) {
-    case "use_activity": return exclusive("canvas-activity", async () => ({ data: await useActivity(command, valid) }));
+    case "use_activity": return exclusive("canvas-activity", async () => ({ data: await useActivity(command, valid, checks) }));
     case "set_actor_hp": {
       const actor = actorFor(command.subjectUuid) as unknown as Actor;
       return exclusive(actor.uuid, async () => {
@@ -57,7 +58,7 @@ async function execute(command: Command, valid: () => boolean) {
         if (!hp || hp.value !== command.expectedHP) throw new Error("HP unavailable or changed. Inspect the subject first.");
         if (command.hp > hp.max) throw new Error("HP exceeds the subject’s current maximum.");
         if (hp.value !== command.hp) await actor.update({ "system.attributes.hp.value": command.hp });
-        const saved = sheet(command.subjectUuid);
+        const saved = { subjectUuid: command.subjectUuid, actorUuid: actor.uuid, hp: hpValue(actor) };
         if (saved.hp?.value !== command.hp) throw new Error("Foundry did not confirm the requested HP.");
         return { data: saved };
       });
@@ -67,10 +68,10 @@ async function execute(command: Command, valid: () => boolean) {
       if (![CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes].some(types => Object.hasOwn(types, command.type))) throw new Error("Unknown D&D5e damage or healing type.");
       const actor = actorFor(command.subjectUuid) as unknown as BattleActor;
       return exclusive(actor.uuid, async () => {
-        const before = hp(actor);
+        const before = hpValue(actor);
         if (!before) throw new Error("This actor has no HP.");
         await actor.applyDamage([{ value: command.amount, type: command.type, properties: new Set(command.properties) }]);
-        return { data: { subjectUuid: command.subjectUuid, before, after: hp(actorFor(command.subjectUuid) as unknown as BattleActor) } };
+        return { data: { subjectUuid: command.subjectUuid, before, after: hpValue(actorFor(command.subjectUuid) as unknown as BattleActor) } };
       });
     }
     case "roll_actor_check": {
@@ -98,25 +99,33 @@ export const adapter: Adapter = {
     const rules = game.settings?.get("dnd5e", "rulesVersion");
     return { rulesVersion: rules ?? null, edition: rules === "legacy" ? "2014" : rules === "modern" ? "2024" : null };
   },
-  available(op) {
-    const actor = CONFIG.Actor.documentClass.prototype;
-    switch (op.tool) {
-      case "use_activity": return !!CONFIG.DND5E.spellcasting && typeof CONFIG.Item.documentClass.prototype.use === "function";
-      case "roll_actor_check": return [actor.rollSkill, actor.rollAbilityCheck, actor.rollSavingThrow].every(f => typeof f === "function");
-      case "apply_actor_damage": return !!CONFIG.DND5E.damageTypes && !!CONFIG.DND5E.healingTypes && typeof actor.applyDamage === "function";
-      case "set_actor_hp": return typeof actor.update === "function";
-      default: return false;
+  probes: {
+    ability: () => typeof CONFIG.Actor.documentClass.prototype.rollAbilityCheck === "function",
+    skill: () => typeof CONFIG.Actor.documentClass.prototype.rollSkill === "function",
+    save: () => typeof CONFIG.Actor.documentClass.prototype.rollSavingThrow === "function",
+    hp: () => typeof CONFIG.Actor.documentClass.prototype.update === "function",
+    damage: () => !!CONFIG.DND5E.damageTypes && !!CONFIG.DND5E.healingTypes &&
+      typeof CONFIG.Actor.documentClass.prototype.applyDamage === "function",
+    activity: () => typeof CONFIG.Item.documentClass.prototype.use === "function",
+    item_overrides: () => typeof CONFIG.Item.documentClass.schema.getField === "function",
+    spell_slots: () => !!CONFIG.DND5E.spellcasting,
+    structured_saves: () => !!CONFIG.DND5E.activityTypes.save,
+    attack_details: () => typeof CONFIG.DND5E.activityTypes.attack.documentClass.prototype.rollAttack === "function",
+    linked_damage: () => {
+      const p = CONFIG.ChatMessage.documentClass.prototype;
+      return typeof p.getAssociatedRolls === "function" && typeof p.getOriginatingMessage === "function";
     }
   },
-  start(dispose) {
+  start(dispose, checks) {
+    if (!["activity", "attack_details", "linked_damage"].every(key => checks.includes(key))) return;
     const hook = Hooks.on("preCreateChatMessage", bindAttackDamage);
     dispose(() => Hooks.off("preCreateChatMessage", hook));
   },
-  actor: (uuid, actor) => sheet(uuid, actor as Actor),
-  inventory: item => inventoryItem(item as Item),
+  actor: (_, actor) => sheet(actor as Actor),
+  inventory: item => inventoryItem(item as Item, true),
   participant(doc) {
     const actor = doc as BattleActor | null;
-    return { hp: hp(actor), concentrating: !!actor?.concentration?.effects.size,
+    return { hp: hpValue(actor), concentrating: !!actor?.concentration?.effects.size,
       concentrationItems: [...actor?.concentration?.items ?? []].map(d => d.name) };
   },
   encounter: () => ({ damageTypes: Object.keys(CONFIG.DND5E?.damageTypes ?? {}), healingTypes: Object.keys(CONFIG.DND5E?.healingTypes ?? {}) }),
@@ -139,7 +148,33 @@ export const adapter: Adapter = {
       system.equipped = command.equipped;
     }
   },
-  async run(op, input, valid) {
-    return (await execute({ ...input, action: op.tool } as Command, valid)).data;
+  check(op, input, checks) {
+    const cmd = { ...input, action: op.tool } as Command;
+    const actor = actorFor(cmd.subjectUuid) as unknown as Actor & BattleActor;
+    switch (cmd.action) {
+      case "use_activity": prepareActivity(cmd, checks); break;
+      case "set_actor_hp": {
+        const hp = hpValue(actor);
+        if (!hp || !Number.isFinite(hp.max) || hp.value !== cmd.expectedHP || typeof actor.update !== "function")
+          throw new Error("HP unavailable or changed. Inspect the subject first.");
+        if (cmd.hp > hp.max) throw new Error("HP exceeds the subject’s current maximum.");
+        break;
+      }
+      case "apply_actor_damage":
+        if (!Number.isFinite(hpValue(actor)?.value) || typeof actor.applyDamage !== "function") throw new Error("Native damage unavailable for this subject.");
+        if (![CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes].some(types => Object.hasOwn(types, cmd.type))) throw new Error("Unknown D&D5e damage or healing type.");
+        break;
+      case "roll_actor_check": {
+        const skill = cmd.kind === "skill";
+        const method = skill ? actor.rollSkill : cmd.kind === "save" ? actor.rollSavingThrow : actor.rollAbilityCheck;
+        if (typeof method !== "function" || !Object.hasOwn((skill ? actor.system.skills : actor.system.abilities) ?? {}, cmd.key))
+          throw new Error("Unknown or unavailable check for this actor.");
+        if (cmd.audience) recipients(cmd.audience);
+        break;
+      }
+    }
+  },
+  async run(op, input, valid, checks) {
+    return (await execute({ ...input, action: op.tool } as Command, valid, checks)).data;
   }
 };

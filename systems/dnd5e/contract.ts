@@ -1,5 +1,6 @@
+import { compatibility, checks, restrictions } from "./compatibility.js";
 import { z } from "zod";
-import type { Contract } from "../../shared/systems.js";
+import type { Contract, Progress } from "../../shared/systems.js";
 
 const uuid = z.string().min(1);
 const actor = { subjectUuid: uuid.describe("World Actor UUID or scene Token UUID. A token selects its own effective actor.") };
@@ -30,26 +31,41 @@ export const damageInput = z.strictObject({
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 1, version: "1.0.0", guide: "dnd5e",
-  features: ["structured_saves", "attack_details"],
-  supports: (version, foundry) => /^14\./.test(foundry) && ["6.0.6", "6.1.2"].includes(version),
+  id: "dnd5e", api: 1, version: "1.1.0", guide: "dnd5e",
+  compatibility, checks, restrictions,
+  tested: "Foundry 14.371 with D&D5e 5.3.3 (partial), 6.0.6, 6.1.0 and 6.1.2",
+  profileLabel: profile => profile.edition === "2014" ? "2014 rules" : profile.edition === "2024" ? "2024 rules" : "Unknown rules setting",
+  features: ["structured_saves", "attack_details", "linked_damage"],
+  itemCapability: "item_overrides",
+  itemOptions: z.strictObject({ quantity: z.number().int().positive().optional(), equipped: z.boolean().optional() }),
   operations: [
-    { id: "dnd5e.use_activity", tool: "use_activity", revision: 1, input: activityInput,
-      readOnly: false, interactive: true, audience: "self by default, temporary targets broadcast",
+    { id: "dnd5e.use_activity", tool: "use_activity", requiresAny: ["activity"], revision: 1, input: activityInput,
+      readOnly: false, eligibility: true, interactive: true, audience: "self by default, temporary targets broadcast",
       description: "Use a D&D5e weapon, spell or consumable with GM authority. May spend resources. Inspect first. Check range and situational advantage or disadvantage before attacking. Supply activityId or use the dialog. Temporary targeting broadcasts. Audience covers the usage card and supported attack. Check attackRolls for actual mode, d20, critical, fumble and targets. Verify damage recipients on the linked card. Never repeat an unconfirmed use.",
-      output: z.looseObject({ status: z.enum(["used", "unknown"]) }) },
-    { id: "dnd5e.set_actor_hp", tool: "set_actor_hp", revision: 1, input: hpInput,
-      readOnly: false, audience: "visible on sheet",
+      progress(result: Record<string, unknown>): Progress {
+        const usage = result.status === "used";
+        const steps = usage || result.messageUuid ? ["usage_card"] : [];
+        if (result.attack === "rolled") steps.push("attack");
+        return { status: !usage ? "unknown" : result.attack === "not_confirmed" ? "partial" : "pending",
+          completedSteps: steps, remainingSteps: [!usage ? "Inspect chat and resources before any retry."
+            : result.attack === "not_confirmed" ? "Check the card for an attack before continuing."
+            : "Review the native card for any remaining rolls, damage and effects."] };
+      },
+      output: z.looseObject({ status: z.enum(["used", "unknown"]), subjectUuid: uuid, itemUuid: uuid,
+        attack: z.enum(["rolled", "not_confirmed"]).optional(), messageUuid: uuid.optional(), targetUuids: z.array(uuid) }) },
+    { id: "dnd5e.set_actor_hp", tool: "set_actor_hp", requiresAny: ["hp"], revision: 1, input: hpInput,
+      readOnly: false, eligibility: true, audience: "visible on sheet",
       description: "Set current D&D5e HP on a world actor or the effective actor of a token. Supply the last observed HP.",
-      output: z.looseObject({ actorUuid: uuid, hp: z.looseObject({ value: z.number() }) }) },
-    { id: "dnd5e.roll_actor_check", tool: "roll_actor_check", revision: 1, input: checkInput,
-      readOnly: false, audience: "MCP unless explicitly shared",
+      output: z.strictObject({ subjectUuid: uuid, actorUuid: uuid, hp: hitPoints }) },
+    { id: "dnd5e.roll_actor_check", tool: "roll_actor_check", requiresAny: ["ability","skill","save"], revision: 1, input: checkInput,
+      capabilityFor: (input: Record<string, unknown>) => String(input.kind),
+      readOnly: false, eligibility: true, audience: "MCP unless explicitly shared",
       description: "Roll a D&D5e check or save immediately for an actor or token. This does not prompt the player. Follow the combat guide for audience and player authorization. Omit audience to keep the result in MCP.",
       output: z.looseObject({ rolls: z.array(z.object({ formula: z.string(), total: z.number() })) }) },
-    { id: "dnd5e.apply_actor_damage", tool: "apply_actor_damage", revision: 1, input: damageInput,
-      readOnly: false, audience: "visible on sheet",
+    { id: "dnd5e.apply_actor_damage", tool: "apply_actor_damage", requiresAny: ["damage"], revision: 1, input: damageInput,
+      readOnly: false, eligibility: true, audience: "visible on sheet",
       description: "Apply typed D&D5e damage or healing to a token or world actor using system rules. Returns before and after hit points.",
-      output: z.looseObject({ subjectUuid: uuid, before: hitPoints, after: hitPoints.nullable() }) },
+      output: z.strictObject({ subjectUuid: uuid, before: hitPoints, after: hitPoints }) },
   ] as const
 } satisfies Contract;
 export type Command = { [O in typeof contract.operations[number] as O["tool"]]:

@@ -1,5 +1,7 @@
 # Milestone B review
 
+Historical protocol 3 baseline. See [B.1–B.5](compatibility.md) for the current protocol, support matrix, contracts and tests.
+
 [Architecture](README.md) · [Acceptance scenarios](scenarios.md) · [Roadmap](../roadmap.md#system-adapters)
 
 **Review point.** The development build selects D&D5e in a supported world and offers core functions elsewhere. Call of Cthulhu has no implementation. Review the D&D workflows and support boundaries before starting the Keeper Rulebook review and proof of concept.

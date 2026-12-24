@@ -8,9 +8,9 @@ export const sheetInput = z.strictObject({
   itemUuid: uuid.optional(), offset: z.number().int().nonnegative().optional().describe("Character offset for large detail JSON.")
 }).refine(i => !!i.subjectUuid !== !!i.name, "Supply one subjectUuid or exact actor name.")
   .refine(i => (i.detail === "item") === !!i.itemUuid && (!i.offset || !!i.detail), "Only item detail requires itemUuid. Offsets require detail.");
-export const giveItemInput = z.object({
+export const giveItemInput = z.strictObject({
   actorUuid: uuid, itemUuid: uuid.describe("Source world or compendium Item UUID."),
-  quantity: z.number().int().positive().optional(), equipped: z.boolean().optional()
+  overrides: z.record(z.string(), z.json()).optional().describe("Only fields from adapter.itemOptions in describe_capabilities.")
 });
 const placement = z.object({ actorUuid: uuid, x: z.number().int(), y: z.number().int(), name: z.string().trim().min(1).optional(),
   levelId: uuid.optional(), hidden: z.boolean().optional(), actorLink: z.boolean().optional() });

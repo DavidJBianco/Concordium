@@ -4,14 +4,15 @@ import assert from "node:assert/strict";
 export function nativeAPIs() {
   return {
     Actor: { documentClass: { prototype: { update() {}, rollSkill() {}, rollSavingThrow() {}, rollAbilityCheck() {}, applyDamage() {} } } },
-    Item: { documentClass: { prototype: { use() {} } } },
-    DND5E: { damageTypes: {}, healingTypes: {}, spellcasting: {} }
+    ChatMessage: { documentClass: { prototype: { getAssociatedRolls() {}, getOriginatingMessage() {} } } },
+    Item: { documentClass: { schema:{getField(){}}, prototype: { use() {} } } },
+    DND5E: { activityTypes: {save:{},attack:{documentClass:{prototype:{rollAttack(){}}}}}, damageTypes: {}, healingTypes: {}, spellcasting: {} }
   };
 }
 
 export function activateFixture() {
   globalThis.CONFIG = { ...globalThis.CONFIG, ...nativeAPIs() };
-  Object.assign(game, { user: { isGM: true }, version: "14.test" });
+  Object.assign(game, { user: { isGM: true }, version: "14.371" });
   globalThis.Hooks ??= { on() {}, off() {} };
   activate(probe());
 }

@@ -24,6 +24,7 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   client-config status|configure|remove chatgpt|claude
                                        Check or change this app's Concordium entry
   pair | forget                        Read a pending ID and code, or a saved ID, as JSON from stdin
+  compatibility                        Recheck the connected GM tab
   status | stop                        Inspect or stop this environment's server
   storage test-bucket|connect-bucket  Check or save S3-compatible settings from standard input
   storage match-uploads              Match only the paired world's new upload setting
@@ -69,7 +70,7 @@ async function main() {
     ["setup", ["root"]], ["stdio", [...startup, "target"]],
     ["client-config", [...startup, "target"]], ["companion-server", ["owner-pid", "origin", "port", "http"]], ["storage", []], ["workspace", []],
     ["settings", []], ["configure", ["origin", "http", "no-http"]],
-    ["pair", []], ["forget", []], ["status", []], ["stop", []]
+    ["pair", []], ["forget", []], ["status", []], ["compatibility", []], ["stop", []]
   ]);
   const flags = valid.get(command);
   if (!flags || Object.keys(values).some(k => !["profile", "environment", ...flags].includes(k)) ||
@@ -190,7 +191,7 @@ async function main() {
     } catch { throw new Error("Check the pairing request and six-digit code."); }
     return requestServer(await localEndpoint(), profile, { command, version: 1, environment, ...details });
   }
-  if (command === "status" || command === "stop")
+  if (command === "status" || command === "compatibility" || command === "stop")
     return requestServer(await localEndpoint(), profile, { command, version: 1, environment });
 
   const timeout = values["idle-timeout"];

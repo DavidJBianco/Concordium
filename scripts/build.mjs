@@ -27,7 +27,7 @@ for (const [layer, entry] of [["shared", "contract"], ["module", "adapter"]]) {
   });
   const contents = [
     ...imports,
-    'export { lookup } from "./dist/shared/systems.js";',
+    'export { lookup, permittedOperations, validateInput } from "./dist/shared/systems.js";',
     `export const installed = [${rows.join(",")}];`
   ].join("\n");
   await build({ stdin: { contents, resolveDir: process.cwd() },

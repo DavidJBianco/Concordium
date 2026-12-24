@@ -1,4 +1,4 @@
-import { currentAdapter, activeTools, activeFeatures, selection } from "./adapters.js";
+import { itemAdapter, activeTools, activeFeatures, selection } from "./adapters.js";
 import { editableAssets } from "./asset-fields.js";
 import { protocol, version, buildNumber, moduleVersion, features } from "./build-info.js";
 import type { DocumentType, WorldCommand } from "../shared/world.js";
@@ -147,7 +147,7 @@ function canObserve(handout: Handout, user: Player) {
 }
 function isWritable(type: DocumentType, path: string) {
   if (scopes[type].write.includes(path)) return true;
-  if (type === "Item" && Object.hasOwn(currentAdapter()?.itemFields ?? {}, path)) return true;
+  if (type === "Item" && Object.hasOwn(itemAdapter()?.itemFields ?? {}, path)) return true;
   if (type !== "Token" || !path.startsWith("detectionModes.")) return false;
   const [, mode, field, ...rest] = path.split(".");
   return !rest.length && Object.hasOwn(CONFIG.Canvas.detectionModes, mode) && ["enabled", "range"].includes(field);
@@ -157,7 +157,7 @@ function describe(type: DocumentType) {
   const schema = CONFIG[type].documentClass.schema;
   const modePaths = type === "Token" ? Object.keys(CONFIG.Canvas.detectionModes).flatMap(mode =>
     ["enabled", "range"].map(key => "detectionModes." + mode + "." + key)) : [];
-  const itemPaths = type === "Item" ? Object.keys(currentAdapter()?.itemFields ?? {}) : [];
+  const itemPaths = type === "Item" ? Object.keys(itemAdapter()?.itemFields ?? {}) : [];
   const fields = [...scope.write, ...modePaths, ...itemPaths, ...scope.read ?? []].map(path => {
     const field = schema.getField(path, { source: type === "RegionBehavior" ? { type: "teleportToken" } : {} });
     return { path, writable: isWritable(type, path), fieldType: field?.constructor.name, required: field?.required };
@@ -215,7 +215,7 @@ export function checkWrite(type: DocumentType, data: Data, existing?: Doc) {
     if (type === "Item" && key.startsWith("system.")) {
       const itemType = data.type ?? existing?.toObject().type;
       if (!CONFIG.Item.documentClass.schema.getField(key, { source: { type: itemType } })) throw new Error("Field unavailable on this item type: " + key);
-      currentAdapter()!.itemFields![key](value);
+      itemAdapter()!.itemFields![key](value);
     }
     if (type === "Region" && key === "shapes") {
       checkShapes(value);

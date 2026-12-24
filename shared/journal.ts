@@ -43,7 +43,7 @@ const journalResult = z.union([
 ]);
 export const bridgeReply = z.union([
   z.object({ id: z.string().uuid(), result: z.union([journalResult, z.object({ data: z.record(z.string(), z.unknown()) })]) }),
-  z.object({ id: z.string().uuid(), error: z.string() })
+  z.object({ id: z.string().uuid(), error: z.string(), notStarted: z.literal(true).optional() })
 ]);
 
 export type JournalResult = z.infer<typeof journalResult>;

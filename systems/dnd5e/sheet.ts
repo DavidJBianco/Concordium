@@ -94,7 +94,7 @@ function activityRange(item: SheetItem, activity: Activity) {
 
 export function inventoryItem(item: SheetItem, dnd = false) {
   const s = item.system;
-  return { uuid: item.uuid, name: item.name, type: item.type, rules: s.source?.rules ?? null, quantity: s.quantity ?? null, equipped: s.equipped ?? null,
+  return { rules: s.source?.rules ?? null, quantity: s.quantity ?? null, equipped: s.equipped ?? null,
     ...(dnd && { uses: uses(s.uses), properties: s.properties ? [...s.properties] : undefined,
       attackModes: options(s.attackModes), ammunition: options(s.ammunitionOptions),
       activities: s.activities?.contents.map(a => ({

@@ -1,6 +1,6 @@
 # System adapters • Milestones B.1–B.5
 
-**Current scope through B.5.** See the [compatibility and contract plan](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**B.5 review point.** See [compatibility decisions, runtime contracts and live evidence](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
 
 ## Agreed constraints
 
@@ -44,7 +44,7 @@ A GM switching worlds keeps the same client registration. Once the next GM tab c
 
 [TypeScript](../../tsconfig.json) builds four source roots. The [builder](../../scripts/build.mjs) discovers exact system directories and generates a registry for each side. A package provides `contract.ts`, `adapter.ts` and `guide.md`. [D&D5e](../../systems/dnd5e/contract.ts) is the sole production package. Imports are local and static. Registration has no Foundry side effects. Browser handlers share core module instances. The server bundles the guide and contract for [build identity and offline help](../../server/environment.ts). The [fictional package](../../tests/fixtures/bellkeepers/) enters a temporary checkout only.
 
-The builder checks directory names, contract identity, API, guide, operation namespace, revisions and duplicate bindings. The two registries include a fingerprint of the package sources. Protocol 3 carries the offer inside authenticated confirmation. A fingerprint disagreement disables the **whole package**, a conservative choice while both sides ship together. Per-operation probes can still produce partial support with a matching package. Never load code or schemas supplied by a world.
+The builder checks directory names, contract identity, API, guide, operation namespace, revisions and duplicate bindings. The two registries include a fingerprint of the package sources. Protocol 4 carries the Foundry version, per-capability probe results and offer inside authenticated confirmation. A fingerprint disagreement disables the **whole package**, a conservative choice while both sides ship together. Per-operation probes can still produce partial support with a matching package. Never load code or schemas supplied by a world.
 
 ## Session and activation
 
@@ -71,7 +71,7 @@ Offline help → authenticated GM → verify world and native versions → probe
 
 Build on [bridge session and game epoch](../../server/foundry-bridge.ts) and [module queue checks](../../module/bridge.ts). These protect requests already in flight. They cannot identify a stale plan first submitted after a switch. Reuse [asset review scoping](../../server/asset-tools.ts) where applicable. Keep authentication separate from context freshness.
 
-**Migration recommendation.** The current protocol is 2. Mandatory context checks change dispatch semantics. Plan a coordinated protocol increment and client schema update, with explicit mismatch errors and offline help for older installations. Avoid silently downgrading mutating calls. Keep current D&D tool names and result fields during migration where possible. Use stable discovery for caching clients. Never assume the same client can refresh its cached instructions.
+**Coordinated change.** Protocol 4 replaces protocol 3 on this branch. Install the matching module and companion together. Context, negotiated checks, namespaced fields and the operation envelope are mandatory for the new contract. No campaign migration is required. A protocol mismatch stops live work and leaves offline help available.
 
 ### One client across three worlds
 
@@ -84,12 +84,12 @@ Build on [bridge session and game epoch](../../server/foundry-bridge.ts) and [mo
 
 [Stdio](../../server/stdio.ts) binds the context to a client connection. [HTTP](../../server/index.ts) is stateless and uses the authenticated target scope. Clients sharing one HTTP credential and endpoint share a scope. A keyed digest binds the handle to a server instance, scope and live session counter. The counter advances on connection and game loss. The module independently checks the authenticated channel, game epoch, live identity, profile and active operations. A profile change blocks further dispatch and requires reconnecting. The opaque client handle never acts as a Foundry credential.
 
-## Milestone B baseline before the compatibility work
+## Implemented in the B.5 development build
 
-- Call `describe_capabilities` to obtain `worldContext`, system and Foundry versions, support, adapter API and version, profile, guide, actions and operations. `core_only` preserves generic functions. `partial` lists only successful operation probes. `compatible` indicates a declared pair of versions with successful probes. See the evidence record for what was exercised.
-- The existing named D&D tools appear only in a matching live session. Stdio updates its list on connection changes. HTTP builds a fresh list per request. `query_system` and `invoke_system` remain stable for cached clients. Both sides validate the input, access mode, revision and output. The D&D adapter contributes existing summary fields directly to preserve sheet and encounter workflows. A new adapter can define its own result shapes.
-- Keep all bundled guides discoverable for explicit offline advice. Use `get_skill` with the active guide ID for mechanics. Core help stays available regardless of the session.
-- Future examples below illustrate design options for C and later. They do not imply that CoC7, a general continuation store, automatic resolution or a universal eligibility API exists today.
+- Discovery returns the authenticated context and the intersection of system, build, probe and package support. [Compatibility](compatibility.md) distinguishes tested builds from reviewed families and restricted sessions. The report and its refresh are local. Guard a live request by its current context even when tool names are cached.
+- Keep actor, item and encounter identity in core. Place interpretations in `extensions[systemId]` on the relevant object. The adapter validates optional copy overrides and contributes supported document paths. No system can replace core identity with its own data.
+- Use `query_system` for an advertised read or an explicit eligibility check. That path never invokes the action being checked. `invoke_system` and named aliases share input validation, the subject check, execution and result validation. Each operation describes its own `result` schema. The server adds the common delivery and execution envelope.
+- The D&D 5e package supplies a guide, probes, subject checks, progress and handlers. Bellkeepers remains a test-only package. All bundled guides remain available for explicit offline advice. CoC7, persisted continuations and automatic resolution remain outside this build.
 
 ## Extensible operations
 
@@ -143,7 +143,7 @@ Keep transport delivery, native progress and the game result separate. A missed 
 | `partial` | Known completed and failed or unattempted steps | Enumerate them by recipient and document. Reconcile before proposing repairs. |
 | `unknown` | Dispatch occurred and any material outcome remains unconfirmed | Preserve known facts, inspect independently and never retry automatically. Unknown takes precedence over a clean failure or partial label. |
 
-Use short-lived opaque continuation references tied to context, operation revision, actor/token, originating card and observed revision, exact recipients, decision maker and audience. Consume once, including across concurrent clients. Check that the native state is still eligible and the player or GM made the decision. A missing card, changed roll, unexpected actor, unverified audience, expired context or ambiguous identity stops execution. After an interruption, a fresh inspection may identify an existing native step. Never rebuild a missing card or repeat a roll to obtain evidence. No durable workflow engine is proposed.
+For future multi-step adapters, consider short-lived opaque continuation references tied to context, operation revision, actor/token, originating card and observed revision, exact recipients, decision maker and audience. Consume once, including across concurrent clients. Check that the native state is still eligible and the player or GM made the decision. A missing card, changed roll, unexpected actor, unverified audience, expired context or ambiguous identity stops execution. After an interruption, a fresh inspection may identify an existing native step. Never rebuild a missing card or repeat a roll to obtain evidence. No durable workflow engine is proposed.
 
 For each step return intended and confirmed recipients separately, native document references, observed before/after values when available, pending human actions and limitations. A roll or chat message already sent is a side effect. Preserve a narrower requested audience even if the system defaults to public. When that cannot be guaranteed, guide the GM in Foundry. Apply the same rule to temporary targets and hidden tokens. Never promise atomic multi-document writes or a universal undo. Prefer verified native recovery. Undo recorded fields only when unchanged since review.
 
@@ -153,9 +153,10 @@ Record Foundry build, system ID and version, adapter implementation and API vers
 
 | State | Decision |
 | --- | --- |
-| Verified | Exact combination and operation tested through MCP with independent verification. Show coverage by action and audience. |
+| Verified | Exact combination exercised through MCP. Consult the [coverage table](compatibility.md) for actions, settings and audiences exercised. This label covers the tested scenarios only. |
 | Compatible | Within a declared, reviewed range, with matching schemas and successful non-mutating probes. Mark the untested combination. Allow writes only within an expressly supported write range. |
 | Partial | Some verified or compatible operations remain. Disable failing ones with reasons, including missing content, settings, authority or native API. |
+| Provisional | An unfamiliar release in a known family. Permit adapter inspection and core work. Withhold adapter writes, overrides and lifecycle hooks. |
 | Core only | No bundled match, unknown incompatible release, required probe failure or unusable adapter. Keep verified core functions. Never guess by label or substitute another system. |
 | Offline or bridge mismatch | No live operations. Preserve local help and permitted local work, explain how to reconnect or update. |
 

@@ -92,6 +92,20 @@ struct ConnectionStatus: Equatable {
     }
 
     private var statusFailed = false
+    func recheckCompatibility() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        failure = ""
+        message = ""
+        do {
+            status = try await cli.read(Status.self, "compatibility")
+            message = "Compatibility checks completed."
+        } catch {
+            status = nil
+            failure = "Could not verify the GM tab. Check the connection and retry."
+        }
+    }
     func refresh() async {
         if busy || polling { return }
         polling = true

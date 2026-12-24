@@ -35,7 +35,7 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   worldContext = await context(client);
   const active = (await client.listTools()).tools.map(t => t.name);
   for (const op of ["apply_actor_damage", "use_activity", "set_actor_hp", "roll_actor_check"]) assert.ok(active.includes(op));
-  const expected = { world: "test-world", foundryVersion: "14.test", journal: { uuid: entry.uuid, title: entry.name } };
+  const expected = { world: "test-world", foundryVersion: "14.371", journal: { uuid: entry.uuid, title: entry.name } };
   const replies = await Promise.all([readTitle(), readTitle()]);
   for (const reply of replies) assert.deepEqual(reply.structuredContent, expected);
   await loseGame();

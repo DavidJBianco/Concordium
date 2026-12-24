@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { lookup } from "../shared/systems.js";
 import { installed } from "../shared/installed.js";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { validateOrigin } from "./campaign-paths.js";
@@ -47,6 +48,12 @@ interface Runtime {
   workspace: CampaignWorkspace;
 }
 
+function operationFailure(outcome: "unknown" | "not_started", readOnly = false) {
+  return { status: outcome, delivery: outcome, execution: { status: outcome, completedSteps: [],
+    remainingSteps: [outcome === "unknown" ? "Inspect before retrying." : "Review the request."],
+    retrySafe: readOnly || outcome === "not_started" } };
+}
+
 async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownResult = false) {
   try {
     const session = bridge.session;
@@ -55,13 +62,21 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
     if (command.action === "describe_capabilities") {
       if (session !== bridge.session) throw new DeliveryError("Session changed. Refresh capabilities.", "not_started");
       const adapter = bridge.adapter;
-      result = { ...result, worldContext: bridge.context(), adapter: adapter ? {
+      result = { ...result, worldContext: bridge.context(), compatibilityReport: bridge.compatibilityReport, adapter: adapter ? {
         id: adapter.contract.id, api: adapter.contract.api, version: adapter.contract.version,
-        support: bridge.support,
+        support: bridge.support, tier: bridge.tier, checks: bridge.checks,
+        ...(bridge.itemOptions && { itemOptions: z.toJSONSchema(bridge.itemOptions, { io: "input" }) }),
         guide: adapter.contract.guide, profile: adapter.selection.profile,
-        operations: bridge.operations.map(({ input, output, ...op }) => ({ ...op,
+        operations: bridge.operations.map(({ input, output, progress, capabilityFor, ...op }) => ({ ...op,
           input: z.toJSONSchema(input, { io: "input" }), output: z.toJSONSchema(output) }))
       } : { support: bridge.support, reason: bridge.adapterReason, operations: [] } };
+    }
+    if (command.action === "system_operation") {
+      const op = lookup(bridge.operations, command);
+      const execution = (!command.eligibility && op.progress?.(result)) || {
+        status: "complete", completedSteps: [command.eligibility ? "eligibility" : op.id], remainingSteps: []
+      };
+      result = { delivery: "confirmed", execution: { ...execution, retrySafe: command.readOnly }, result };
     }
     if (command.action === "preview_scene_map") {
       const { image, ...metadata } = result;
@@ -75,7 +90,11 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
     }
     return { content: [{ type: "text" as const, text: JSON.stringify(result) }], structuredContent: result };
   } catch (error) {
-    return { isError: true, ...(error instanceof DeliveryError && { structuredContent: { status: error.outcome } }),
+    const outcome = error instanceof DeliveryError ? error.outcome : "unknown";
+    const failure = command.action === "system_operation"
+      ? operationFailure(outcome, command.readOnly)
+      : error instanceof DeliveryError ? { status: outcome } : undefined;
+    return { isError: true, ...(failure && { structuredContent: failure }),
       content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Foundry request failed." }] };
   }
 }
@@ -91,7 +110,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     guidance,
     ...bundle.skills.map(s => `- ${guideSummary(s)} ${s.uri}`),
     "For advice only, use built-in help and supplied details. Do not open the world, read campaign files or make changes. A campaign can already exist before a world does. For creating a world and importing material, read setup and content.",
-    "For authorized live work, call describe_capabilities first and confirm the world, system and available operations. Supply its worldContext on every live call. Refresh after a disconnect and recheck intent. Read the active adapter guide for game mechanics. Only use listed operations. Preserve exact targets and the GM’s audience. If a write is unconfirmed, report unknown and inspect before retrying.",
+    "For authorized live work, call describe_capabilities first and confirm the world, system and available operations. Supply its worldContext on every live call. Refresh after a disconnect and recheck intent. Read the active adapter guide for game mechanics. Look under extensions keyed by system ID. For system calls inspect delivery, execution.status and result separately. Only use listed operations. Preserve exact targets and the GM’s audience. If a write is unconfirmed, report unknown and inspect before retrying.",
     "If get_skill is unavailable, use resources/read with the corresponding URI instead.",
     "If a guide is unavailable, say so. Do not substitute a skill from a different installation.",
     campaignInstructions(scope?.campaign)
@@ -130,7 +149,8 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
         const { worldContext, ...input } = args;
         try { bridge.checkContext(worldContext); }
         catch (e) {
-          return { isError: true, structuredContent: { status: "not_started" },
+          const system = name === "query_system" || name === "invoke_system" || installed.some(c => c.operations.some(op => op.tool === name));
+          return { isError: true, structuredContent: system ? operationFailure("not_started") : { status: "not_started" },
             content: [{ type: "text", text: (e as Error).message }] };
         }
         return execute(input as z.output<S>, ctx);
@@ -156,10 +176,13 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
   if (onClose) onClose(bridge.observeCatalog(refreshAliases));
   for (const readOnly of [true, false]) {
     live(readOnly ? "query_system" : "invoke_system", {
-      description: (readOnly ? "Read" : "Perform") + " an advertised game operation. Use exactly the ID, revision and input schema in describe_capabilities.",
-      inputSchema: z.strictObject({ operation: z.string().min(1).max(120), revision: z.number().int().positive(), input: z.record(z.string(), z.json()) }),
+      description: (readOnly ? "Read an advertised operation or pass eligibility=true to check a supported write without performing it."
+        : "Perform an advertised operation. Inspect execution.status before using result. Never replay an unconfirmed write.")
+        + " Use the ID, revision and input schema in describe_capabilities.",
+      inputSchema: z.strictObject({ ...(readOnly && { eligibility: z.literal(true).optional() }), operation: z.string().min(1).max(120), revision: z.number().int().positive(), input: z.record(z.string(), z.json()) }),
       annotations: { readOnlyHint: readOnly, idempotentHint: false }
-    }, input => runTool({ action: "system_operation", ...input, readOnly }));
+    }, ({ operation, revision, input, eligibility }) => runTool({ action: "system_operation", operation, revision, input, readOnly,
+      ...(readOnly && eligibility === true && { eligibility: true as const }) }));
   }
   live("read_journal_title", {
     description: "Read the first world journal's title and UUID from the connected GM tab, with the world ID and Foundry version. An empty journal collection returns null.",
@@ -284,7 +307,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: selectionInput, annotations: { readOnlyHint: false, idempotentHint: true }
   }, input => runTool({ action: "set_token_selection", ...input }));
   live("inspect_actor", {
-    description: "Read a world actor by UUID or unique name, or a token’s effective sheet. Includes active system details when supported. Request system, effects or individual item detail for additional sheet data.",
+    description: "Read a world actor by UUID or unique name, or a token’s effective sheet. Actor and inventory details are in extensions keyed by the active system ID when supported. Request system, effects or individual item detail for additional sheet data.",
     inputSchema: sheetInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "inspect_actor", ...input }));
   live("give_actor_item", {
@@ -436,7 +459,7 @@ export async function serve(runtime: Runtime) {
     socket.once("close", () => sessions.delete(socket));
     socket.on("error", () => socket.destroy());
     const refuse = (error: string) => socket.end(JSON.stringify({ error }) + "\n");
-    void readControl(socket).then(raw => {
+    void readControl(socket).then(async raw => {
       const parsed = requestSchema.safeParse(raw);
       if (!parsed.success)
         return refuse("Unsupported local request.");
@@ -463,7 +486,11 @@ export async function serve(runtime: Runtime) {
           .catch(error => refuse(error instanceof Error && error.message.startsWith("Settings changed")
             ? "Settings changed. Review the current campaign." : "Cannot list this bucket. Test the saved connection."));
       }
-      if (request.command === "status") {
+      if (request.command === "status" || request.command === "compatibility") {
+        if (request.command === "compatibility") {
+          try { await activity.track(() => bridge.recheck()); }
+          catch { return refuse("Could not check the GM tab. Reconnect and try again."); }
+        }
         const address = httpServer.address();
         // A named target can suggest a folder even before storage matches. It
         // must never grant access or override the bridge's actual campaign.

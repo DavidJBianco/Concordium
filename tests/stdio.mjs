@@ -24,8 +24,9 @@ test("concurrent stdio sessions share the GM connection and close independently"
   });
   async function checkWorld(client) {
     const reply = await client.callTool({ name: "describe_capabilities", arguments: {} });
-    const {adapter, worldContext, ...world} = reply.structuredContent;
+    const {adapter, compatibilityReport, worldContext, ...world} = reply.structuredContent;
     assert.equal(adapter.support, "core_only");
+    assert.match(compatibilityReport,/core_only/);
     assert.ok(worldContext);
     assert.deepEqual(world, capabilities);
     return worldContext;

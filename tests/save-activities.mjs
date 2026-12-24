@@ -22,7 +22,7 @@ function actorWith(activities, type = "spell") {
 
 async function inspect() {
   const { data } = await handleSession({ action: "inspect_actor", name: "Test caster" });
-  return JSON.parse(JSON.stringify(data.inventory[0])).activities;
+  return JSON.parse(JSON.stringify(data.inventory[0])).extensions?.dnd5e?.activities;
 }
 
 function saveActivity(choices, calculation, value, onSave, ability) {

@@ -1,6 +1,8 @@
+import { z } from "zod";
+import { compatibilityReport } from "./compatibility.js";
 import { createHmac } from "node:crypto";
 import type { Contract, Selection } from "../shared/systems.js";
-import { lookup } from "../shared/systems.js";
+import { lookup, permittedOperations, validateInput } from "../shared/systems.js";
 import type { Channel } from "../shared/pairing-wire.js";
 import type { SharedLibrary } from "./storage-config.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -25,7 +27,15 @@ export class FoundryBridge {
   campaign?: string;
   private world?: string;
   systemVersion?: string;
+  peer?: { foundry?: string; moduleVersion?: string; system?: string };
   adapterReason?: string;
+  get compatibilityReport() { return compatibilityReport(this); }
+  async recheck() {
+    this.requireGame();
+    const session = this.session;
+    await this.dispatch({ action: "describe_capabilities" }, session);
+    if (session !== this.session || !this.gameConnected) throw new Error("GM tab changed.");
+  }
   private gameEpoch = 0;
   private offline = false;
   get gameConnected() { return this.socket?.readyState === WebSocket.OPEN && !this.offline; }
@@ -71,9 +81,27 @@ export class FoundryBridge {
   session = 0;
   private readonly secret = randomUUID();
   adapter?: { contract: Contract; selection: Selection };
+  get itemOptions() {
+    const c = this.adapter?.contract;
+    if (this.tier === "provisional" || (c?.itemCapability && !this.adapter?.selection.checks.includes(c.itemCapability))) return;
+    return c?.itemOptions;
+  }
   get operations() {
     const a = this.adapter;
-    return a?.contract.operations.filter(op => a.selection.operations.includes(op.id)) ?? [];
+    if (!a || !this.tier) return [];
+    return permittedOperations(a.contract, this.tier, a.selection.checks).filter(op => a.selection.operations.includes(op.id));
+  }
+  get tier() {
+    const a = this.adapter;
+    return a?.contract.compatibility(a.selection.version, a.selection.foundry);
+  }
+  get checks() {
+    const a = this.adapter;
+    const restrictions = a?.contract.restrictions?.(a.selection.version);
+    return Object.entries(a?.contract.checks ?? {}).map(([id, reason]) => {
+      const available = a!.selection.checks.includes(id);
+      return { id, available, ...(!available && { reason: restrictions?.[id] ?? reason }) };
+    });
   }
   private readonly catalogs = new Set<() => void>();
   observeCatalog(update: () => void) {
@@ -89,7 +117,9 @@ export class FoundryBridge {
   }
   get support() {
     if (!this.adapter) return "core_only";
-    return this.operations.length === this.adapter.contract.operations.length ? "compatible" : "partial";
+    if (this.tier === "provisional") return this.tier;
+    return this.operations.length === this.adapter.contract.operations.length && this.checks.every(c => c.available)
+      ? this.tier : "partial";
   }
   context() {
     this.requireGame();
@@ -117,7 +147,7 @@ export class FoundryBridge {
 
   connect(socket: WebSocket, origin: string, capabilities: readonly string[],
     channel: Pick<Channel, "send" | "read">, library: SharedLibrary, world: string, adapter?: FoundryBridge["adapter"],
-    systemVersion?: string, adapterReason?: string) {
+    systemVersion?: string, adapterReason?: string, peer?: FoundryBridge["peer"]) {
     socket.on("error", () => socket.terminate());
     if (this.socket) {
       socket.close(1008, "Another GM tab is connected.");
@@ -129,6 +159,7 @@ export class FoundryBridge {
     this.channel = channel;
     this.library = library;
     this.world = world;
+    this.peer = peer;
     this.adapter = adapter;
     this.systemVersion = systemVersion;
     this.adapterReason = adapterReason;
@@ -138,6 +169,7 @@ export class FoundryBridge {
     this.refreshCatalog();
     socket.on("close", () => {
       this.socket = undefined;
+      this.peer = undefined;
       this.adapter = undefined;
       this.systemVersion = this.adapterReason = undefined;
       this.library = this.channel = this.storageState = this.campaign = this.world = undefined;
@@ -167,7 +199,7 @@ export class FoundryBridge {
         }
         const reply = bridgeReply.parse(message);
         const call = this.pending.get(reply.id);
-        if ("error" in reply) call?.reject(new Error(reply.error));
+        if ("error" in reply) call?.reject(reply.notStarted ? new DeliveryError(reply.error, "not_started") : new Error(reply.error));
         else call?.resolve(reply.result);
       }).catch(() => socket.close(1002, "Invalid bridge response."));
     });
@@ -180,10 +212,12 @@ export class FoundryBridge {
         || (command.action === "asset_io" && (command.op === "folder" || (command.op === "finish" && !command.download)))))
       throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
+    if (command.action === "give_actor_item" && command.overrides !== undefined && !this.itemOptions?.safeParse(command.overrides).success)
+      throw new DeliveryError("Unsupported item overrides. Check adapter.itemOptions.", "not_started");
     if (command.action === "system_operation") {
       try {
         const op = lookup(this.operations, command);
-        command = { ...command, input: op.input.parse(command.input) };
+        command = { ...command, input: validateInput(op, command.input, this.adapter!.selection.checks) };
       } catch {
         throw new DeliveryError("Operation unavailable or input invalid. Check describe_capabilities.", "not_started");
       }
@@ -200,9 +234,14 @@ export class FoundryBridge {
       if (command.action === "describe_capabilities") return capabilities;
     }
     const result = await this.dispatch(command, session);
-    if (command.action === "system_operation" && (session !== this.session || !("data" in result)
-        || !lookup(this.operations, command).output.safeParse(result.data).success))
-      throw new DeliveryError("Unexpected operation result. Inspect before retrying.", "unknown");
+    if (command.action === "system_operation") {
+      if (session !== this.session || !("data" in result)) throw new DeliveryError("Session changed. Inspect before retrying.", "unknown");
+      const schema = command.eligibility ? z.discriminatedUnion("eligible", [
+        z.strictObject({ eligible: z.literal(true) }), z.strictObject({ eligible: z.literal(false), reason: z.string() })
+      ]) : lookup(this.operations, command).output;
+      if (!schema.safeParse(result.data).success)
+        throw new DeliveryError("Unexpected operation result. Inspect before retrying.", "unknown");
+    }
     return result;
   }
 
@@ -213,7 +252,7 @@ export class FoundryBridge {
     if (!channel || socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();
     const request = { ...command, id, ...(this.supports("game_status") && { gameEpoch: this.gameEpoch }) };
-    const interactive = (command.action === "system_operation" && lookup(this.operations, command).interactive) || (command.action === "invoke_action" && command.name === "combat.end");
+    const interactive = (command.action === "system_operation" && !command.eligibility && lookup(this.operations, command).interactive) || (command.action === "invoke_action" && command.name === "combat.end");
     const timeoutMs = interactive ? 300_000 : request.action.startsWith("asset_") ? 120_000 : ["clone_scene", "upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
     let timeout: NodeJS.Timeout | undefined;
     try {

@@ -1,4 +1,4 @@
-import { installed, lookup } from "./installed.js";
+import { installed, lookup, permittedOperations, validateInput } from "./installed.js";
 import type { Contract, Operation, Data, Selection, SystemCommand } from "../shared/systems.js";
 import type { SheetItem, SheetActor } from "./sheet.js";
 import type { Doc } from "./documents.js";
@@ -6,16 +6,18 @@ import type { Doc } from "./documents.js";
 export interface Adapter {
   contract: Contract;
   profile(): Data;
+  probes?: Record<string, () => boolean>;
   available?(op: Operation): boolean;
-  start?(dispose: (cleanup: () => void) => void): void;
+  start?(dispose: (cleanup: () => void) => void, checks: string[]): void;
   actor?(subject: string, actor: SheetActor): Data;
   inventory?(item: SheetItem): Data;
   participant?(actor: Doc | null): Data;
   encounter?(): Data;
   html?(field: string): boolean;
   itemFields?: Record<string, (value: unknown) => void>;
-  prepareItem?(system: Data, options: { quantity?: number; equipped?: boolean }): void;
-  run(op: Operation, input: Data, valid: () => boolean): Promise<Data>;
+  prepareItem?(system: Data, options: Data): void;
+  check?(op: Operation, input: Data, checks: string[]): void;
+  run(op: Operation, input: Data, valid: () => boolean, checks: string[]): Promise<Data>;
 }
 
 declare const game: { system: { id: string; version: string }; version: string; world: { id: string }; user: { id: string; isGM: boolean } };
@@ -39,11 +41,17 @@ export function probe(registry = installed): Selection | undefined {
   try {
     const { id, version } = game.system;
     const match = registry.find(a => a.contract.id === id);
-    if (!match || !match.contract.supports(version, game.version)) return;
-    const operations = match.contract.operations.filter(op => {
+    const tier = match?.contract.compatibility(version, game.version);
+    if (!match || !tier) return;
+    const restricted = match.contract.restrictions?.(version) ?? {};
+    const checks = Object.keys(match.contract.checks ?? {}).filter(key => {
+      if (Object.hasOwn(restricted, key)) return false;
+      try { return match.probes?.[key]?.() === true; } catch { return false; }
+    });
+    const operations = permittedOperations(match.contract, tier, checks).filter(op => {
       try { return match.available?.(op) ?? true; } catch { return false; }
     }).map(op => op.id);
-    return { id, version, foundry: game.version, fingerprint: match.fingerprint, profile: match.profile(), operations };
+    return { id, version, foundry: game.version, fingerprint: match.fingerprint, profile: match.profile(), checks, operations };
   } catch { return; }
 }
 export function activate(approved?: Selection, registry = installed) {
@@ -54,7 +62,8 @@ export function activate(approved?: Selection, registry = installed) {
   const match = registry.find(a => a.contract.id === approved.id);
   if (!match || !local || JSON.stringify(local) !== JSON.stringify(approved)) throw new Error("Game profile changed.");
   try {
-    match.start?.(cleanup => disposers.push(cleanup));
+    if (match.contract.compatibility(local.version, local.foundry) !== "provisional")
+      match.start?.(cleanup => disposers.push(cleanup), local.checks);
     current = match;
     active = local;
   } catch (error) {
@@ -67,7 +76,26 @@ export function validSession() {
 }
 export const currentAdapter = () => current;
 export const selection = () => active;
-export const activeFeatures = () => current?.contract.features ?? [];
+export function activeFeatures() {
+  if (!current || !active || current.contract.compatibility(active.version, active.foundry) === "provisional") return [];
+  return current.contract.features.filter(key => active?.checks.includes(key));
+}
+export function extensions(read: (adapter: Adapter) => Data | undefined) {
+  if (!current) return {};
+  const id = current.contract.id;
+  try {
+    const data = read(current);
+    return data && { extensions: { [id]: data } };
+  } catch {
+    return { extensionError: "Unable to interpret " + id + " fields. Inspect native data." };
+  }
+}
+export class NotStarted extends Error {}
+export function itemAdapter() {
+  const cap = current?.contract.itemCapability;
+  return active && current && current.contract.compatibility(active.version, active.foundry) !== "provisional"
+    && (!cap || active.checks.includes(cap)) ? current : undefined;
+}
 export const activeTools = () => current?.contract.operations.flatMap(op => op.tool && active?.operations.includes(op.id) ? [op.tool] : []) ?? [];
 export function lease() {
   const start = generation;
@@ -78,7 +106,19 @@ export async function invokeSystem(command: SystemCommand) {
     throw new Error("System operation unavailable. Check describe_capabilities.");
   const op = lookup(current.contract.operations, command);
   const valid = lease();
-  const result = await current.run(op, op.input.parse(command.input), valid);
+  const input = validateInput(op, command.input, active.checks);
+  if (op.eligibility) {
+    if (!current.check) throw new NotStarted("Eligibility check unavailable.");
+    try {
+      current.check(op, input, active.checks);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Subject unavailable.";
+      if (command.eligibility) return { data: { eligible: false, reason } };
+      throw new NotStarted(reason);
+    }
+    if (command.eligibility) return { data: { eligible: true } };
+  }
+  const result = await current.run(op, input, valid, active.checks);
   if (!valid() || !op.output.safeParse(result).success) throw new Error("Unknown system outcome. Inspect before retrying.");
   return { data: result };
 }

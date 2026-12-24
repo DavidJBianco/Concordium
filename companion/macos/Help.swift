@@ -62,6 +62,11 @@ struct HelpView: View {
         AboutButton()
     }
 
+    static func copyCompatibility(_ report: String, to board: NSPasteboard = .general) {
+        board.clearContents()
+        board.setString(report, forType: .string)
+    }
+
     static func openLog(in profile: String, open: (URL) -> Bool) -> String? {
         let log = URL(fileURLWithPath: profile).appendingPathComponent("server.log")
         let files = FileManager.default
@@ -93,6 +98,17 @@ struct HelpView: View {
                     Text("Adapter \(version) · \(bridge.adapterSupport ?? "unknown")")
                 } else if let reason = bridge.adapterReason {
                     FeedbackLabel(.warning, "Core only. " + reason)
+                }
+            }
+            if let report = bridge?.compatibilityReport {
+                DisclosureGroup("Compatibility report") {
+                    Text(report).font(.caption).textSelection(.enabled)
+                    HStack {
+                        Button("Run compatibility checks") { Task { await model.recheckCompatibility() } }
+                        Button("Copy report") {
+                            Self.copyCompatibility(report)
+                        }
+                    }.disabled(model.busy)
                 }
             }
             if let features = bridge?.features {

@@ -11,7 +11,7 @@ function op(name, fields, readOnly = false) {
 }
 export const contract = {
   id: "bellkeepers", version: "1.0.0", api: 1, features: [], guide: "bellkeepers",
-  supports: version => version === "one",
+  compatibility: version => version === "one" ? "compatible" : undefined,
   operations: [op("inspect", { keeper }, true), op("draw", change),
     op("offer", { ...choice, to: keeper }), op("accept", choice)]
 };
