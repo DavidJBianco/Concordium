@@ -9,6 +9,8 @@ Check `actions` and `core.checks` before changing initiative, conditions or turn
 
 For advice only, use built-in help without opening the game or files. For live work, start with `describe_capabilities`. Confirm world, system and supported actions. Pass the returned `worldContext` with live calls. Refresh after reconnecting. Keep answers short during play. Let Foundry apply its game mechanics. If unsupported, explain the limitation and offer a manual step or a specific edit for GM approval. Leave rules calculations to the GM and their AI.
 
+For an interrupted encounter setup or a change involving several dependent steps, use the `review` guide. Keep ordinary turns brief.
+
 ## Resolve the subject
 
 - Use `inspect_token_selection` to distinguish selected (controlled) tokens from targets on the GM canvas. Check scene, level, UUID and hidden state. Use `find_documents`, `read_document` and `inspect_encounter` for other creatures. For a repeated name use the single matching GM target if there is one. Ask when unclear.

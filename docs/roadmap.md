@@ -2,7 +2,7 @@
 
 **Parallel release work on dev — package the Apple Silicon companion** for a private 0.8.0 build. Start with installed resource discovery and a persistent profile, then bundle the runtime. Keep the system-adapter research separate. A [direct tester handoff](releases.md#direct-handoff-to-a-tester) can precede public hosting once licensing and installation checks are complete.
 
-**Next combat priority — protect successful defenders from ineligible effects.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) confirmed a manual safeguard. Resume the [five-guide selection check](desktop-checks.md#five-guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
+**Next combat priority — protect successful defenders from ineligible effects.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) confirmed a manual safeguard. Resume the [guide selection check](desktop-checks.md#guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
 
 Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap analysis](skill-gaps.md) for existing capabilities and missing operations, and the [acceptance scenarios](skill-gaps.md#recommended-implementation-order) for verification. The order below is recommended. Follow the GM's current priorities.
 
@@ -10,7 +10,9 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**B.7 showcase paused.** [Pre-play fixes and advancement research](system-adapters/showcase-checks.md) are ready for review. See the [local build record](system-adapters/showcase-build.md). See [adapter hardening](system-adapters/hardening.md). See the [compatibility matrix, test evidence and client contract](system-adapters/compatibility.md). Foundry 14 only. No external distribution or CoC7 implementation. [Implementation and test record](system-adapters/milestone-b.md). Local Foundry only unless the GM explicitly authorizes hosted work. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
+**B.8.3 complete. Stop for review before B.8.4.** See the [workflow design and reuse assessment](system-adapters/reviewed-workflows.md). The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
+
+[Architecture](system-adapters/README.md) · [Implementation](system-adapters/milestone-b.md) · [Compatibility](system-adapters/compatibility.md) · [Hardening](system-adapters/hardening.md) · [Local showcase](system-adapters/showcase-build.md) · [Pre-play fixes and research](system-adapters/showcase-checks.md)
 
 - [x] **0. Establish the baseline.** Branch from `dev` at `0b5528e`. On Node 24, all 126 tests passed with no skips. The unmodified macOS companion checks passed in an isolated build. See the [baseline record](system-adapters/README.md#baseline-and-stop-point).
 - [x] **1. Study four systems.** Compare pinned D&D5e, CoC7, Alien Evolved and Dungeon Crawler Carl source with available rules and prior checks. Record the [capability matrix, profiles and remaining evidence gaps](system-adapters/study.md). No test world or player was accessed.
@@ -39,7 +41,14 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] **B.7.2c · Core scene expectations.** Added GM-side visibility, sight and movement predictions. Deferred player-side code. [Verification](system-adapters/showcase-checks.md#verification) covers 157 passing tests, a core-only fixture, 32 matching ZIP files, packaged character and combat regressions and the opaque cell check against a separate local player. The matched copy is paused and closed.
 - [x] **B.7.2d · Advancement research only.** [Current native choices and proposed review template](system-adapters/showcase-checks.md#what-advancement-does-today). Review before any change to advancement. A shared implementation and automated choices remain unapproved.
 - [ ] **B.7 · Observed showcase and review.** Wait for the GM’s explicit start cue. Use the saved world at the paused inn, narrate verified outcomes, accommodate questions and hold the ending for acknowledgment. Debrief before reset. Evaluate reusable adventure packages and guided runs separately.
-- [ ] **C · 8–9.** After B.7 review, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
+- [x] **B.8.1 · Shared workflow.** Defined [intent, planning, review, execution and verification](system-adapters/reviewed-workflows.md), including delegated choices, protected values, audience, conflicts and uncertain effects.
+- [x] **B.8.2 · Reusable guidance.** Added the [Review guide](../skills/concordium-review/SKILL.md) to existing offline MCP discovery and provided [skill and developer templates](system-adapters/review-template.md). No additional tool.
+- [x] **B.8.3 · Reuse assessment.** [Mapped existing contracts and gaps](system-adapters/reviewed-workflows.md#b83-reuse-and-gaps). Keep protocol 5, adapter API 2 and existing writers. All 157 source tests, companion checks and explicit guide retrieval in both desktop coding runtimes passed. Automatic guide selection is still open.
+- **Stop after B.8.3 for GM review.** No character planning, goal comparison, new advancement automation or shared execution framework has been implemented. The observed showcase remains on its own explicit start cue.
+- [ ] **B.8.4 · D&D5e pilot, subject to approval.** Start with read-only character planning and verification against requested final values. Separate native decisions from automatic grants. See [acceptance cases](system-adapters/scenarios.md#b8-reviewed-workflows).
+- [ ] **B.8.5 · Independent core example.** Try a reviewed scene change without an adapter. Compare guarantees with the pilot before factoring common code.
+- [ ] **B.8.6 · Native advancement decision.** Evaluate supported automation, failure handling and version evidence. Require a separate decision before changing how native choices are made.
+- [ ] **C · 8–9.** When the GM approves moving on to CoC7, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
 - [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 
 ### Release preparation
@@ -65,7 +74,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] Replaced the idle detached server on the development computer. Verified the running app was the server’s parent and a fresh MCP session identified Treevers on Foundry 14.370, D&D5e 6.0.6 and module 0.7.3. No hosted code change was needed.
 - [ ] Check automatic reconnection in each desktop chat UI after restarting the companion. For clients that miss the connection, reopen the AI app after the companion reports **Server running**.
 
-### 1. Verify the five guides
+### 1. Verify guide selection
 
 - [x] Document the interview decisions and engineering gaps (`5683cb3`).
 - [x] Implement Setup, Content Management, Maps, Media & Handouts, Combat & Gameplay, and Storage, Backup & Recovery (`5c8987a`). Retire the session guide and defer local campaign reads until requested.
@@ -76,7 +85,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [ ] Test automatic selection in Claude Desktop's local Code mode.
 - [ ] Try representative Treevers-style requests using supplied or synthetic examples. Review [journal presentation](skill-decisions.md#presentation-during-play), private notes and handout visibility with the GM. Adjust guidance and retest missed or misleading cases.
 
-Record the prompt, observed guides, unexpected access and any manual prompting required in [desktop checks](desktop-checks.md#five-guide-selection-check). Keep the historical three-guide results separate. A scripted tool call verifies retrieval. Only an unprompted choice in a fresh conversation verifies automatic selection.
+Record the prompt, observed guides, unexpected access and any manual prompting required in [desktop checks](desktop-checks.md#guide-selection-check). Keep the historical three-guide results separate. A scripted tool call verifies retrieval. Only an unprompted choice in a fresh conversation verifies automatic selection.
 
 ### 2. Improve imports and content management
 

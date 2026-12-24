@@ -27,6 +27,8 @@ Use the [worked example](../../README.md#check-sight-and-movement) with a roster
 
 ## Proposed reusable review template
 
+The [B.8 design and reuse assessment](reviewed-workflows.md) and [templates](review-template.md) develop this initial proposal. The shared guide is available. The implementation of character planning and verification remains pending review.
+
 Document the pattern now. Extract a small shared helper only after a second workflow demonstrates the same requirements. [Document previews](../../module/update-preview.ts) already implement much of the lifecycle. [System operations](../../shared/systems.ts) already have eligibility, revisions, progress and pending decisions. A document edit can have a reversible field diff. Native advancement can have new choices, embedded documents and side effects. They should share safeguards without promising identical undo or atomicity.
 
 | Stage | Reusable responsibility | Supplied by the operation or adapter |

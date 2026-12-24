@@ -28,6 +28,10 @@ const skillFiles = [
     id: "storage", name: "concordium-storage/SKILL.md",
     description: "Manage campaign assets and the File Browser, connect S3, check GM keys, CORS and player access, migrate files, repair links, back up or restore assets and worlds."
   },
+  {
+    id: "review", name: "concordium-review/SKILL.md",
+    description: "Use alongside task guides to plan and review related changes, verify a requested outcome or reconcile an interrupted operation."
+  },
 ] as const;
 
 async function localFile(file: string) {

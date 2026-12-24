@@ -145,10 +145,11 @@ System replies separate `delivery`, `execution.status` and `result`. A confirmed
 
 ### Built-in Foundry guides
 
-Your AI app can read five core guides and the D&D supplement before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
+Your AI app can read six core guides and the D&D supplement before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
 
 | Guide | Use it for |
 | --- | --- |
+| **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
 | **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
@@ -156,7 +157,7 @@ Your AI app can read five core guides and the D&D supplement before you connect 
 | **D&D 5e** | Character setup and advancement, sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
 | **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
 
-Your AI app can use several guides together. The example above uses Setup and Content Management. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
+Your AI app can use several guides together. The example above uses Setup and Content Management. For a change involving several steps, try “Use Review and Content to plan these updates. Show me which entries conflict and how you would check them. Stop before applying anything.” Review is guidance for using existing tools. It does not create a saved plan or guarantee rollback. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
 
 The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Concordium cannot yet send character-specific native roll prompts.
 

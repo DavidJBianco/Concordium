@@ -7,6 +7,8 @@ description: Manage Foundry campaign files, uploads, duplicates, references, mov
 
 For advice only, use bundled help without reading files, connecting to services or running commands. For live work confirm the world with `describe_capabilities`. Use `asset_library` with `operation: "capabilities"` to check the provider, actual root, picker access, limits and deletion support. Keep the GM's local materials, the shared library and Foundry world data distinct. Never upload recordings or transcripts. Never fall back to another library when a shared connection fails.
 
+Use the `review` guide for dependent repairs or an interrupted transfer. Keep the specific backup, overwrite and removal requirements below.
+
 ## File changes
 
 - Follow existing organization. Offer an appropriate subdirectory for approval when needed. Use library-relative paths. Page through `asset_library` listings. Compare candidate files with `stat` hashes. Offer reuse or a separate copy for identical files under different names. Exclude known backups from ordinary suggestions. Do not infer identity or backup status from names alone.

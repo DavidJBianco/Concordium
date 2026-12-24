@@ -146,7 +146,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
   assert.equal(tool.annotations.openWorldHint, false);
   const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
   const { resources } = await client.listResources();
-  const guides = ["setup", "content", "delivery", "combat", "storage", "dnd5e"];
+  const guides = ["setup", "content", "delivery", "combat", "storage", "review", "dnd5e"];
   assert.deepEqual(tool.inputSchema.properties.skill.enum, guides);
   assert.deepEqual(resources.map(r => r.uri).sort(),
     guides.map(id => `concordium://skills/concordium-${id}/SKILL.md`).sort());
@@ -159,6 +159,13 @@ test("MCP instructions route to readable guides before a GM connects, without em
     assert.ok(instructions.includes(`${summary} ${uri}`));
     assert.ok(tool.description.includes(summary));
     const text = await readFile(skill === "dnd5e" ? "systems/dnd5e/guide.md" : path.join(checkout.directory, "skills", name), "utf8");
+    if (skill === "review") {
+      assert.deepEqual([...text.matchAll(/^## (Plan|Review|Apply|Verify)$/gm)].map(m => m[1]),
+        ["Plan", "Review", "Apply", "Verify"]);
+      for (const term of ["worldContext", "eligible: false", "execution.status", "pending", "unknown", "unverified"])
+        assert.ok(text.includes(term), term);
+      assert.doesNotMatch(text, /dnd5e|D&D|advance_character|configure_character|invoke_plan/i);
+    }
     if (skill === "combat") {
       for (const term of ["inspect_token_selection", "set_token_selection", "combat.end"]) assert.ok(text.includes(term));
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity|roll_actor_check/i);

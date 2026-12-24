@@ -7,6 +7,8 @@ description: Import, compare or revise campaign material in Foundry VTT. Use for
 
 For advice only, use supplied material and bundled help. For live work, confirm the world and system with `describe_capabilities`. Keep source files intact. The GM and their AI supply content, game statistics and creative choices. Leave gaps visible rather than filling them.
 
+For related edits, exclusions or an interrupted import, use the `review` guide with these content rules.
+
 ## Import and revise
 
 1. Identify the intended documents. Search `find_documents` by type and parent, follow pagination and inspect exact UUIDs. A matching name is a candidate. Use `list_compendiums` and `search_compendium` for requested sources. Ask only when a choice matters. Never select a base creature on the GM's behalf.

@@ -103,12 +103,13 @@ In the earlier resource-only test, both ChatGPT tabs read the correct guides. Cl
 
 Both ChatGPT desktop tabs used the same temporary TOML registration. The tester submitted the regular ChatGPT prompts manually. The server log confirmed the reads for both tabs. These results describe the tested desktop setup. Other versions and registration methods may behave differently.
 
-### Five-guide selection check
+### Guide selection check
 
 Use an isolated profile with no game connected. Use an empty folder for coding sessions. Run each prompt in a new conversation in ChatGPT, Codex, Claude Chat and Claude Code. Append “Advice only. Don't access my live game, local files or the web.” Record actual successful `get_skill` calls and resource reads separately. Check that no campaign or world tools were called. The following are expectations, not observed selections.
 
 | Prompt | Expected guides |
 | --- | --- |
+| How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `delivery`, `content` as needed |
 | I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
 | How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `content` |
@@ -133,7 +134,7 @@ Use Node.js 24 on a Mac with both desktop apps installed. Set `CHATGPT_CODEX` to
 
 The check builds the companion and runs setup, repeat setup and removal in a disposable home. It then configures both clients in a fresh home, compares their registrations with the copyable settings shown in **AI Apps** and runs both desktop runtimes against those files. They share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies scripted tool requests to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
 
-Both clients must return the same world, system and bridge protocol. Both coding runtimes read all five guides through `get_skill` and compare the results with the checkout. Codex also checks the MCP resources and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Closing the companion pipe stops the server with Codex still connected. Verify that a new stdio connection fails until the companion restarts its server on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
+Both clients must return the same world, system and bridge protocol. Both coding runtimes read all six core guides and the D&D5e supplement through `get_skill` and compare the results with the checkout. Codex also checks the MCP resources and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Closing the companion pipe stops the server with Codex still connected. Verify that a new stdio connection fails until the companion restarts its server on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
 
 ## Desktop walkthrough
 

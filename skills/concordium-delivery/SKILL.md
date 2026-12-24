@@ -7,6 +7,8 @@ description: Clone scenes, stage maps, images and audio in Foundry VTT, import D
 
 For advice only, leave the game and personal files untouched. Before live work use `describe_capabilities` and confirm the intended world. Separate staging from player delivery. Importing a file never authorizes a reveal, activation or playback.
 
+For a coordinated set of repairs or placement changes, use the `review` guide. Keep staging and delivery approvals separate.
+
 ## Stage approved files
 
 Match selected files to their intended library paths, scenes or documents. Follow existing conventions, offer subfolders only as needed and honor overrides. Check `asset_library` capabilities, list and stat before using `upload_campaign_asset` with an approved local path or GM file selection. Reuse verified paths when the GM agrees. A filename alone cannot establish equality. Use the returned reference. Never upload recordings, transcripts, excerpts or copies. Read `storage` for shared libraries, collisions, replacements or oversized files.

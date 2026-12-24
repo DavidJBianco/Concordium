@@ -12,6 +12,19 @@ Use the [one-attack rehearsal](demonstration.md) with two visible local clients 
 
 Use [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) as the entire handoff to a fresh assistant. Score authoring and play separately. The [character check](../../tests/live/characters.mjs) exercises the D&D tools in a disposable world. Do not seed a showcase run with its test data.
 
+## B.8 reviewed workflows
+
+**Through B.8.3.** Verify the [Review guide](../../skills/concordium-review/SKILL.md) is discoverable offline by tool and resource. Read the [templates](review-template.md) alongside existing session, eligibility, preview and recovery tests. A plan-only request ends before any mutation. A conflict after review preserves the GM’s change. A pending decision does not authorize replay. A completed write alone cannot prove a matched goal. See [checkpoint evidence](reviewed-workflows.md#checkpoint-evidence).
+
+**Future acceptance cases, pending review**
+
+| Stage | Exercise | Pass condition |
+| --- | --- | --- |
+| B.8.4 | In a disposable world, compare a requested final score of 18 with a base of 16 plus two separate increases of two. Also cover a matching score, a conditional grant and missing evidence. | Report the potential 20 before action when the increases are known. Distinguish mismatch, match and unverified after an independent read. Never write a correction or treat a predicted grant as saved evidence. |
+| B.8.4 | Change a prerequisite after inspection, introduce another native choice, then cancel or interrupt a separate build. | Identify stale assumptions, preserve prior steps and verify what actually saved. Planning and comparison alone cause no mutation or dialog. |
+| B.8.5 | With no active adapter, review selected wall and door edits. Exclude a field, change another after review, and check sight, movement and lock state. | Keep the exclusion and intervening edit, report affected dependencies and compare the saved state with intent. Distinguish predictions from an independent player observation. |
+| B.8.6 | Inspect native API support and release differences for a proposed choice. | Document the supported path and limits or retain the native prompt. Evaluation never authorizes a production automation change. |
+
 ## B.6 acceptance criteria
 
 Simulate missing dependencies, a provisional release and derived activities. Check that discovery, diagnostics, hooks and invocation agree. Delay and reject a subject check, switch worlds while it waits and assert no handler runs. Exercise a fictional adapter that constrains tracker actions. Check completion, manual decisions, cancellation and uncertain outcomes separately. Compare active module diagnostics with an allowlist. Run the shared local harness against the packaged build, including a second Foundry 14 build when available.

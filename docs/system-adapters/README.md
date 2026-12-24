@@ -1,6 +1,10 @@
-# System adapters • Milestones B.1–B.7
+# System adapters • Milestones B.1–B.8
 
-**B.7 showcase preparation.** See [The Bell at Broken Watchtower](bell-at-broken-watchtower.md). See the [demonstration design](demonstration.md). See [adapter hardening and verification](hardening.md) and the [B.5 compatibility baseline](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**B.8.3 review point.** Read the [workflow design and reuse assessment](reviewed-workflows.md) and [author templates](review-template.md) before deciding on the D&D5e pilot. The foundation, fictional test package and D&D5e adapter are implemented. CoC7 remains a proposal for C. Full cross-system testing follows in D.
+
+- [Roadmap](../roadmap.md#system-adapters) · [Four-system study](study.md) · [Acceptance scenarios](scenarios.md)
+- [Milestone B](milestone-b.md) · [Compatibility](compatibility.md) · [Hardening](hardening.md)
+- [Demonstration design](demonstration.md) · [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) · [Paused showcase](showcase-build.md)
 
 ## Agreed constraints
 
@@ -190,6 +194,14 @@ Reuse local test provisioning for a separate, operator-paced demonstration. A ga
 
 The observed checkpoint exposed a separate preparation need. The D&D adapter owns the typed sheet changes, native advancement manager and skill instructions. Shared Foundry operations still create the actor record, assign ownership, transfer equipment and place linked tokens. Native choices remain visible to the GM. See the [test record](demonstration.md#character-authoring) and [standalone build and play brief](bell-at-broken-watchtower.md).
 
-The [showcase checks and advancement review](showcase-checks.md) place scene predictions in Foundry core, partial interpretation diagnostics at the adapter boundary and forwarded activities in D&D5e. Player-side verification is deferred. The shared review template is a proposal. Advancement behavior is unchanged.
+The [showcase checks and advancement review](showcase-checks.md) place scene predictions in Foundry core, partial interpretation diagnostics at the adapter boundary and forwarded activities in D&D5e. Player-side verification is deferred. B.8 describes the shared review pattern. Advancement behavior is unchanged.
+
+## B.8 · Reviewed workflows
+
+Use [Plan, Review, Apply, Verify](reviewed-workflows.md) for work with dependencies, important choices or outcomes that need separate evidence. The [Review skill](../../skills/concordium-review/SKILL.md) guides the assistant. The [developer template](review-template.md) describes how to use existing operation and preview contracts. The GM module and adapter remain responsible for enforcement and native behavior. A successfully delivered operation can still leave the requested goal unresolved.
+
+B.8.3 stops at guidance, templates and the reuse assessment. Review the proposed read-only D&D5e pilot before B.8.4. Later stages test generality in core and evaluate native automation separately. The [acceptance cases](scenarios.md#b8-reviewed-workflows) are proposals.
+
+## Remaining gates
 
 Review the prepared adventure before an observed run. Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.

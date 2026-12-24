@@ -123,7 +123,7 @@ wire_api = "responses"
   assert.equal(world.world, "test-world");
   assert.equal(world.system, "dnd5e");
   assert.equal(world.bridgeProtocol, server.bridge.protocol);
-  const skills = ["setup", "content", "delivery", "combat", "storage", "dnd5e"];
+  const skills = ["setup", "content", "delivery", "combat", "storage", "review", "dnd5e"];
   for (const skill of skills) {
     const name = `concordium-${skill}/SKILL.md`;
     const resource = await chat.rpc("mcpServer/resource/read", {
