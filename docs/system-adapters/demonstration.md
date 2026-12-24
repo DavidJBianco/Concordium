@@ -12,6 +12,27 @@ The observer watches a short exchange at the Broken Watchtower. The operator run
 - Distinguish story, MCP operations and native GM steps. Describe outcomes only after confirmation. Stop on ambiguous evidence. Respect the audiences of both views and reserve private details for the observing GM.
 - Reset to a clean fixture and confirm repeatability. Stop for a joint decision on visibility, narration, interruption, pacing and reliability.
 
+## Run the checkpoint
+
+Use Node 24.24, the same local Foundry app, license, system and Playwright prerequisites as [the live tests](../../tests/live/harness.mjs), and a build with D&D5e activity use and linked damage available. Set `PLAYWRIGHT_PATH` and `CHROME_PATH` when Playwright and Chromium are installed outside their default locations.
+
+- `npm run demo:check` builds and runs one exchange headlessly, then creates a second clean world to verify reset. Set `DEMO_CHECK_VIEWS=1` to inspect the disposable game pages in `dist/b7-gm.png` and `dist/b7-player.png` after the attack.
+- `npm run demo:watchtower` builds and opens two independent windows. This prototype uses Swift and AppKit on macOS to position them. The operator controls the terminal. The observer watches, listens and interrupts without clicking in Foundry.
+
+Wait for the observer to confirm both views and voice. Point out the blue courier on the left and the orange shield on the right. Enter `target`. Compare the GM's targeting markers with the player’s view. Take a question and wait for a clear go-ahead before entering `fire`. Read the actual roll and explain the outcome. Cards are public to this disposable party. The GM can see the sentry's health bars.
+
+On a hit, `damage` rolls on the native linked card. Confirm the amount before `apply`. Explain temporary HP and any regular HP lost. On a miss, confirm no damage. Use `reset` to replace the world, verify the starting state, then `finish`. Every prompt holds for up to 15 minutes. Unrelated input never advances play. Use `quit` to stop. Closing input or timing out also tears down the temporary session. A stop cannot retract a write already sent.
+
+Voice is a separate conversation with the operator. The runner neither listens for commands nor generates speech. If the client cannot carry narration and tool use together, record that limit and review it with the observer.
+
+## Checkpoint record
+
+The 147-test suite, existing headless Watchtower scenario and `demo:check` passed locally on Foundry 14.371 and D&D5e 6.1.2. In the final unattended check, the courier rolled 16 for 22 against AC 10 and spent one of 12 arrows. A linked 5 piercing damage consumed 3 temporary HP and left the sentry at 10 of 12 HP. The original actor and courier were unchanged. A fresh world restored 12 arrows and 12 HP plus 3 temporary HP. The observed rehearsal rolls were hits. The miss branch still needs live evidence.
+
+Inspection of both game pages caught first-run dialogs blocking each view. The runner now dismisses them, opens chat and frames both tokens. Checked the public attack cards on both clients and health bars on the GM only. The visible run confirmed separate windows on the primary and left displays and held before targeting. The runner used a temporary module copy and companion profile. No deployment or hosted access.
+
+**Awaiting the observer.** Verify simultaneous views, audibility during tool use, the question and resume before the shot, pacing through the outcome and a visible reset. Decide together whether to continue to B.7.2.
+
 ## Beyond the checkpoint
 
 B.7.2 refines controls and timing. B.7.3 prepares a complete illustrated adventure. B.7.4 is a private rehearsal, B.7.5 the observed adventure and B.7.6 a debrief. Defer these until the checkpoint passes and the GM requests them.

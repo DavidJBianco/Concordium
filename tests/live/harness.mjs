@@ -102,18 +102,23 @@ async function launch(t, fixture) {
   return { origin: "http://127.0.0.1:" + port, version: system.version };
 }
 
-export async function runWorld(t, fixture, scenario) {
+export async function runWorld(t, fixture, scenario, { positionWindow } = {}) {
   const { origin, version } = await launch(t, fixture);
   const { address, connect } = await startNative(t, { origin });
   const client = await connect("adapter-test");
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined,
-    headless: true,
-    args: ["--enable-unsafe-swiftshader", "--disable-background-networking"],
+    headless: !positionWindow,
+    args: [
+      "--enable-unsafe-swiftshader",
+      "--disable-background-networking",
+      ...(positionWindow ? ["--mute-audio", "--disable-renderer-backgrounding"] : []),
+    ],
   });
   t.after(() => browser.close());
   async function join(role) {
-    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    const page = await browser.newPage({ viewport: positionWindow ? null : { width: 1400, height: 900 } });
+    if (positionWindow) await positionWindow(page, role === "Gamemaster");
     await page.route("**/*", (r) =>
       r
         .request()
