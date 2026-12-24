@@ -1,0 +1,168 @@
+# System adapters • design review
+
+**Phase 2 stops here.** This branch proposes a design. It ships no adapter, new tool, changed skill or protocol. Review the [four-system study and capability matrix](study.md) and the [acceptance scenarios](scenarios.md) alongside this proposal. See the [branch plan](../roadmap.md#system-adapters) for the implementation sequence.
+
+## Decision requested
+
+Keep one module, one companion, one local MCP server and one active GM world. Bundle peer adapters for **D&D 5e and Call of Cthulhu** first. Keep Alien and Dungeon Crawler Carl as design cases and real-world tests of core-only behavior. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
+
+A GM switching worlds keeps the same client registration. Once the next GM tab connects, a fresh capability read identifies the world, system, versions, available actions and limitations. A GM can use journals and maps even when Concordium has no rules expertise for that world.
+
+| Review question | Recommendation | Cost or alternative |
+| --- | --- | --- |
+| What stays common? | Document identity, permissions, native Foundry operations, review, transport and delivery status. Each adapter owns rule interpretation. | Duplicating a small amount of system logic is preferable to a universal character, attack or resource model. |
+| How do we add a new mechanic? | Bundled, namespaced operation descriptors with validated inputs, results, eligibility and guides. | New mechanics require a coordinated build of both halves. No runtime plugin loader. |
+| What should clients see? | A stable core, session-filtered tools for clients proven to refresh, and a stable catalog/invocation path for clients that cache. | A catalog adds a lookup. A stale client must still be safe even if it never refreshes. |
+| How much compatibility do we promise? | Exact tested combinations plus narrowly declared compatible paths with probes. Unsupported mutations stay unavailable. | A new game release may initially offer fewer operations. |
+| What happens after a world switch? | Require explicit session binding for live operations. Keep offline guides and permitted local files accessible. | Existing callers must learn to pass a context from discovery. This is an intentional contract change requiring migration tests. |
+
+### Why these decisions
+
+- **D&D** can spend a slot before an attack is confirmed. Track execution steps separately from the rules outcome.
+- **CoC7** can change the result on the same card. Bind a decision to a specific revision. Some skill lookups can create an Item.
+- **Alien** can create several combatants for one token. Keep combatant identities and preserve native order even in core-only mode.
+- **Carl** can represent shared progress with a GM screen Actor that the Create Actor dialog hides. Distinguish registration, world configuration, actual availability and subject eligibility.
+
+## Responsibilities and packaging
+
+| Location | Responsibilities |
+| --- | --- |
+| `shared/` | Stable command envelope, session and revision types, operation descriptor format, validation rules and result states. No list of every game's mechanics. |
+| `module/` | Read active GM/world identity, resolve exact Foundry documents, provide core handlers, register at most one adapter, validate again at execution, enforce authority, manage hooks and report evidence. |
+| `server/` | Negotiate each connection, serve locally bundled MCP schemas and skills, bind clients to sessions, validate requests and results, coordinate review and dispatch. |
+| `companion/` | Display world, system and adapter versions, support status and understandable reasons. No rules logic, system switch or second daemon. |
+| `skills/` | Five core guides for setup, content, delivery, play and storage. Keep targeting, PC authority, privacy, verification, generic rolls and encounter operation here. |
+| `systems/<id>/` | Manifest, shared schemas, server descriptions and recipes, module handlers/readers/hooks, supplemental skills and tests. Only this directory should need edits for a new mechanic within the supported contract. |
+
+`systems/<id>` is a source boundary. A build-time registry would compile module entries into the module ZIP and server entries into the local bundle. No companion-side object crosses into a browser by reference. The system manifest declares its exact Foundry system ID, adapter version, adapter API version, native version rules, operation/schema revisions, guide IDs and local entry points. Build checks reject duplicate IDs, reserved names, missing guides, incompatible schemas, server-only imports in the browser and references outside the approved bundle. Package only production entries. Keep the fictional fixture and test content out of both products.
+
+Today [TypeScript](../../tsconfig.json) includes three source roots, [the ZIP builder](../../scripts/build.mjs) selects top-level module sources, and [the server build identity](../../server/environment.ts#L53) covers top-level compiled files and a static guide list. Include new roots, generated registry, nested outputs, manifests and guides in build and identity checks. Compare a clean build with the ZIP and client bundle. A new adapter should be picked up from a reviewed manifest, with no edits to core switch statements. Never import a path, script, macro, tool schema or skill supplied by a world.
+
+## Session and activation
+
+```text
+Offline help → authenticated GM → verify world and native versions → probe locally
+                                                                     │
+                            core only ← no match or unsupported ─────┤
+                                                                     ↓
+                                               negotiate common operations
+                                                                     ↓
+                                                 active or partial support
+                                                                     │
+               disconnect, replacement, changed user or rules context ↓
+                         expire previous context → rediscover before dispatch
+```
+
+1. **Identify.** Use the existing [paired connection](../../server/negotiation.ts#L14) and single-responsive-tab protection. The authenticated GM module reports origin binding, world ID, GM identity, exact system ID and version, Foundry build and module version. Treat origin, world and GM as separate checks. Respect named targets and existing campaign scope. The adapter never launches a world or logs in.
+2. **Select.** Both halves perform exact, case-sensitive lookup (`CoC7` matters). Select a version implementation from the bundled registry. Probe without rolls, writes, imports, dialogs, broadcasts or changed settings. Probe errors disable affected capabilities. Install hooks once, after successful selection and negotiation. Never initialize inactive systems. Register a disposer for every hook or observer and undo partial activation on failure.
+3. **Negotiate.** Exchange adapter API, manifest identity and versioned operation schemas after authentication. Effective operations are the intersection of bundled server definitions, module handlers, compatible versions, world prerequisites and GM permissions. An unknown operation reported by one side stays unavailable. Schema disagreement disables that operation. Incompatible adapter APIs disable that adapter. Reject incompatible bridge protocols through the existing update path.
+4. **Bind.** Issue an opaque live context to the requesting MCP client through `describe_capabilities`. Bind it to the server instance, client/target scope, authenticated GM tab, world, system, game epoch and adapter generation. Require the caller to echo it on world-bound calls, including generic writes, live asset access, previews and continuations. A server silently attaching its latest context to a stale request would permit a wrong-world write. A matching document UUID proves nothing about its world.
+5. **Execute.** Check context on both sides, then re-resolve subject, ownership, available resources, settings, target list and reviewed values. Repeat checks after a dialog or wait before any further write Concordium controls. Global support never guarantees a given subject is eligible. If the native procedure itself controls the remaining steps, report that boundary and inspect uncertain outcomes.
+6. **Expire.** Stop new dispatch before replacing an adapter. Dispose hooks, observers and temporary references. Expire pending choices, history, previews, selection plans and cached capabilities. Clear world-specific guidance for future reads. Restore temporary canvas state only in the same valid session if it still matches what we set. Never apply restoration against a replacement world.
+7. **Reconnect.** Preserve MCP and offline help during an outage. Re-negotiate even with the same tab or same world name. Issue fresh contexts and reject old replies. A changed rules setting that changes the operation list also rotates the capability generation. Recheck rapidly changing values per call. A supported adapter failure can fall back to the independently verified core only after safe teardown. If session identity is uncertain, block live dispatch.
+
+Build on [bridge session and game epoch](../../server/foundry-bridge.ts#L80) and [module queue checks](../../module/bridge.ts#L444). These protect requests already in flight. They cannot identify a stale plan first submitted after a switch. Reuse [asset review scoping](../../server/asset-tools.ts#L88) where applicable. Keep authentication separate from context freshness.
+
+**Migration recommendation.** The current protocol is 2. Mandatory context checks change dispatch semantics. Plan a coordinated protocol increment and client schema update, with explicit mismatch errors and offline help for older installations. Avoid silently downgrading mutating calls. Keep current D&D tool names and result fields during migration where possible. Test old and new clients before adopting dynamic discovery. Never assume the same client can refresh its cached instructions.
+
+### One client across three worlds
+
+| Event | What the GM can do | What the server must reject |
+| --- | --- | --- |
+| Open a D&D world and inspect a token | Receive context A, read the D&D sheet and review an activity | A CoC7 operation or one aimed at a different registered target |
+| Load a CoC7 world on the same site | Receive context B, inspect an investigator and an existing check | A delayed D&D request carrying A, including a generic edit with an identical Actor UUID |
+| Load Alien with only the first two adapters bundled | Receive context C, work on a map or read a roster | Both previous contexts, all game-specific actions and misleading D&D fields |
+| Return to the first world | Receive context D and inspect what actually happened | Any attempt to resume A solely because the world ID matches |
+
+The [stdio relay](../../server/stdio.ts#L17) has a connection lifetime. Bind its context to that client connection. [HTTP is stateless](../../server/index.ts#L357). For HTTP return an expiring opaque handle that the companion resolves on every authenticated request against the endpoint scope, current registration and game generation. Keep the handle map on the shared server, outside a per-request MCP handler. Never rely on a persistent HTTP connection, a particular tool-list notification or a globally remembered “last client.” A shared bearer credential cannot establish distinct human identities. Sensitive decisions still require independently established authority. Keep a separate module-verified activation identifier on the bridge so no client handle becomes a Foundry credential.
+
+## Extensible operations
+
+Declare a small set of optional shared contracts for genuinely equivalent operations. Give each adapter its own namespace for everything else. Core defines how an operation is handled. It has no enum of all possible rule concepts.
+
+A descriptor includes:
+
+- A stable qualified ID and schema revision, GM-facing description, applicable subject roles, validated input and output schemas, guide references and an optional MCP binding.
+- Whether it reads, rolls, prompts, publishes or writes, including indirect effects. Declare allowed audiences, whether a native dialog is possible, timeout class, expected evidence and how to inspect interrupted work.
+- A pure compatibility and eligibility check, required document identities, dependency revisions and a list of affected resources to serialize locally. Lock overlapping operations in deterministic order. Other users can still edit in Foundry, so recheck observed values.
+- A module handler, optional system-specific inspection and continuation handlers, and tests. Default to private results, no replay and no unsupported writes. A descriptor cannot broaden GM authority or bypass core validation.
+
+For example, the following abbreviated **proposal** describes a mechanic the core need never recognize. These labels are illustrative, not shipped tools.
+
+```json
+{
+  "id": "CoC7.sanity.resolve",
+  "revision": 1,
+  "roles": ["investigator", "source"],
+  "effects": ["prompt", "roll", "chat", "actor_update"],
+  "inputSchema": "sanityRequest.v1",
+  "outputSchema": "sanityResult.v1",
+  "guide": "CoC7/sanity",
+  "replay": "never",
+  "requires": ["nativeSanityCard", "audienceControl", "outcomeReader"]
+}
+```
+
+The schema names refer to bundled validators. The request would carry an exact investigator UUID, source or reason, permitted loss expressions and explicit audience. The response would preserve rolled loss, applied loss, reason, card reference and any pending decision. If a trustworthy outcome reader is missing, the catalog explains the manual procedure. It must not claim automatic resolution. An adapter may add any typed result or subject role within the envelope. An operation requiring a new kind of authority or unverified side effect still warrants core design review.
+
+### Discovery, tools and skills
+
+- `describe_capabilities` distinguishes transport features from actual world operations, returns context, active profile, versions, support reasons, available actions and guide IDs. A second, subject-specific read can narrow these to eligible, blocked, unknown or manual and name missing prerequisites. For example, “Stress response unavailable for this synthetic” differs from “the world lacks the required table.”
+- Keep stable tools such as `inspect_actor` and `inspect_encounter`. Return identity, native inventory references, combatant UUIDs and order in the core. Put system interpretations under a versioned, namespaced extension. Scope detail reads to explicit requests and retain pagination. Missing, unsupported, zero, false and private are different results. Preserve historical D&D response aliases only in the D&D adapter until consumers migrate.
+- Use optional common contracts where units and semantics match. Keep independent checks separate from linked card decisions. Never coerce percentile grades to d20 totals, slots to HP, or valued conditions to booleans. Use native toggles only for applicable binary conditions. Offer direct initiative editing only where native ordering and constraints are understood.
+- Expose individual typed tools for the active profile when the client supports reliable updates. Advertise changes on switch and refresh resources. For clients caching schemas, use a stable read-only operation catalog and bounded invocation by exact advertised ID and revision. Validate the payload against the same bundled schema. Separate reads from effectful invocation for accurate tool hints. Never expose arbitrary API paths or client-supplied code. Start with the stable path until each desktop client passes a switch test.
+- Extend `get_skill` and resource discovery with namespaced supplements. Core play guides cover selection and player authority. D&D adds linked attacks, saves and tactical reactions. CoC7 adds percentile grades, push eligibility and Sanity. A generic map request loads neither. A system-specific request loads only its applicable supplements. Allow explicit, clearly labeled offline advice about any bundled game without changing activation. Previous chat text cannot be recalled, so every live call still enforces the current contract.
+- Prefer recipes. Giving a prepared Item and placing a token already compose. A separate native operation is warranted when identity, consumption or linked results must stay together. For example, inspect the investigator and original failed check, resolve a GM-approved push against that exact revision, then inspect the same message. A new independent dice roll cannot preserve that relationship. Never automate the push until a safe native route is established.
+
+**Smallest proposed MCP addition for cached clients.** Extend existing discovery with the effective operation list, descriptions, schemas and optional subject constraints. The existing `invoke_action` accepts only [five combat actions](../../shared/world.ts#L21). It cannot call a newly defined, typed procedure against an arbitrary subject. Add a stable read-only adapter query and a separate effectful adapter invocation only for operations without existing bindings. Both take context, operation ID, revision and a validated payload. The server and module look up the same operation locally and reject a write through the query path. For “What happened on Ruth's opposed check?”, the GM would inspect Ruth with `inspect_actor`, supply the exact card reference to a CoC7 result query and get one record per participant. This requires no new core tool per card type. If the card cannot be identified, ask the GM to select it. Never use the latest unrelated message.
+
+### Execution and recovery
+
+Keep transport delivery, native progress and the game result separate. A missed attack can be a successful operation. A visible usage card can coexist with unconfirmed damage.
+
+| Report | Required evidence | Next action |
+| --- | --- | --- |
+| `not_started` | Rejected before dispatch, or authoritative proof that no side effect started | Explain the blocker and recheck context before a new request. |
+| `pending` | Known native step and a stable origin with outstanding choices | Report completed steps, intended decision maker, allowed choices and expiry. Do not repeat the initial step. |
+| `complete` | Confirmed native result or verified final state for the requested scope | Return stable references and observed changes. A confirmed cancellation with no effects is a distinct outcome. |
+| `partial` | Known completed and failed or unattempted steps | Enumerate them by recipient and document. Reconcile before proposing repairs. |
+| `unknown` | Dispatch occurred and any material outcome remains unconfirmed | Preserve known facts, inspect independently and never retry automatically. Unknown takes precedence over a clean failure or partial label. |
+
+Use short-lived opaque continuation references tied to context, operation revision, actor/token, originating card and observed revision, exact recipients, decision maker and audience. Consume once, including across concurrent clients. Check that the native state is still eligible and the player or GM made the decision. A missing card, changed roll, unexpected actor, unverified audience, expired context or ambiguous identity stops execution. After an interruption, a fresh inspection may identify an existing native step. Never rebuild a missing card or repeat a roll to obtain evidence. No durable workflow engine is proposed.
+
+For each step return intended and confirmed recipients separately, native document references, observed before/after values when available, pending human actions and limitations. A roll or chat message already sent is a side effect. Preserve a narrower requested audience even if the system defaults to public. When that cannot be guaranteed, guide the GM in Foundry. Apply the same rule to temporary targets and hidden tokens. Never promise atomic multi-document writes or a universal undo. Prefer verified native recovery. Undo recorded fields only when unchanged since review.
+
+## Compatibility policy
+
+Record Foundry build, system ID and version, adapter implementation and API version, bridge protocol, supported operation revisions and relevant settings independently. Editions, item provenance and optional rules may vary within one installation. Adapters own version parsing and disjoint ranges. Reject ambiguous mappings. Share readers and handlers across versions unless evidence calls for a variant. Do not assume all version strings follow semantic versioning.
+
+| State | Decision |
+| --- | --- |
+| Verified | Exact combination and operation tested through MCP with independent verification. Show coverage by action and audience. |
+| Compatible | Within a declared, reviewed range, with matching schemas and successful non-mutating probes. Mark the untested combination. Allow writes only within an expressly supported write range. |
+| Partial | Some verified or compatible operations remain. Disable failing ones with reasons, including missing content, settings, authority or native API. |
+| Core only | No bundled match, unknown incompatible release, required probe failure or unusable adapter. Keep verified core functions. Never guess by label or substitute another system. |
+| Offline or bridge mismatch | No live operations. Preserve local help and permitted local work, explain how to reconnect or update. |
+
+A prototype does not earn a verified label from source review. Start with narrow candidates from the [study](study.md). On an upgrade, rerun the affected operation tests, including side effects, visibility and delayed outcomes. Never invoke a write as a compatibility probe.
+
+## Extraction map for later phases
+
+| Existing boundary | Keep in core | Move or change when approved |
+| --- | --- | --- |
+| [Session](../../module/session.ts#L55) and [sheet](../../module/sheet.ts#L99) | Effective subject resolution, detail access, inventory identity, copying, dice, chat, placement | D&D sheet summaries, check methods, quantity/equipped interpretation and overrides, HP writes. Suppress generic assumptions about attribute paths. |
+| [Campaign](../../module/campaign.ts#L30) and [staging](../../module/session.ts#L115) | Roster, status IDs, native order, history and stable placement keys | D&D HP, concentration, damage and healing types. Include every combatant per placement, distinguish roster entries from distinct recipients, pause ambiguous recovery. |
+| [Play](../../module/play.ts#L39) and [hook registration](../../module/bridge.ts#L526) | Canvas selection, targeting, scene clone, movement history and guarded restoration | Activity plans, range, slots, attack interpretation and targeted damage hook with explicit teardown. |
+| [Documents](../../module/documents.ts#L147), [reviews](../../module/update-preview.ts#L20) and [references](../../module/references.ts#L99) | Base field policy, schema-driven references, reviewed writes and conflict checks | Contribute Item paths per supported subtype to description, find/read, batches and preview/apply/undo consistently. Classify system description/biography fallbacks by schema or adapter. Preserve ambiguous paths for review, including backups. |
+| [Protocol](../../shared/bridge-protocol.ts#L4), [commands](../../shared/journal.ts), [dispatch](../../module/bridge.ts#L458) and [timeouts](../../server/foundry-bridge.ts#L155) | Authentication, versioning, delivery guarantees, core command validation | Introduce one typed adapter dispatch envelope. Replace hardcoded gameplay flags, switch cases and per-game timeout selection with negotiated descriptors and bounded core timeout classes. |
+| [MCP registration](../../server/index.ts#L70), [guide list](../../server/environment.ts#L10) and [current discovery tests](../../tests/auto-start.mjs#L160) | Stable core tools, offline guidance, per-client sessions | Remove unconditional D&D schemas and guide expectations from core. Relocate D&D examples, saves and manual AC fallback. Keep existing D&D names on active D&D paths. Test guide selection and stale calls in real clients. |
+
+## Baseline and stop point
+
+Branch `feature/system-adapters` starts at `dev` commit `0b5528eb7f740aec87b5756d3ad3ec672fb76008`. Module 0.7.6, Foundry 14, server package 0.2.0, bridge protocol 2. The only initial untracked material was the local rules directory.
+
+- `npm test` on Node 24.24.0 with npm 11.21.3 rebuilt the unchanged server and module. **126 passed, 0 failed, 0 skipped**, including the installed in-memory schema checks (45 native fields), simulated GM, MCP, reconnect and disposable S3 tests. Initial sandbox run blocked loopback listeners. The unrestricted rerun passed.
+- `npm run test:companion` passed for a clean archive of the same commit under an isolated build directory with the local dependencies. The first runs encountered a restricted Swift cache and a temporary-path registration mismatch. The final run built the unmodified app and passed lifecycle, preferences and simulated storage checks.
+- No live GM or player verification, menu/desktop client run, module ZIP, installation or deployment in these phases. No client refresh or newly proposed behavior has been tested. Historical live results cover only their recorded builds.
+
+**Review before Phase 3.** Decide on mandatory context binding and the coordinated protocol change, the initial stable catalog path, and the narrow first CoC7 scope. Later phases must pass the [scenario gates](scenarios.md#release-gates) before claiming parity. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.

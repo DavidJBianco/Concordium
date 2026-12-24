@@ -8,6 +8,19 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ## Active work
 
+### System adapters
+
+**Branch review checkpoint.** On `feature/system-adapters`, stop after Phase 2 for GM review. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
+
+- [x] **0. Establish the baseline.** Branch from `dev` at `0b5528e`. On Node 24, all 126 tests passed with no skips. The unmodified macOS companion checks passed in an isolated build. See the [baseline record](system-adapters/README.md#baseline-and-stop-point).
+- [x] **1. Study four systems.** Compare pinned D&D5e, CoC7, Alien Evolved and Dungeon Crawler Carl source with available rules and prior checks. Record the [capability matrix, profiles and remaining evidence gaps](system-adapters/study.md). No test world or player was accessed.
+- [x] **2. Propose the design.** Document peer adapters, compatibility, session binding, custom operations, skills, extraction boundaries and [acceptance scenarios](system-adapters/scenarios.md), including the fictional Bellkeepers test. No implementation or new live verification.
+- [ ] **Review with the GM** before implementation. Resolve context and protocol migration, tool discovery for cached clients, and initial CoC7 scope.
+- [ ] **3–4.** Implement the core-only path and adapter lifecycle. Prove extensibility with the fictional fixture.
+- [ ] **5–7.** Extract D&D5e, separate tools and guides, verify parity and preserve manual safeguards.
+- [ ] **8–9.** Implement the CoC7 peer and exercise The Last Broadcast.
+- [ ] **10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
+
 ### Companion and local server
 
 - [x] Build module 0.7.6 and the local server with optional game connection status on protocol 2. A temporary Foundry outage keeps the MCP client and authenticated browser link open. A fresh login from the same paired browser can replace a disconnected or unresponsive GM page. A responsive session and pending work are protected.
