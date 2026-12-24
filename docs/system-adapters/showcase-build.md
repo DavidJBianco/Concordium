@@ -2,7 +2,7 @@
 
 [Adventure brief](bell-at-broken-watchtower.md) · [Roadmap](../roadmap.md#system-adapters)
 
-**Ready for the observer.** The local authoring session and separate restore check both ended cleanly. The game is paused at the Copper Kettle. No public demonstration, handout delivery, initiative roll, spell use, combat, healing or reward transfer has taken place. No hosted server was contacted. The local world and its private manifest are separate from version control.
+**First build.** For the current paused world use the [rebuild after B.8](showcase-rebuild.md). The local authoring session and separate restore check both ended cleanly. The game is paused at the Copper Kettle. No public demonstration, handout delivery, initiative roll, spell use, combat, healing or reward transfer has taken place. No hosted server was contacted. The local world and its private manifest are separate from version control.
 
 The build used Foundry 14.371, D&D 5e 6.1.2 with 2024 defaults, Concordium module 0.8.0.1 and adapter 1.3.0. The server listened on loopback. Both the GM and one independent test player ran headlessly. Each session identified the disposable world through `describe_capabilities` before authoring or inspection. The normal Concordium companion server, built-in guides, MCP tools and module were used. No existing campaign or actor data was imported as a finished adventure.
 

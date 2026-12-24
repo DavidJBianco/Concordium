@@ -4,7 +4,7 @@
 
 - [Roadmap](../roadmap.md#system-adapters) · [Four-system study](study.md) · [Acceptance scenarios](scenarios.md)
 - [Milestone B](milestone-b.md) · [Compatibility](compatibility.md) · [Hardening](hardening.md)
-- [Demonstration design](demonstration.md) · [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) · [Paused showcase](showcase-build.md)
+- [Demonstration design](demonstration.md) · [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) · [Paused showcase](showcase-rebuild.md)
 
 ## Agreed constraints
 

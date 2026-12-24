@@ -10,7 +10,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**B.8 complete. Stop for review.** The [core exercise](system-adapters/scene-review.md) supports keeping shared guidance and separate enforcement. The [native advancement evaluation](system-adapters/native-advancement.md) recommends retaining D&D5e prompts. The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
+**B.8 complete. [Fresh showcase ready](system-adapters/showcase-rebuild.md) at the paused inn.** The [core exercise](system-adapters/scene-review.md) supports keeping shared guidance and separate enforcement. The [native advancement evaluation](system-adapters/native-advancement.md) recommends retaining D&D5e prompts. The B.7 showcase remains paused. Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred. The current product and combat priorities remain unchanged.
 
 [Architecture](system-adapters/README.md) · [Implementation](system-adapters/milestone-b.md) · [Compatibility](system-adapters/compatibility.md) · [Hardening](system-adapters/hardening.md) · [Local showcase](system-adapters/showcase-build.md) · [Pre-play fixes and research](system-adapters/showcase-checks.md)
 
@@ -48,7 +48,8 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] **B.8.5 · Independent core example.** [Window and locked gate](system-adapters/scene-review.md) passed with no adapter. Selected apply skipped the conflicted gate. Independent player visibility changed only through the window. Selective undo kept the later edit. Reuse the templates and existing contracts. Dependencies across documents still require separate checks.
 - [x] **B.8.6 · Native advancement decision.** [Compared four releases](system-adapters/native-advancement.md). Retain native prompts and automatic grants. No supported manager API found to submit the proposed ability choice. An actual stale wizard completion was vetoed after two new steps appeared. Production automation requires a separate decision.
 - [x] **B.8.5–6 verification.** All 162 source tests, 32 ZIP comparisons and four packaged local MCP tests passed on Foundry 14.371. Core used a minimal system. Live advancement used D&D5e 6.1.2 with 2024 content only. No changes to production code or protocol.
-- **Stop after B.8.6 for review.** Next, review these decisions and the paused B.7 showcase. Wait for an explicit start cue for observed play and a separate go-ahead for C.
+- [x] **B.7 · Rebuild after B.8.6.** [Fresh local authoring and restore](system-adapters/showcase-rebuild.md) passed with the packaged module on Foundry 14.371 and D&D5e 6.1.2. Verified 46 character goals, ten uploads, three scenes, 20 path and visibility predictions, native journal source, permissions, player visibility and both doors on a separate copy. Native progression choices remain. The previous build is intact.
+- **Stop for review.** Wait for an explicit start cue for observed play and a separate go-ahead for C.
 - [ ] **C · 8–9.** When the GM approves moving on to CoC7, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
 - [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 
