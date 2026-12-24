@@ -1,5 +1,7 @@
 # Compatibility and operation contracts through B.5
 
+This is the protocol 4 baseline. See [B.6](hardening.md) for subsequent policy, contracts and verification.
+
 [Architecture](README.md) · [Roadmap](../roadmap.md#system-adapters) · [Original parity evidence](milestone-b.md)
 
 **Review decision.** Keep automatic selection by exact system ID. Permit routine patch updates in reviewed families. Use the available operations in the current world to decide what Concordium can do. A verified build can still have unavailable features or an ineligible subject. No version override, auto-resolution or second playable adapter was added.

@@ -1,6 +1,6 @@
-# System adapters • Milestones B.1–B.5
+# System adapters • Milestones B.1–B.6
 
-**B.5 review point.** See [compatibility decisions, runtime contracts and live evidence](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
+**B.6 scope.** See [adapter hardening and verification](hardening.md). See [compatibility decisions, runtime contracts and live evidence](compatibility.md). The foundation, fictional test package and D&D5e adapter are implemented. See the [verification record and limits](milestone-b.md). CoC7 remains a proposal for C. Full cross-system testing follows in D. See the [four-system study](study.md), [acceptance plan](scenarios.md) and [roadmap](../roadmap.md#system-adapters).
 
 ## Agreed constraints
 
@@ -181,4 +181,4 @@ Branch `feature/system-adapters` starts at `dev` commit `0b5528eb7f740aec87b5756
 - `npm run test:companion` passed for a clean archive of the same commit under an isolated build directory with the local dependencies. The first runs encountered a restricted Swift cache and a temporary-path registration mismatch. The final run built the unmodified app and passed lifecycle, preferences and simulated storage checks.
 - The original Phase 2 review included no live verification or deployment. See [Milestone B](milestone-b.md) for new checks. Historical live results cover only their recorded builds.
 
-**Stop after B.5 for review.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
+**Stop after B.6 for review.** Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.
