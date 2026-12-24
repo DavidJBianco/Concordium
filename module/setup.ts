@@ -1,4 +1,4 @@
-import { protocol, version } from "./build-info.js";
+import { protocol, version, buildNumber, moduleVersion } from "./build-info.js";
 
 declare const game: {
   user: { isGM: boolean };
@@ -33,7 +33,7 @@ export function connectionHelp(reason?: string) {
       <p>Open Concordium on the computer where you use Foundry. Save <b></b> as your Foundry address. Pair this browser once for each world and GM. It reconnects automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
       <p>Trusted AI clients can read campaign files and act with your GM permissions. Click the anvil to stop or try again. Change automatic connections in Game Settings → Concordium.</p>
       <p><a target="_blank" rel="noopener noreferrer" style="color:#f1cb83;text-decoration:underline">Setup and bridge updates ↗</a></p>
-      <small>Module ${version} · Bridge protocol ${protocol}</small>
+      <small>Concordium ${version} · Build ${buildNumber}<br>Module ${moduleVersion} · Bridge protocol ${protocol}</small>
       <button type="button" class="pair">Pair this browser</button>\n      <button style="margin-top:16px;width:100%" autofocus>Close</button>
     </form>`;
   if (!allowed()) {

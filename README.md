@@ -251,7 +251,9 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 
 ## Bridge updates
 
-The server and module have separate release numbers. Module 0.7.6 uses bridge protocol 2. Upgrade both sides together from protocol 1, restart the server and pair each GM. Development GMs can share a world module built in a different checkout. Each pairing pins its module build identity and local environment. Local CLI and skills remain bound to the selected checkout. Compatible UI fixes can ship independently. Missing optional capabilities leave other operations available.
+The companion, server and module share a product version and build number. For example, **About Concordium** and the module's **Setup and connection help** show `0.8.0-dev` build 1. Foundry shows the same build as `0.8.0.1`. The last number orders updates even when a prerelease label changes.
+
+The bridge uses protocol 2. Compatible builds can connect even if their product versions differ. Older modules show only their original version. Upgrade both sides together from protocol 1, restart the server and pair each GM. Development GMs can share a world module built in a different checkout. Each pairing pins its module build identity and local environment. Local CLI and skills remain bound to the selected checkout. Missing optional capabilities leave other operations available.
 
 ### Update a development installation
 
@@ -259,7 +261,7 @@ The server and module have separate release numbers. Module 0.7.6 uses bridge pr
 2. Finish pending writes and tell players before restarting. In Foundry, choose **Settings → Return to Setup**. This signs everyone out. Have administrator access ready to launch the world again.
 3. With the world closed, use the host’s file manager to replace the contents of `Data/modules/concordium` with the contents of `dist/concordium.zip`. Check that `module.json` sits directly in that folder. If you already verified the upload, skip this step.
 4. In **Setup → Game Worlds**, launch the same world and sign back in as GM. If the local server or bundled skills changed, stop the local server, quit the old companion and run `npm run companion` from the same checkout. Reconnect your AI app.
-5. Verify the version in **Settings → Module Management** and compare it with **Module** under **Help & Troubleshooting → Technical details** in the connected companion. Both should match the version in the uploaded `module.json`. Ask your client to call `describe_capabilities` and confirm the world, system and `moduleVersion` before editing.
+5. Verify the version in **Settings → Module Management** and compare it with **Module** under **Help & Troubleshooting → Technical details** in the connected companion. Both should match the version in the uploaded `module.json`. Ask your client to call `describe_capabilities` and confirm the world, system and `moduleVersion` before editing. Coordinated builds also report the running module's `productVersion` and `buildNumber`.
 
 **If the versions disagree**, check the host and the module folder first. Module Management shows the version Foundry loaded. The companion reports the code running in the connected GM tab. Uploading the files alone can leave both showing earlier versions. If Module Management still shows an old version after relaunch, restart Foundry through the host’s controls and open the world again. If only the GM tab is stale, reload it without using cached files.
 

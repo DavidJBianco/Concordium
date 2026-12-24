@@ -199,13 +199,14 @@ struct AboutView: View {
 
     var body: some View {
         let info = bundle.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "—"
+        let version = info["ConcordiumProductVersion"] as? String ?? "—"
+        let build = info["CFBundleVersion"] as? String ?? "—"
         let supported = info["ConcordiumFoundryVersions"] as? String ?? "—"
         VStack(spacing: 12) {
             ForgeMark(size: 64, bundle: bundle)
             VStack(spacing: 4) {
                 Text("Concordium").font(.title.bold())
-                Text("Version \(version) · Development").foregroundStyle(.secondary)
+                Text("Version \(version) · Build \(build)").foregroundStyle(.secondary)
             }
             Text("Connect your AI apps to Foundry to prepare and run your games.")
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

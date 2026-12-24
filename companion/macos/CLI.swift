@@ -43,7 +43,8 @@ struct Status: Decodable {
         let paired: [Device]?
         let connected: Bool
         let serverVersion: String
-        let moduleVersion, world, system, issue: String?
+        let serverBuildNumber: Int?
+        let moduleVersion, moduleProductVersion, world, system, issue: String?
         let moduleProtocol: Int?
         let features: [String]?
     }

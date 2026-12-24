@@ -13,11 +13,20 @@ export const problems = {
   busy: "Concordium is already in use. Check the connected GM in the companion before switching tabs."
 };
 
+// The protocol 2 greeting carries the product version. New modules also send
+// the numeric manifest version in the authenticated confirmation.
+export function isModuleVersion(value: unknown, product: string): value is string {
+  if (typeof value !== "string" || !/^\d+\.\d+\.\d+\.[1-9]\d*$/.test(value)) return false;
+  const last = value.lastIndexOf(".");
+  return value.slice(0, last) === product.split(/[-+]/, 1)[0] && Number.isSafeInteger(Number(value.slice(last + 1)));
+}
+
 export function mismatch(peer: unknown, expected: string, local: "module" | "companion") {
   if (!peer || typeof peer !== "object") return "unknown";
   const p = peer as Record<string, unknown>;
   if (typeof p.protocol !== "number" || !Number.isSafeInteger(p.protocol) || p.protocol <= 0 ||
-      typeof p.version !== "string" || !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(p.version)) return "unknown";
+      typeof p.version !== "string" || p.version.length > 200 ||
+      !/^\d+\.\d+\.\d+(?:[-+][\w-]+(?:\.[\w-]+)*)?$/.test(p.version)) return "unknown";
   if (p.protocol > protocol) return local;
   if (p.protocol < protocol) return local === "module" ? "companion" : "module";
   if (p.environment !== expected) return "environment";

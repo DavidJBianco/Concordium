@@ -34,14 +34,41 @@ Use `MAJOR.MINOR.PATCH` for the product, with a suffix for prereleases and a `v`
 
 The fourth component counts distinct builds of the same base version, including private builds. Allocate it once across branches and release types, starting at 1. Never reuse a number for changed files. A stable build must sort after its prereleases. Target a later base version for further experiments once stable ships.
 
-Foundry 14.371's [version comparator](https://foundryvtt.com/api/v14/functions/foundry.utils.isNewerVersion.html) considered `0.8.0-rc.4` newer than `0.8.0`. A GM on the RC could miss the final update. Four numeric parts sorted correctly in memory. Test the actual update path and keep the human-readable product version separate from the numeric manifest field in the bridge handshake.
+Foundry 14.371's [version comparator](https://foundryvtt.com/api/v14/functions/foundry.utils.isNewerVersion.html) considered `0.8.0-rc.4` newer than `0.8.0`. A GM on the RC could miss the final update. Four numeric parts sorted correctly in memory. The actual Setup update path still needs verification.
+
+### Build from a release record
+
+The [checkout defaults](../package.json) are `version` and `buildNumber`. Local development currently uses `0.8.0-dev` build 1. Recompiling the checkout keeps this identity. Allocate a distinct number before sharing a build. The [module template](../module/module.json) supplies compatibility and entry points. Only the generated `dist/module/module.json` carries the installable version.
+
+To test a candidate without editing tracked files, put a JSON record like this in `dist/candidate.json` after creating `dist/`. The values are examples.
+
+```json
+{
+  "version": "0.8.0-rc.4",
+  "buildNumber": 9,
+  "previous": { "version": "0.8.0-beta.3", "buildNumber": 8 }
+}
+```
+
+Use the same record for every build and test command. A subshell keeps the selection local to this run.
+
+```sh
+(
+  export CONCORDIUM_RELEASE_FILE="$PWD/dist/candidate.json"
+  npm run package:module && npm run test:companion && npm test
+)
+```
+
+The [version checks](../scripts/release.mjs) compare the candidate with the checkout and, when supplied, `previous`. Include the last allocated build for the target base version when one exists. These checks catch a reused or smaller number and further builds of an already stable base. They cannot discover allocations in other branches or jobs. The future release workflow must serialize allocations and keep a private record of the source commit, build, audience and verification. An ordinary build without the variable regenerates development metadata.
+
+The generated server and module share the same product version and build number. macOS uses the numeric base for `CFBundleShortVersionString`, the build for `CFBundleVersion` and the full product label for About. Protocol 2 keeps the product version in the greeting. The module sends its four-part version in the authenticated confirmation. Older peers can omit that field. Check the module's `productVersion`, `buildNumber` and `moduleVersion` through `describe_capabilities`.
 
 ## Prepare a private build
 
 1. Select the source commit, product version, release type and optional trial name. Start a manual workflow in the private source repository. Record the build identity and prepare release notes covering compatibility, changes, known limitations, workarounds and upgrade steps.
 2. Build the DMG, `concordium.zip`, standalone `module.json` and `SHA256SUMS.txt`. Include applicable licenses and third-party notices. Save the files and checksums as private GitHub Actions artifacts. A private prerelease needs no public repository, tag or channel update. For a build intended for publication, set the final download and update URLs before packaging.
 3. Run the [verification checks](#verification). Download the private artifacts for local testing. Record which tests ran, platforms and Foundry/system versions, any skipped checks and the GM's assessment.
-4. Keep the build private unless the GM approves distribution. An external alpha, beta, RC or feature trial follows the [publication procedure](#external-distribution) as a GitHub prerelease. It never advances `main` or the stable URL.
+4. Keep the build private unless the GM approves distribution. Follow the [distribution procedure](#external-distribution) for direct testing or a public GitHub prerelease. Neither advances `main` or the stable URL.
 
 ### Companion
 
@@ -86,6 +113,12 @@ Pair the GM browser with the installed companion, connect the AI client and conf
 ## External distribution
 
 **Before the first external build**, settle product licensing with the GM. The [current license](../LICENSE) grants MIT permissions and the [build script](../scripts/build.mjs) copies it into both packages. Review what recipients will receive, third-party notices, [artwork and setup material](desktop-checks.md#artwork-and-release-review) and GM instructions. Keep the source private while the open-source or commercial decision is pending. An official Foundry listing is a separate, deferred decision.
+
+### Direct handoff to a tester
+
+The GM can share an approved, verified DMG and matching module ZIP directly with a tester. Include checksums, notices, build details and installation instructions. The tester copies the app into Applications and follows the [manual module installation steps](../README.md#2-install-the-module-where-foundry-runs) on a host with file access. Record the build and recipient privately. This route needs no public repository or moving URL. A manual install tests the packages separately from Foundry's URL installer.
+
+### Public GitHub release
 
 1. Use a separate public distribution repository with its own history. Keep the destination configurable. Use a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/making-authenticated-api-requests-with-a-github-app-in-a-github-actions-workflow) scoped to that repository with only the publishing permissions required. Keep credentials confined to the approved publishing job.
 2. Match the private build record and checksums to the approval. Create a draft release in the distribution repository. Allow only the DMG, ZIP, manifest, checksums, notices and approved public documentation. Inspect nested contents for credentials, private paths, source maps, fixtures and campaign data. Never mirror the development tree or history.
