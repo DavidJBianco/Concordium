@@ -1,3 +1,4 @@
+import { shortbowDamage } from "./demo-damage.mjs";
 import assert from "node:assert/strict";
 import { dnd5e, watchtowerActors, nativeHP } from "./dnd5e.mjs";
 import { runWorld } from "./harness.mjs";
@@ -181,7 +182,8 @@ async function exchange({ gm, player, call: request, caps }, reset) {
       ["player", player],
     ])
       await page.screenshot({ path: "dist/b7-" + name + ".png", scale: "css" });
-  let amount = 0;
+  let amount = 0,
+    breakdown;
   if (target.hit) {
     await cue("damage");
     // Native GM action, distinct from the MCP attack and damage application.
@@ -204,19 +206,23 @@ async function exchange({ gm, player, call: request, caps }, reset) {
           id: card.uuid,
           targets: card.system.targets.map((t) => t.token),
           totals: rolls.map((r) => r.total),
-          cardTotals: card.rolls.map((r) => r.total),
+          cardRolls: card.rolls.map((r) => r.toJSON()),
         };
       },
       [shot.messageUuid, roll.messageUuid, gate],
     );
     assert.deepEqual(damage.targets, [gate]);
-    assert.deepEqual(damage.totals, damage.cardTotals);
+    assert.deepEqual(
+      damage.totals,
+      damage.cardRolls.map((r) => r.total),
+    );
     assert.equal(damage.totals.length, 1);
     [amount] = damage.totals;
     assert.ok(Number.isInteger(amount) && amount >= 0);
     await publicCard(player, damage.id);
     assert.deepEqual(await hp(), initial);
-    await say("Damage roll  ·  " + amount + " piercing  ·  Health unchanged");
+    breakdown = shortbowDamage(damage.cardRolls[0], roll.critical);
+    await say(breakdown + "  ·  Health unchanged");
     if (amount > 0) {
       await cue("apply");
       await checkTarget();
@@ -229,8 +235,8 @@ async function exchange({ gm, player, call: request, caps }, reset) {
   assert.deepEqual(final, [[Math.max(0, 12 - Math.max(0, amount - 3)), Math.max(0, 3 - amount)], ...initial.slice(1)]);
   console.log("Gate HP and temporary HP", final[0], "Base and courier unchanged.");
   if (amount) {
-    await caption([player], "Gate sentry  ·  " + amount + " piercing damage applied");
-    await caption([gm], "Gate sentry  ·  " + final[0][0] + " HP  ·  " + final[0][1] + " temporary HP");
+    await caption([player], breakdown + "  ·  Applied to gate sentry");
+    await caption([gm], breakdown + "  ·  Gate sentry  ·  " + final[0][0] + " HP  ·  " + final[0][1] + " temporary HP");
   }
   await cue("reset");
 }

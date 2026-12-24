@@ -37,6 +37,8 @@ Voice and game operations coexisted, with limits. The observer interrupted durin
 
 **Observed replay.** The second run rolled a natural 20 for 26. The native critical damage roll returned 10 piercing. The sentry had 5 regular HP and no temporary HP after application. The courier had 11 arrows. The operator paused before reset to allow inspection of both views.
 
+**Dice reporting follow-up.** The replay’s original damage card showed two six-sided dice (2 and 4) plus 4 Dexterity. The updated harness reads the linked card terms, verifies active dice, critical status, modifier, type and total against this specific shortbow fixture and keeps the breakdown on both public views after application. A fresh headless run showed a normal 6 plus 4, also totaling 10. It verified the resulting 5 HP and clean reset. The 149-test suite includes the recorded critical example and rejects a missing die, wrong modifier or mismatched total. The revised display has not been watched live on a new critical hit.
+
 ## Beyond the checkpoint
 
 B.7.2 refines controls and timing. B.7.3 prepares a complete illustrated adventure. B.7.4 is a private rehearsal, B.7.5 the observed adventure and B.7.6 a debrief. Defer these until the checkpoint passes and the GM requests them.
