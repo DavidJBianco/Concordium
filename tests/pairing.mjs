@@ -1,3 +1,4 @@
+import { context } from "./helpers/adapter.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -57,7 +58,7 @@ test("only the authenticated returning GM can reclaim a stale connection, withou
   });
   await assert.rejects(login({ world: "other" }), /reject/);
   await assert.rejects(login({ user: "other" }), /reject/);
-  await assert.rejects(login({ protocol: 3 }), /reject/);
+  await assert.rejects(login({ protocol: 4 }), /reject/);
   await assert.rejects(login({}, "invalid"), /reject/);
   assert.equal(probes, 0);
   await assert.rejects(login(), /reject/);
@@ -74,8 +75,9 @@ test("only the authenticated returning GM can reclaim a stale connection, withou
   const status = await control(local.address, "status");
   assert.equal(status.bridge.moduleVersion, resume.version);
   assert.equal(status.activity.gm, 1);
+  const worldContext = await context(client, next);
   const request = once(next, "message");
-  const call = client.callTool({ name: "read_journal_title", arguments: {} });
+  const call = client.callTool({ name: "read_journal_title", arguments: {worldContext} });
   const { id, action } = JSON.parse((await request)[0]);
   assert.equal(action, "read_journal_title");
   await assert.rejects(login(), /reject/);
@@ -88,9 +90,10 @@ test("a lost game interrupts a pending write and lets the same paired browser lo
   const client = await local.connect("game-disconnect");
   const old = await connectGM(local.address, { features: ["game_status"] });
   t.after(() => old.terminate());
+  const worldContext = await context(client, old);
   const first = once(old, "message");
   const batch = client.callTool({ name: "apply_document_batch", arguments: {
-    operations: ["A", "B"].map(name => ({ op: "create", type: "Scene", data: { name } })),
+    worldContext, operations: ["A", "B"].map(name => ({ op: "create", type: "Scene", data: { name } })),
   } });
   const request = JSON.parse((await first)[0]);
   assert.equal(request.gameEpoch, 0);
@@ -122,18 +125,19 @@ test("a shared S3 library cannot fall back to Foundry, while journal reads still
   const gm = await connectGM(local.address, {}, library);
   t.after(() => gm.terminate());
   assert.equal((await control(local.address,"status")).bridge.storageState, "missing");
+  const client = await local.connect("shared-library");
+  const worldContext = await context(client, gm);
   gm.on("message", raw => {
     const {action,id} = JSON.parse(raw);
     assert.equal(action,"read_journal_title");
     gm.send(JSON.stringify({id,result:{world:"test-world",foundryVersion:"14",journal:null}}));
   });
-  const client = await local.connect("shared-library");
   for (const [name,args] of [["asset_library",{operation:"list",campaign:"Other"}],["browse_assets",{source:"data"}],["create_asset_folder",{directory:"assets"}]]) {
-    const result = await client.callTool({name,arguments:args});
+    const result = await client.callTool({name,arguments:{worldContext,...args}});
     assert(result.isError);
     assert.match(result.content[0].text,/shared bucket/);
   }
-  const result = await client.callTool({name:"read_journal_title",arguments:{}});
+  const result = await client.callTool({name:"read_journal_title",arguments:{worldContext}});
   assert.equal(result.structuredContent.world,"test-world");
   const required = sharedLibrary.parse(library);
   const config = {...required,accessKeyId:"a",secretAccessKey:"b"};

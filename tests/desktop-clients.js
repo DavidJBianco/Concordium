@@ -123,13 +123,13 @@ wire_api = "responses"
   assert.equal(world.world, "test-world");
   assert.equal(world.system, "dnd5e");
   assert.equal(world.bridgeProtocol, server.bridge.protocol);
-  const skills = ["setup", "content", "delivery", "combat", "storage"];
+  const skills = ["setup", "content", "delivery", "combat", "storage", "dnd5e"];
   for (const skill of skills) {
     const name = `concordium-${skill}/SKILL.md`;
     const resource = await chat.rpc("mcpServer/resource/read", {
       threadId, server: "concordium", uri: "concordium://skills/" + name
     });
-    assert.equal(resource.contents[0].text, await readFile(path.join("skills", name), "utf8"));
+    assert.equal(resource.contents[0].text, await readFile(skill === "dnd5e" ? "systems/dnd5e/guide.md" : path.join("skills", name), "utf8"));
     assert.equal((await call("get_skill", { skill })).content[0].text, resource.contents[0].text);
   }
 
@@ -166,7 +166,7 @@ wire_api = "responses"
       assert.equal(capabilities.system, world.system);
       assert.equal(capabilities.bridgeProtocol, world.bridgeProtocol);
       for (const [index, skill] of guides.entries()) {
-        assert.equal(results[index + 1], await readFile(`skills/concordium-${skill}/SKILL.md`, "utf8"));
+        assert.equal(results[index + 1], await readFile(skill === "dnd5e" ? "systems/dnd5e/guide.md" : `skills/concordium-${skill}/SKILL.md`, "utf8"));
       }
       await code.close();
       clients.delete(code);
@@ -181,7 +181,7 @@ wire_api = "responses"
   assert.deepEqual((await call("describe_capabilities")).structuredContent, world);
   await checkClaude();
   await until(() => status().activity.stdio === 1, "Claude did not release its session");
-  assert.equal((await call("read_journal_title")).structuredContent.journal.title, gm.entry.name);
+  assert.equal((await call("read_journal_title", { worldContext: world.worldContext })).structuredContent.journal.title, gm.entry.name);
   await gm.disconnect();
   assert.equal((await call("describe_capabilities")).isError, true);
   assert.equal((await call("campaign_context", { campaign: "Harbor" })).structuredContent.campaign, "Harbor");

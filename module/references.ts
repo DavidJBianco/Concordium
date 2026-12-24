@@ -1,3 +1,4 @@
+import { currentAdapter } from "./adapters.js";
 import { assetKind, manualFields } from "./asset-fields.js";
 import { foundryAssetPath, parseAssetReference } from "./asset-path.js";
 import { inspectSettings, worldSetting } from "./asset-settings.js";
@@ -111,7 +112,7 @@ function kind(doc: Doc, field: string, source: Record<string, unknown>) {
   }
   if (
     ["Actor", "Item", "RollTable", "TableResult"].includes(type) &&
-    /^(description|system\.(?:description|details\.biography)(?:\.value|\.chat|\.unidentified)?)$/.test(field)
+    (field === "description" || currentAdapter()?.html?.(field))
   )
     return "html";
 }

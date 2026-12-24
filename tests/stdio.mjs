@@ -24,9 +24,13 @@ test("concurrent stdio sessions share the GM connection and close independently"
   });
   async function checkWorld(client) {
     const reply = await client.callTool({ name: "describe_capabilities", arguments: {} });
-    assert.deepEqual(reply.structuredContent, capabilities);
+    const {adapter, worldContext, ...world} = reply.structuredContent;
+    assert.equal(adapter.support, "core_only");
+    assert.ok(worldContext);
+    assert.deepEqual(world, capabilities);
+    return worldContext;
   }
-  await Promise.all([chat, cowork, code, http].map(checkWorld));
+  assert.equal(new Set(await Promise.all([chat, cowork, code, http].map(checkWorld))).size, 4);
   await chat.close();
   await Promise.all([cowork, code, http].map(checkWorld));
   await Promise.all([cowork.close(), code.close()]);

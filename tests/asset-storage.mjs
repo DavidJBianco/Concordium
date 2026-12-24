@@ -1,3 +1,4 @@
+import { activateFixture } from "./helpers/adapter.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, mkdir, writeFile, readFile, rm, stat } from "node:fs/promises";
@@ -56,11 +57,12 @@ test("references include actor inventories, editable journal source and possible
   const docs = [actor, page, macro, other];
   globalThis.location = { origin: "https://test.invalid" };
   globalThis.game = {
-    world: { id: "test" },
+    world: { id: "test" }, system: { id: "dnd5e", version: "6.1.2" },
     collections: new Map([["actors", { contents: docs }]]),
     packs: { contents: [{ collection: "skip" }] },
   };
   globalThis.CONST = { JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: 2, HTML: 1 } };
+  activateFixture();
   globalThis.fromUuid = async (uuid) => [item, ...docs].find((d) => d.uuid === uuid);
   const r = await referenceScan({
     action: "asset_scan",

@@ -89,7 +89,7 @@ For CLI use, inspect `status` for `bridge.pending` and `bridge.paired`. Supply a
 
 Under **Settings → Game Settings → Concordium**, each GM can change **Connect when I open this world** and **Keep trying to connect** for that world. After pairing, the bridge starts automatically by default and retries for five minutes after opening the world or losing a connection. After 30 seconds it shows a reminder and retries less often. Choose no retries, 1, 5, 15 or 30 minutes, or keep trying until you turn it off. A timeout ends the current attempt. Clicking to turn the anvil off also disables automatic connection for this GM and world in this browser until you turn it back on. Compatibility problems stop retries and open connection help. Reconnecting never repeats an interrupted command.
 
-**When Foundry restarts**, leave the companion and AI app open. Local help and campaign files stay available. Game requests report **Foundry disconnected** until the GM signs back in or the game connection recovers. The anvil turns green again automatically for a paired GM with auto-connect enabled. A reload opens a fresh bridge connection. A brief game outage can recover on the existing connection. If a request was interrupted, check what was saved before retrying and preview any pending asset repairs again.
+**When Foundry restarts**, leave the companion and AI app open. Local help and campaign files stay available. Game requests report **Foundry disconnected** until the GM signs back in or the game connection recovers. The anvil turns green again automatically for a paired GM with auto-connect enabled. A reload opens a fresh bridge connection. A brief game outage can recover on the existing connection. If a request was interrupted, check what was saved before retrying and preview any pending document changes or asset repairs again.
 
 The welcome and connection settings are GM-only. Open **Settings → Game Settings → Concordium** to revisit the [setup guide](module/setup.html) included in the ZIP. Check the world and system in the companion and confirm them in a new MCP session before editing.
 
@@ -118,16 +118,27 @@ node dist/server/cli.js stop
 
 Only one environment can run per user. Quit the old companion before switching to a different checkout or profile. Clients cannot join, replace or stop a different environment. `npm start` launches the companion. The standalone `serve` command has been retired.
 
+### Game systems and switching worlds
+
+Open one world and connect its GM tab. Concordium selects the bundled adapter from Foundry’s exact system ID and version. There is no system picker. In **Help & Troubleshooting**, check the system version and adapter status. With core-only support you can still work with journals, scenes, ordinary dice and basic actor or roster data.
+
+This development build includes **D&D 5e** for Foundry 14 with system releases 6.0.6 and 6.1.2. The latter was exercised locally. The world default can be 2014 or 2024. Check individual actor and item sources too, especially with imported material. Native Foundry rules control play. You still decide whether to roll saves, spend reactions, apply damage or select recipients for effects.
+
+When changing worlds, disconnect the previous GM tab, open the next world and confirm its identity. Keep the same AI client registration. For live work, call `describe_capabilities` first and pass its `worldContext` on every subsequent game or live asset call. After any reconnect, get a fresh context and review the current world before continuing. The example inputs below omit that common argument. Local campaign tools and built-in help work offline.
+
+Use the named tools shown for the current session. If the client cached its tool list, `adapter.operations` in discovery describes the same actions, schemas, revisions and audiences. Use `query_system` for a read or `invoke_system` for an action, with the advertised `operation` ID, `revision`, `input` and current `worldContext`. An independent check does not fulfill a save on an existing card.
+
 ### Built-in Foundry guides
 
-Your AI app can read these five guides before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
+Your AI app can read five core guides and the D&D supplement before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
 
 | Guide | Use it for |
 | --- | --- |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
 | **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
-| **Combat & Gameplay** | Initiative, checks, HP, conditions, token placement and scene transitions |
+| **Combat & Gameplay** | Initiative, player requests, targeting, token placement and scene transitions |
+| **D&D 5e** | Sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
 | **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
 
 Your AI app can use several guides together. The example above uses Setup and Content Management. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
@@ -217,7 +228,7 @@ Module 0.7.0 and the matching server add native combat controls. Check `describe
 
 **Inspect the sheet.** D&D5e summaries include slot pools, defenses, resources, uses and recovery, item activities, attack options and spell details. For more, request `detail` of `system`, `effects` or `item` (with an owned `itemUuid`). Large results return JSON fragments. Repeat with `offset` set to `nextOffset` until it is null and join the fragments. These reads can include GM notes. They cover document data and selected calculated values. Module flags, custom panels and values calculated only by the sheet UI may be missing.
 
-**Read a saving throw.** With module 0.7.1, look for `structured_saves` in `describe_capabilities`. Ask “Which save does Ice Knife require, and what happens on a success?” In the Shard Explosion activity, `save.abilities` lists the defender’s choices and `save.dc` gives the current difficulty. For a wizard, the DC can come from Intelligence while the target rolls Dexterity. `save.dcCalculation` and `save.dcAbility` describe how the source sets the DC. Fixed and custom DCs use `formula` with `dcFormula`. On older modules, check the item detail or native card before using a text label.
+**Read a saving throw.** With the active D&D adapter, look for `structured_saves` in `describe_capabilities`. Ask “Which save does Ice Knife require, and what happens on a success?” In the Shard Explosion activity, `save.abilities` lists the defender’s choices and `save.dc` gives the current difficulty. For a wizard, the DC can come from Intelligence while the target rolls Dexterity. `save.dcCalculation` and `save.dcAbility` describe how the source sets the DC. Fixed and custom DCs use `formula` with `dcFormula`. On older modules, check the item detail or native card before using a text label.
 
 The explosion's `damageOnSuccess` of `none` means a successful save avoids the cold damage. The piercing damage from a hit still counts. Other activities can specify `half` or `full`. Check the activity’s damage parts and each effect’s `onSave` setting separately. An activity with no damage parts can still have a default damage setting.
 
@@ -251,7 +262,7 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 
 ## Bridge updates
 
-The server and module have separate release numbers. Module 0.7.6 uses bridge protocol 2. Upgrade both sides together from protocol 1, restart the server and pair each GM. Development GMs can share a world module built in a different checkout. Each pairing pins its module build identity and local environment. Local CLI and skills remain bound to the selected checkout. Compatible UI fixes can ship independently. Missing optional capabilities leave other operations available.
+This feature branch uses **bridge protocol 3**. Install the module and companion from the same build. A protocol mismatch prevents a live connection. A mismatched system package leaves the core available. Rebuild and restart both sides if the adapter is missing after an update. The development checkout has its own registration. You can select the same campaign folder as before. Avoid simultaneous writes from two checkouts.
 
 ### Update a development installation
 

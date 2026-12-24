@@ -1,0 +1,145 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cp, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import { installed } from "../dist/shared/installed.js";
+import { activate, deactivate, invokeSystem, probe } from "../dist/module/adapters.js";
+import { installed as browser } from "../dist/module/installed.js";
+import { startNative } from "./helpers/native.mjs";
+import { openGMTab } from "./helpers/gm-tab.mjs";
+import { context } from "./helpers/adapter.mjs";
+
+test("exact version probes, partial support, hook cleanup and core fallback", async () => {
+  const dnd = browser.find(a => a.contract.id === "dnd5e");
+  globalThis.game = { world: { id: "shared" }, version: "14.371", system: { id: "DND5E", version: "6.1.2" },
+    user: { isGM: true }, settings: { get: () => "legacy" } };
+  assert.equal(probe(), undefined);
+  game.system.id = "dnd5e";
+  assert.equal(probe().profile.edition, "2014");
+  game.system.version = "6.0.6";
+  assert.ok(probe());
+  for (const version of ["6.1.3", "6.1.2-beta", "7.0.0", ""]) {
+    game.system.version = version;
+    assert.equal(probe(), undefined);
+  }
+  game.system.version = "6.1.2";
+  let count = 0;
+  const partial = { ...dnd, available(op) { if (op.tool === "use_activity") throw Error(); return true; },
+    start(dispose) { count++; dispose(() => count--); } };
+  const selection = probe([partial]);
+  assert.ok(!selection.operations.includes("dnd5e.use_activity"));
+  activate(selection, [partial]);
+  activate(selection, [partial]);
+  assert.equal(count, 1);
+  await assert.rejects(invokeSystem({ operation: "dnd5e.use_activity" }), /unavailable/);
+  assert.throws(() => activate(selection, [{ ...partial, start(dispose) { partial.start(dispose); throw Error("start"); } }]), /start/);
+  assert.equal(count, 0);
+  deactivate();
+});
+
+test("same clients across systems reject expired, cross-client, read-channel and malformed operations", async t => {
+  const {address, connect} = await startNative(t);
+  const client = await connect("one");
+  const other = await connect("two");
+  const call = (name, args = {}) => client.callTool({ name, arguments: args });
+  const tab = await openGMTab(t, address);
+  const {worldContext, adapter} = (await call("describe_capabilities")).structuredContent;
+  assert.equal(adapter.id, "dnd5e");
+  assert.equal(adapter.profile.edition, "2024");
+  assert.ok(adapter.operations.every(op => op.input.properties.subjectUuid && op.output.type === "object"));
+  const listsActivity = async () => (await client.listTools()).tools.some(t => t.name === "use_activity");
+  assert.ok(await listsActivity());
+  assert.ok(tab.events.preCreateChatMessage);
+  assert.ok((await other.callTool({ name: "read_journal_title", arguments: {worldContext} })).isError);
+  const cmd = { worldContext, operation: "dnd5e.set_actor_hp", revision: 1,
+    input: { subjectUuid: "Actor.same", expectedHP: 2, hp: 0 } };
+  for (const [name, change] of [["query_system", {}], ["invoke_system", {revision:2}],
+    ["invoke_system", { operation:"dnd5e.unlisted" }], ["invoke_system", {input:{ ...cmd.input, extra: true }}]]) {
+    assert.ok((await call(name, {...cmd, ...change})).isError);
+  }
+  await tab.disconnect();
+  assert.equal(tab.events.preCreateChatMessage, undefined);
+  const next = await openGMTab(t, address, {id:"unknown",version:"one"}, "another");
+  const caps = (await call("describe_capabilities")).structuredContent;
+  assert.equal(caps.adapter.support, "core_only");
+  assert.ok(!caps.actions.includes("set_actor_hp"));
+  assert.ok(!caps.bridgeFeatures.includes("structured_saves"));
+  assert.equal(next.events.preCreateChatMessage, undefined);
+  assert.ok(!await listsActivity());
+  assert.equal((await call("read_journal_title", {worldContext})).structuredContent.status, "not_started");
+  await assert.rejects(call("set_actor_hp", {worldContext:caps.worldContext,...cmd.input}), /disabled/);
+  assert.equal((await call("read_journal_title", {worldContext:caps.worldContext})).structuredContent.journal.uuid, tab.entry.uuid);
+  const actor = { name:"Tower", uuid:"Actor.same", documentName:"Actor", type:"bell", system:{}, items:{contents:[]} };
+  game.collections = new Map([["Actor",new Map([["same",actor]])]]);
+  const basic = await call("inspect_actor", {worldContext:caps.worldContext, subjectUuid:actor.uuid});
+  assert.deepEqual(basic.structuredContent, {subjectUuid:actor.uuid, actorUuid:actor.uuid,name:"Tower",type:"bell",inventory:[]});
+});
+
+test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM tab only in a fixture checkout", async t => {
+  assert.ok(!installed.some(c => c.id === "bellkeepers"));
+  assert.doesNotMatch(await readFile("dist/module/installed.js", "utf8"), /bellkeepers/);
+  const dir = await mkdtemp(path.join(tmpdir(), "adapter-test-"));
+  const file = p => path.join(dir, p);
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  for (const name of ["dist/server","dist/module","dist/shared","dist/systems","module","systems","skills",
+    "package.json","LICENSE","scripts/build.mjs","tests/helpers"])
+    await cp(name, file(name), {recursive:true});
+  await symlink(path.resolve("node_modules"),file("node_modules"),"dir");
+  for (const root of ["systems","dist/systems"])
+    await cp("tests/fixtures/bellkeepers", file(root + "/bellkeepers"), {recursive:true});
+  await promisify(execFile)(process.execPath, ["scripts/build.mjs"], {cwd:dir});
+  const helpers = await import(file("tests/helpers/native.mjs"));
+  const tabs = await import(file("tests/helpers/gm-tab.mjs"));
+  const { address, connect } = await helpers.startNative(t);
+  const one = await connect("one"), two = await connect("two", "/mcp");
+  const system = {id:"bellkeepers",version:"one"};
+  const gm = await tabs.openGMTab(t,address,system);
+  const tower = bag => ({ revision:0, bag, spent:new Set() });
+  game.tower = tower(["blue","amber"]);
+  assert.ok(gm.events.towerChange);
+  assert.equal(gm.events.preCreateChatMessage, undefined);
+  const caps = (await one.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
+  assert.equal(caps.adapter.guide,"bellkeepers");
+  assert.match((await one.callTool({ name:"get_skill", arguments:{skill:"bellkeepers"} })).content[0].text,/Read the tower/);
+  const token = caps.worldContext, other = await context(two);
+  const operation = (client, worldContext) => (op, input, read = op === "inspect") =>
+    client.callTool({ name:read ? "query_system" : "invoke_system",
+      arguments:{worldContext,operation:"bellkeepers."+op,revision:1,input} });
+  const send = operation(one,token);
+  const success = async (op, input) => {
+    const reply = await send(op, input);
+    assert.ok(!reply.isError, reply.content[0].text);
+    return reply.structuredContent;
+  };
+  const request = {keeper:"Ada",revision:0};
+  const draw = await success("draw", request);
+  const offer = await success("offer",{keeper:"Ada",revision:1,ticket:draw.ticket,to:"Bo"});
+  for (const keeper of ["Ada","Bo","Cy"]) {
+    const view = await success("inspect",{keeper});
+    assert.equal(view.color,keeper === "Cy" ? undefined : "blue");
+    assert.equal(view.ticket,keeper === "Cy" ? undefined : offer.ticket);
+  }
+  const choice = {keeper:"Bo",revision:2,ticket:offer.ticket};
+  assert.ok((await success("accept",choice)).actions.includes("ring"));
+  assert.ok((await send("accept",choice)).isError);
+  assert.deepEqual((await success("inspect",{keeper:"Ada"})).actions,[]);
+  game.tower = tower(["blue"]);
+  const race = await Promise.all([send("draw",request),operation(two,other)("draw",{...request,keeper:"Bo"})]);
+  assert.equal(race.filter(r => !r.isError).length,1);
+  assert.equal(game.tower.revision,1);
+  game.tower = {...tower(["blue"]),interrupt:true};
+  assert.match((await send("draw",request)).content[0].text,/Unknown outcome/);
+  assert.ok((await send("draw",request)).isError);
+  assert.equal((await success("inspect",{keeper:"Ada"})).remaining,0);
+  await gm.disconnect();
+  assert.equal(gm.events.towerChange, undefined);
+  await tabs.openGMTab(t,address,system,"replacement");
+  game.tower = {...tower(["blue"]),revision:2,draw:{from:"Ada",to:"Bo",color:"blue"}};
+  const fresh = operation(one,await context(one));
+  for (const r of [await send("accept",choice),await fresh("accept",choice),await fresh("bogus",{}),
+    await fresh("offer",{revision:2}),await fresh("draw",request,true)]) assert.ok(r.isError);
+  assert.equal(game.tower.revision,2);
+});

@@ -1,3 +1,5 @@
+import { deactivate } from "../dist/module/adapters.js";
+import { activateFixture } from "./helpers/adapter.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dungeonMapInput, imagePageInput } from "../dist/shared/prep.js";
@@ -92,14 +94,17 @@ test("party inspection reports effective token spell preparation, senses and pas
     system: { attributes: { senses: { ranges: { darkvision: 60 }, units: "ft" } }, skills: { prc: { passive: 13 } } } };
   const token = { actor, uuid: "Scene.s.Token.t", documentName: "Token" };
   const scene = { documentName: "Scene", getEmbeddedCollection: () => new Map([["t", token]]) };
-  globalThis.game = { system: { id: "dnd5e" }, collections: new Map([["Scene", new Map([["s", scene]])]]) };
+  globalThis.game = { system: { id: "dnd5e", version: "6.1.2" }, collections: new Map([["Scene", new Map([["s", scene]])]]) };
+  activateFixture();
   const read = async () => (await handleSession({ action: "inspect_actor", subjectUuid: token.uuid })).data;
   const sheet = await read();
   assert.equal(sheet.spells[0].prepared, 0);
   assert.deepEqual(sheet.passiveScores, { prc: 13 });
   assert.deepEqual(sheet.senses.ranges, { darkvision: 60 });
   game.system.id = "other";
+  activateFixture();
   assert.equal((await read()).spells, undefined);
+  deactivate();
 });
 
 test("placing a companion recovers its prototype token and leaves later movement and visibility alone", async () => {

@@ -1,5 +1,7 @@
+import { activateFixture } from "./helpers/adapter.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { invokeSystem } from "../dist/module/adapters.js";
 import { handleSession } from "../dist/module/session.js";
 
 const abilities = ["str", "dex", "con", "int", "wis", "cha"];
@@ -11,9 +13,10 @@ function actorWith(activities, type = "spell") {
     items: { contents: [{ uuid: "Actor.a.Item.i", type, system: { activities: { contents: activities } } }] }
   };
   globalThis.game = {
-    system: { id: "dnd5e" }, actors: { contents: [actor] },
+    system: { id: "dnd5e", version: "6.1.2" }, actors: { contents: [actor] },
     collections: new Map([["Actor", new Map([["a", actor]])]])
   };
+  activateFixture();
   return actor;
 }
 
@@ -60,7 +63,8 @@ for (const [index, key] of abilities.entries()) {
       assert.deepEqual(message, { create: false });
       return [{ formula: "1d20", total: 11 }];
     };
-    const result = await handleSession({ action: "roll_actor_check", kind: "save", subjectUuid: actor.uuid, key: save.abilities[0] });
+    const result = await invokeSystem({ action: "system_operation", operation: "dnd5e.roll_actor_check", revision: 1, readOnly: false,
+      input: { kind: "save", subjectUuid: actor.uuid, key: save.abilities[0] } });
     assert.equal(called, 1);
     assert.equal(result.data.rolls[0].total, 11);
   });
@@ -112,5 +116,6 @@ test("recognize save-compatible activities and migrated choices without leaking 
   actorWith([activity, { ...activity, save: { ...activity.save, ability: ["con", "wis"] } }]);
   assert.deepEqual((await inspect()).map(a => a.save.abilities), [["dex"], ["con", "wis"]]);
   game.system.id = "other";
+  activateFixture();
   assert.equal((await inspect()), undefined);
 });

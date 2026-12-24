@@ -1,3 +1,4 @@
+import { context as worldToken } from "./helpers/adapter.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
@@ -68,7 +69,7 @@ test("native setup, stdio campaign work, media preview and private backup surviv
   assert.equal(JSON.parse(stdout).status, "would_upload");
 
   const call = async (session, operation, extra) => {
-    const reply = await session.callTool({ name: "asset_backup", arguments: { operation, campaign: "Harbor", ...extra } });
+    const reply = await session.callTool({ name: "asset_backup", arguments: { ...(operation === "create" && {worldContext: await worldToken(session)}), operation, campaign: "Harbor", ...extra } });
     assert.ok(!reply.isError, reply.content[0].text);
     return reply.structuredContent;
   };

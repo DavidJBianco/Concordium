@@ -1,3 +1,4 @@
+import { nativeAPIs } from "./adapter.mjs";
 import { sceneControls } from "./scene-controls.mjs";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
@@ -6,7 +7,7 @@ import { origin, control } from "./native.mjs";
 
 // Run the compiled module against a minimal Foundry fixture. Only the test
 // server address changes. Use the GM's actual toolbar button for both transitions.
-export async function openGMTab(t, address) {
+export async function openGMTab(t, address, system = { id: "dnd5e", version: "6.1.2" }, world = "test-world") {
   let moduleSocket;
   globalThis.WebSocket = class extends WebSocket {
     constructor(url) {
@@ -16,8 +17,8 @@ export async function openGMTab(t, address) {
   };
   const entry = { name: "The old watchtower", uuid: "JournalEntry.example" };
   const socket = Object.assign(new EventEmitter(), { connected: true, session: { sessionId: "demo", userId: "gm" } });
-  globalThis.game = { socket, user: { id: "gm", isGM: false }, system: { id: "dnd5e" }, world: { id: "test-world" }, version: "14.test", journal: { contents: [entry] } };
-  globalThis.CONFIG = { Canvas: { visionModes: {} } };
+  globalThis.game = { socket, user: { id: "gm", isGM: false }, system, world: { id: world }, version: "14.test", journal: { contents: [entry] } };
+  globalThis.CONFIG = { ...nativeAPIs(), Canvas: { visionModes: {} } };
   globalThis.CONST = { FOG_EXPLORATION_MODES: {} };
   function connect(nextAddress) {
     address = nextAddress;
@@ -52,7 +53,7 @@ export async function openGMTab(t, address) {
   }
   const first = moduleSocket;
   return {
-    entry, connect,
+    entry, connect, events: controls.events,
     async loseGame() {
       socket.connected = false;
       socket.emit("disconnect");

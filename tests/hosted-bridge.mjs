@@ -1,3 +1,4 @@
+import { context } from "./helpers/adapter.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -10,19 +11,20 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   const client = await connect("concordium-test", "/mcp");
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
-    "apply_actor_damage", "apply_document_batch", "asset_backup", "asset_library", "asset_references", "browse_assets", "campaign_context", "check_scene_readiness", "clone_scene",
+    "apply_document_batch", "asset_backup", "asset_library", "asset_references", "browse_assets", "campaign_context", "check_scene_readiness", "clone_scene",
     "control_playlist", "create_asset_folder", "create_image_page", "create_journal_page", "create_markdown_page",
     "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership", "get_skill",
     "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "inspect_actor", "inspect_encounter", "inspect_token_selection",
-    "invoke_action", "list_campaign_files", "list_chat_recipients", "list_compendiums", "list_handout_recipients", "locate_campaign_file", "migrate_assets",
-    "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "read_campaign_text", "read_document",
+    "invoke_action", "invoke_system", "list_campaign_files", "list_chat_recipients", "list_compendiums", "list_handout_recipients", "locate_campaign_file", "migrate_assets",
+    "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "query_system", "read_campaign_text", "read_document",
     "read_journal_page", "read_journal_title", "read_markdown_page", "reset_scene_fog", "restore_assets",
-    "roll_actor_check", "roll_dice", "search_campaign", "search_compendium",
-    "set_actor_hp", "set_condition", "set_document_ownership", "set_initiative", "set_token_selection",
+    "roll_dice", "search_campaign", "search_compendium",
+    "set_condition", "set_document_ownership", "set_initiative", "set_token_selection",
     "show_handout", "stage_encounter", "switch_scene", "update_journal_page",
-    "update_markdown_page", "upload_asset", "upload_campaign_asset", "use_activity", "use_roll_table", "use_update_preview", "write_campaign_text"
+    "update_markdown_page", "upload_asset", "upload_campaign_asset", "use_roll_table", "use_update_preview", "write_campaign_text"
   ]);
-  const readTitle = () => client.callTool({ name: "read_journal_title", arguments: {} });
+  let worldContext;
+  const readTitle = () => client.callTool({ name: "read_journal_title", arguments: {worldContext} });
   assert.equal((await readTitle()).isError, true);
 
   const rejected = new WebSocket("ws://" + address + "/concordium/bridge", { origin: "https://unrelated.example" });
@@ -30,6 +32,9 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   assert.match(error.message, /403/);
 
   const { entry, disconnect, loseGame, restoreGame } = await openGMTab(t, address);
+  worldContext = await context(client);
+  const active = (await client.listTools()).tools.map(t => t.name);
+  for (const op of ["apply_actor_damage", "use_activity", "set_actor_hp", "roll_actor_check"]) assert.ok(active.includes(op));
   const expected = { world: "test-world", foundryVersion: "14.test", journal: { uuid: entry.uuid, title: entry.name } };
   const replies = await Promise.all([readTitle(), readTitle()]);
   for (const reply of replies) assert.deepEqual(reply.structuredContent, expected);
@@ -40,6 +45,8 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   assert.match(unavailable.content[0].text, /Foundry disconnected/);
   assert(!((await client.callTool({ name: "get_skill", arguments: { skill: "setup" } })).isError));
   await restoreGame();
+  assert.match((await readTitle()).content[0].text, /stale worldContext/);
+  worldContext = await context(client);
   assert.deepEqual((await readTitle()).structuredContent, expected);
   const page = {
     uuid: entry.uuid + ".JournalEntryPage.note", name: "Watch", type: "text",
@@ -53,7 +60,7 @@ test("an MCP client can read a journal through the GM's compiled module", { time
   globalThis.CONST = { ...globalThis.CONST, JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: 2 } };
   entry.pages = new Map([["note", page]]);
   game.journal.get = (id) => id === "example" ? entry : undefined;
-  const args = { pageUuid: page.uuid, expectedMarkdown: "**Blue**", markdown: "**Blue**\n\n- Stand watch." };
+  const args = { worldContext, pageUuid: page.uuid, expectedMarkdown: "**Blue**", markdown: "**Blue**\n\n- Stand watch." };
   const update = () => client.callTool({ name: "update_markdown_page", arguments: args });
   assert.equal((await update()).structuredContent.markdown, args.markdown);
   assert.equal((await update()).isError, true);
@@ -69,6 +76,7 @@ test("disconnect during a batch preserves the acknowledged prefix and stops disp
   const client = await connect("batch-disconnect-test", "/mcp");
   const socket = await connectGM(address);
   t.after(() => socket.terminate());
+  const worldContext = await context(client, socket);
   let sent = 0;
   socket.on("message", raw => {
     const request = JSON.parse(raw.toString());
@@ -76,7 +84,7 @@ test("disconnect during a batch preserves the acknowledged prefix and stops disp
     else socket.terminate();
   });
   const operations = ["A", "B", "C"].map(name => ({ op: "create", type: "Scene", data: { name } }));
-  const reply = await client.callTool({ name: "apply_document_batch", arguments: { operations } });
+  const reply = await client.callTool({ name: "apply_document_batch", arguments: { worldContext, operations } });
   assert.equal(reply.isError, true);
   assert.equal(sent, 2);
   assert.deepEqual(reply.structuredContent.results.map(r => r.status), ["completed", "unknown", "not_started"]);
@@ -175,13 +183,14 @@ test("large media traverses MCP HTTP and the GM WebSocket intact", async t => {
   const client = await connect("media-test", "/mcp");
   const socket = await connectGM(address);
   t.after(() => socket.terminate());
+  const worldContext = await context(client, socket);
   const base64 = Buffer.alloc(14 * 1024 * 1024, 0xab).toString("base64");
   socket.once("message", raw => {
     const cmd = JSON.parse(raw);
     socket.send(JSON.stringify({ id: cmd.id, result: { data: { intact: cmd.base64 === base64, world: cmd.expectedWorld } } }));
   });
   const result = await client.callTool({ name: "upload_asset",
-    arguments: { expectedWorld: "test", directory: "music", filename: "ambient.mp3", base64 } });
+    arguments: { worldContext, expectedWorld: "test", directory: "music", filename: "ambient.mp3", base64 } });
   assert.deepEqual(result.structuredContent, { intact: true, world: "test" });
 });
 

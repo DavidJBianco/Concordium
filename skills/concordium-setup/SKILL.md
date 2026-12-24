@@ -5,7 +5,7 @@ description: Guide a GM through getting started with Concordium, creating a Foun
 
 # Set up or adopt a Foundry world
 
-For advice only, answer from built-in help and the supplied details. Leave the live game and personal files untouched. For example, “start a new D&D 5.5e world and load my campaign” calls for world setup plus the `content` guide, even if nothing is connected yet.
+For advice only, answer from built-in help and the supplied details. Leave the live game and personal files untouched. For example, “start a new world and load my campaign” calls for world setup plus the `content` guide, even if nothing is connected yet.
 
 ## Choose the starting point
 

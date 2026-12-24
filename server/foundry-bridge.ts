@@ -1,3 +1,6 @@
+import { createHmac } from "node:crypto";
+import type { Contract, Selection } from "../shared/systems.js";
+import { lookup } from "../shared/systems.js";
 import type { Channel } from "../shared/pairing-wire.js";
 import type { SharedLibrary } from "./storage-config.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -11,7 +14,7 @@ export class DeliveryError extends Error {
   constructor(message: string, readonly outcome: "unknown" | "not_started") { super(message); }
 }
 
-export const targetContext = new AsyncLocalStorage<{origin: string; world?: string; campaign?: string; name?: string}>();
+export const targetContext = new AsyncLocalStorage<{origin: string; world?: string; campaign?: string; name?: string; client?: string}>();
 
 export class FoundryBridge {
   constructor(readonly defaultOrigin: string) {}
@@ -21,6 +24,8 @@ export class FoundryBridge {
   storageState?: "checking" | "missing" | "ready" | "failed";
   campaign?: string;
   private world?: string;
+  systemVersion?: string;
+  adapterReason?: string;
   private gameEpoch = 0;
   private offline = false;
   get gameConnected() { return this.socket?.readyState === WebSocket.OPEN && !this.offline; }
@@ -64,6 +69,36 @@ export class FoundryBridge {
     });
   }
   session = 0;
+  private readonly secret = randomUUID();
+  adapter?: { contract: Contract; selection: Selection };
+  get operations() {
+    const a = this.adapter;
+    return a?.contract.operations.filter(op => a.selection.operations.includes(op.id)) ?? [];
+  }
+  private readonly catalogs = new Set<() => void>();
+  observeCatalog(update: () => void) {
+    this.catalogs.add(update);
+    return () => this.catalogs.delete(update);
+  }
+  private refreshCatalog() {
+    for (const update of this.catalogs) update();
+  }
+  visibleOperations(scope: ReturnType<typeof targetContext.getStore>) {
+    return this.gameConnected && this.origin === (scope?.origin ?? this.defaultOrigin) &&
+      (!scope?.world || this.world === scope.world) ? this.operations : [];
+  }
+  get support() {
+    if (!this.adapter) return "core_only";
+    return this.operations.length === this.adapter.contract.operations.length ? "compatible" : "partial";
+  }
+  context() {
+    this.requireGame();
+    return createHmac("sha256", this.secret).update(JSON.stringify([this.session, targetContext.getStore()])).digest("hex");
+  }
+  checkContext(value: unknown) {
+    if (this.context() !== value)
+      throw new DeliveryError("Missing or stale worldContext. Call describe_capabilities and review the current world first.", "not_started");
+  }
   private pending = new Map<string, { resolve(value: Result): void; reject(error: Error): void }>();
   private interrupt() {
     for (const call of this.pending.values())
@@ -81,7 +116,8 @@ export class FoundryBridge {
   }
 
   connect(socket: WebSocket, origin: string, capabilities: readonly string[],
-    channel: Pick<Channel, "send" | "read">, library: SharedLibrary, world: string) {
+    channel: Pick<Channel, "send" | "read">, library: SharedLibrary, world: string, adapter?: FoundryBridge["adapter"],
+    systemVersion?: string, adapterReason?: string) {
     socket.on("error", () => socket.terminate());
     if (this.socket) {
       socket.close(1008, "Another GM tab is connected.");
@@ -93,15 +129,22 @@ export class FoundryBridge {
     this.channel = channel;
     this.library = library;
     this.world = world;
+    this.adapter = adapter;
+    this.systemVersion = systemVersion;
+    this.adapterReason = adapterReason;
     this.supported = new Set(capabilities);
     this.socket = socket;
     this.origin = origin;
+    this.refreshCatalog();
     socket.on("close", () => {
       this.socket = undefined;
+      this.adapter = undefined;
+      this.systemVersion = this.adapterReason = undefined;
       this.library = this.channel = this.storageState = this.campaign = this.world = undefined;
       this.supported.clear();
       this.offline = false;
       this.interrupt();
+      this.refreshCatalog();
     });
     // Process status transitions and replies in wire order, even when
     // decrypting a large reply takes longer than the next small record.
@@ -119,6 +162,7 @@ export class FoundryBridge {
             this.gameEpoch++;
             this.interrupt();
           }
+          this.refreshCatalog();
           return;
         }
         const reply = bridgeReply.parse(message);
@@ -136,9 +180,15 @@ export class FoundryBridge {
         || (command.action === "asset_io" && (command.op === "folder" || (command.op === "finish" && !command.download)))))
       throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
-    if (command.action === "use_activity" && (command.advantage !== undefined || command.disadvantage !== undefined))
-      this.require("attack_details");
-    if (["clone_scene", "inspect_token_selection", "set_token_selection", "use_activity"].includes(command.action)
+    if (command.action === "system_operation") {
+      try {
+        const op = lookup(this.operations, command);
+        command = { ...command, input: op.input.parse(command.input) };
+      } catch {
+        throw new DeliveryError("Operation unavailable or input invalid. Check describe_capabilities.", "not_started");
+      }
+    }
+    if (["clone_scene", "inspect_token_selection", "set_token_selection"].includes(command.action)
         || (command.action === "invoke_action" && command.name === "combat.end")
         || (command.action === "inspect_actor" && (command.name || command.detail))) this.require("native_play");
     const scope = targetContext.getStore();
@@ -149,7 +199,11 @@ export class FoundryBridge {
         throw new DeliveryError("The connected GM tab is in a different world.", "not_started");
       if (command.action === "describe_capabilities") return capabilities;
     }
-    return this.dispatch(command, session);
+    const result = await this.dispatch(command, session);
+    if (command.action === "system_operation" && (session !== this.session || !("data" in result)
+        || !lookup(this.operations, command).output.safeParse(result.data).success))
+      throw new DeliveryError("Unexpected operation result. Inspect before retrying.", "unknown");
+    return result;
   }
 
   private async dispatch(command: BridgeCommand, session: number, probeTimeout?: Error): Promise<Result> {
@@ -159,7 +213,7 @@ export class FoundryBridge {
     if (!channel || socket?.readyState !== WebSocket.OPEN || session !== this.session) throw new DeliveryError("GM session unavailable. Reconnect the intended world.", "not_started");
     const id = randomUUID();
     const request = { ...command, id, ...(this.supports("game_status") && { gameEpoch: this.gameEpoch }) };
-    const interactive = command.action === "use_activity" || (command.action === "invoke_action" && command.name === "combat.end");
+    const interactive = (command.action === "system_operation" && lookup(this.operations, command).interactive) || (command.action === "invoke_action" && command.name === "combat.end");
     const timeoutMs = interactive ? 300_000 : request.action.startsWith("asset_") ? 120_000 : ["clone_scene", "upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
     let timeout: NodeJS.Timeout | undefined;
     try {

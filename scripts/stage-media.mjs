@@ -65,8 +65,10 @@ async function main() {
       args: [cli, "stdio", ...(values.profile ? ["--profile", path.resolve(values.profile)] : []),
         ...(values.target ? ["--target", values.target] : [])]
     }));
+    let worldContext;
     await stageMedia({ ...values, files: positionals, report: row => console.log(JSON.stringify(row)), call: async (name, args) => {
-      const result = await client.callTool({ name, arguments: args });
+      const result = await client.callTool({ name, arguments: {worldContext, ...args} });
+      if (name === "describe_capabilities") worldContext = result.structuredContent?.worldContext;
       if (result.isError) throw new Error(result.content[0].text);
       return result.structuredContent;
     } });

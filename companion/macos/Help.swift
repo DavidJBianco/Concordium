@@ -83,10 +83,18 @@ struct HelpView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text("Bridge protocol \(info.protocolNumber)").font(.headline)
             Text("Server \(bridge?.serverVersion ?? "—")  ·  Module \(bridge?.moduleVersion ?? "—")  ·  Module protocol \(bridge?.moduleProtocol.map(String.init) ?? "—")")
+            if let bridge, bridge.connected, let system = bridge.system {
+                Text([system, bridge.systemVersion].compactMap { $0 }.joined(separator: " "))
+                if let version = bridge.adapterVersion {
+                    Text("Adapter \(version) · \(bridge.adapterSupport ?? "unknown")")
+                } else if let reason = bridge.adapterReason {
+                    FeedbackLabel(.warning, "Core only. " + reason)
+                }
+            }
             if let features = bridge?.features {
                 let missing = info.features.filter { !features.contains($0) }
                 if missing.isEmpty {
-                    FeedbackLabel(.success, "All optional features available")
+                    FeedbackLabel(.success, "All bridge features available")
                 } else {
                     FeedbackLabel(.warning, "Update the module to use " + missing.joined(separator: ", "))
                 }

@@ -8,7 +8,6 @@ export const sheetInput = z.strictObject({
   itemUuid: uuid.optional(), offset: z.number().int().nonnegative().optional().describe("Character offset for large detail JSON.")
 }).refine(i => !!i.subjectUuid !== !!i.name, "Supply one subjectUuid or exact actor name.")
   .refine(i => (i.detail === "item") === !!i.itemUuid && (!i.offset || !!i.detail), "Only item detail requires itemUuid. Offsets require detail.");
-export const hpInput = z.object({ ...actor, expectedHP: z.number().int().nonnegative(), hp: z.number().int().nonnegative() });
 export const giveItemInput = z.object({
   actorUuid: uuid, itemUuid: uuid.describe("Source world or compendium Item UUID."),
   quantity: z.number().int().positive().optional(), equipped: z.boolean().optional()
@@ -35,16 +34,13 @@ const audience = z.discriminatedUnion("kind", [
 ]);
 export const chatInput = z.object({ text: z.string().trim().min(1).max(12000), audience });
 export const diceInput = z.object({ formula: z.string().trim().min(1).max(200), audience: audience.optional() });
-export const checkInput = z.object({ ...actor, kind: z.enum(["ability", "save", "skill"]), key: z.string().min(1), audience: audience.optional() });
 export type SessionCommand =
   | ({ action: "inspect_actor" } & z.infer<typeof sheetInput>)
-  | ({ action: "set_actor_hp" } & z.infer<typeof hpInput>)
   | ({ action: "give_actor_item" } & z.infer<typeof giveItemInput>)
   | ({ action: "place_actor_token" } & z.infer<typeof placeInput>)
   | ({ action: "stage_encounter" } & z.infer<typeof stageInput>)
   | ({ action: "check_scene_readiness" } & z.infer<typeof readinessInput>)
   | ({ action: "post_chat" } & z.infer<typeof chatInput>)
   | ({ action: "roll_dice" } & z.infer<typeof diceInput>)
-  | ({ action: "roll_actor_check" } & z.infer<typeof checkInput>)
   | { action: "list_chat_recipients" };
 export type Audience = z.infer<typeof audience>;

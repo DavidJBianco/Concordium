@@ -2,9 +2,9 @@
 
 [Design review](README.md) · [Mechanics and source evidence](study.md)
 
-These are original briefs and proposed tests. **None has been run in this study.** The D&D and CoC7 scenarios are initial adapter targets. Alien and Carl exercise the core, native comparison and design limits. The fifth system is a future test fixture only.
+These are original briefs and proposed tests. See [actual Milestone B coverage](milestone-b.md). Use only local disposable worlds unless the GM explicitly authorizes a hosted test. The agent can operate independent GM and player browser sessions. Human participation is optional for usability. The D&D and CoC7 scenarios are initial adapter targets. Alien and Carl exercise the core, native comparison and design limits. The fifth system runs only in a test checkout.
 
-## How to run a comparison later
+## How to run a comparison
 
 1. Use a disposable local test world with authorized fixtures. Confirm identity through `describe_capabilities`, record the exact Foundry/system/module versions, settings, optional content, GM and connected player coverage. Capture the active scene, viewed level, selection, targets, initiative, time, ownership and relevant document values.
 2. Run the procedure manually as GM or designated player. Record actors, tokens, items, original card and follow-up UUIDs, audience, observed inputs, changes and any control that requires the GM. Reset to the same starting state before the MCP case. Keep links stable where required. A cloned scene can share actors.
@@ -24,6 +24,8 @@ A flooded road cuts off a signal tower. A courier is trapped on the parapet. A s
 | D2 · “Shoot the gate sentry. Keep the shot private.” | Use the bow on that token. Inspect mode and ammunition. Change targets to the twin after the attack. | Capture exact attacker, target, card and kept die. Before any linked damage, verify the original intended token on the card. On a confirmed hit apply once with authorization. Check both sheets and base actor. Stop if the card disappears or privacy cannot be preserved. |
 | D3 · “Resolve the ward against both sentries.” | Use a multi-target save effect on eligible humanoids. Check the activity DC and linked saves. Compare a split result with all-success and pending cases. | Preserve the original defender list after retargeting. Show eligible recipients per effect. A successful defender must be excluded from a failure-only effect even if the card leaves it checked. Keep manual selection until separately verified. Check one resource spend, each effect origin and concentration. |
 | D4 · “The hero takes 8 fire damage.” | Start with 12 HP, 3 temporary HP, no applicable mitigation or automation. Compare native application to an explicit regular HP correction on a reset fixture. | Expect 7 HP and 0 temporary after damage. Directly setting regular HP to 4 should preserve temporary HP. Confirm stale expected HP is rejected after intervening healing. Check prompts and actual status separately. |
+
+Run under legacy (2014) and modern (2024) world settings. Include matching documents, a legacy Item in a modern world, modern content in a legacy world where supported and mixed documents on one Actor. Check the source edition separately from the default. Compare native behavior rather than inferring the outcome from a year.
 
 Repeat D2–D3 with changed targets during the dialog, a cancelled use and an interrupted reply. Inspect card, ammunition, slots and effects before deciding what remains. A consumed resource with a missing linked attack must never trigger an automatic second use.
 
@@ -69,7 +71,7 @@ A shuttered department store has a timed evacuation contest. Two crawlers can re
 
 ## Fictional system • The Bellkeepers
 
-This future test fixture deliberately has no HP, ability scores, d20, spell slots or conventional initiative. Three bellkeepers share a tower's bag of colored stones. A secret exchange can change another keeper's available actions. The fixture supplies deterministic draws and a revision counter on the tower. Its rules and schemas live only in the test adapter.
+This [test fixture](../../tests/fixtures/bellkeepers/) deliberately has no HP, ability scores, d20, spell slots or conventional initiative. Three bellkeepers share a tower's bag of colored stones. A secret exchange can change another keeper's available actions. The fixture supplies deterministic draws and a revision counter on the tower. Its rules and schemas live only in the test adapter.
 
 | ID | Setup and action | Pass condition |
 | --- | --- | --- |

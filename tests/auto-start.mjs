@@ -146,7 +146,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
   assert.equal(tool.annotations.openWorldHint, false);
   const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
   const { resources } = await client.listResources();
-  const guides = ["setup", "content", "delivery", "combat", "storage"];
+  const guides = ["setup", "content", "delivery", "combat", "storage", "dnd5e"];
   assert.deepEqual(tool.inputSchema.properties.skill.enum, guides);
   assert.deepEqual(resources.map(r => r.uri).sort(),
     guides.map(id => `concordium://skills/concordium-${id}/SKILL.md`).sort());
@@ -158,9 +158,13 @@ test("MCP instructions route to readable guides before a GM connects, without em
     const summary = `skill="${skill}" — ${resource.description}`;
     assert.ok(instructions.includes(`${summary} ${uri}`));
     assert.ok(tool.description.includes(summary));
-    const text = await readFile(path.join(checkout.directory, "skills", name), "utf8");
+    const text = await readFile(skill === "dnd5e" ? "systems/dnd5e/guide.md" : path.join(checkout.directory, "skills", name), "utf8");
     if (skill === "combat") {
-      for (const term of ["inspect_token_selection", "set_token_selection", "use_activity", "combat.end", "manual fallback",
+      for (const term of ["inspect_token_selection", "set_token_selection", "combat.end"]) assert.ok(text.includes(term));
+      assert.doesNotMatch(text, /dnd5e|D&D|use_activity|roll_actor_check/i);
+    }
+    if (skill === "dnd5e") {
+      for (const term of ["use_activity", "manual fallback",
         "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
         assert.ok(text.includes(term), term);
     }

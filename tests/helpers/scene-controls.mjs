@@ -12,7 +12,7 @@ export async function sceneControls(onCode) {
   globalThis.game.settings = {
     registerMenu() {},
     register(module, key, spec) { settings.set(key, { spec, value: spec.default }); },
-    get(module, key) { return settings.get(key).value; },
+    get(module, key) { if (module === "dnd5e") return "modern"; return settings.get(key).value; },
     set(module, key, value) {
       const setting = settings.get(key);
       setting.value = value;
@@ -31,6 +31,7 @@ export async function sceneControls(onCode) {
     return layers;
   } };
   globalThis.Hooks = {
+    off(name) { delete events[name]; },
     on(name, fn) { events[name] = fn; if(name === "renderSceneControls") render = fn; },
     once(name, fn) {
       if (name === "ready") ready = fn;
@@ -66,7 +67,7 @@ export async function sceneControls(onCode) {
     getItem: key => store(key).get(key), setItem: (key, value) => store(key).set(key, value),
     removeItem: key => store(key).delete(key)
   } });
-  await import("../../dist/module/bridge.js");
+  await import("../../dist/module/bridge.js?tab=" + crypto.randomUUID());
   return {
     ready, choices, secrets, events,
     render() { render({}, root); return item?.button; }

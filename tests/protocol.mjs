@@ -1,3 +1,4 @@
+import { context } from "./helpers/adapter.mjs";
 import { sceneControls } from "./helpers/scene-controls.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -13,12 +14,13 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
   const status = async () => JSON.parse((await promisify(execFile)(process.execPath,
     [cli, "status", "--profile", profile], { env })).stdout).bridge;
   const client = await connect("compatibility");
-  const read = () => client.callTool({ name: "read_journal_title", arguments: {} });
+  let worldContext;
+  const read = () => client.callTool({ name: "read_journal_title", arguments: {worldContext} });
   const open = () => new WebSocket("ws://" + address + "/concordium/bridge", { origin });
   const legacy = new WebSocket("ws://" + address + "/bridge", { origin });
   assert.match((await once(legacy, "error"))[0].message, /426/);
   assert.equal((await status()).issue, "module");
-  for (const [override, issue] of [[{ protocol: 3 }, "companion"], [{ protocol: 1 }, "module"], [{ protocol: undefined }, "unknown"],
+  for (const [override, issue] of [[{ protocol: 4 }, "companion"], [{ protocol: 1 }, "module"], [{ protocol: undefined }, "unknown"],
     [{ protocol: 0 }, "unknown"], [{ environment: "other" }, "environment"], [{ version: "" }, "unknown"]]) {
     const socket = open();
     await once(socket, "open");
@@ -49,10 +51,12 @@ test("protocol confirmation gates GM operations and rejected peers cannot replac
       : { world: "test-world", foundryVersion: "14.371", journal: null };
     socket.send(JSON.stringify({ id, result }));
   });
-  const move = await client.callTool({ name: "asset_library", arguments: { operation: "move", path: "x.png", destination: "y.png" } });
+  worldContext = await context(client);
+  calls.length = 0;
+  const move = await client.callTool({ name: "asset_library", arguments: { worldContext, operation: "move", path: "x.png", destination: "y.png" } });
   assert.equal(move.structuredContent.status, "not_started");
   assert.match(move.structuredContent.message, /asset_repair/);
-  const readiness = await client.callTool({ name: "asset_references", arguments: { operation: "readiness" } });
+  const readiness = await client.callTool({ name: "asset_references", arguments: { worldContext, operation: "readiness" } });
   assert.match(readiness.structuredContent.message, /asset_readiness/);
   assert.deepEqual(calls, ["describe_capabilities", "describe_capabilities"]);
   const other = open();
@@ -80,7 +84,7 @@ test("compiled GM module rejects incompatible servers and commands before ready"
   const button = (await sceneControls()).render();
   // No real help dialog in this wire protocol test.
   delete globalThis.document;
-  for (const protocol of [3, 2]) {
+  for (const protocol of [4, 3]) {
     button.click();
     socket.onopen();
     const deliver = msg => socket.onmessage({ data: JSON.stringify(msg) });
@@ -88,7 +92,7 @@ test("compiled GM module rejects incompatible servers and commands before ready"
 
     assert.deepEqual(socket.sent.map(m => m.type), ["hello"]);
     assert.equal(button["aria-pressed"], "false");
-    assert.equal(socket.reason, protocol === 2 ? "unknown" : "module");
+    assert.equal(socket.reason, protocol === 3 ? "unknown" : "module");
   }
 });
 
@@ -106,9 +110,11 @@ test("asset scans work independently of optional file transfer support", async t
       : { confirmed: [] };
     socket.send(JSON.stringify({ id, result: { data } }));
   });
-  const scan = await client.callTool({ name: "asset_references", arguments: { operation: "scan", source: "x.png" } });
+  const worldContext = await context(client);
+  calls.length = 0;
+  const scan = await client.callTool({ name: "asset_references", arguments: { worldContext, operation: "scan", source: "x.png" } });
   assert.deepEqual(scan.structuredContent.confirmed, []);
-  const list = await client.callTool({ name: "asset_library", arguments: { operation: "list" } });
+  const list = await client.callTool({ name: "asset_library", arguments: { worldContext, operation: "list" } });
   assert.match(list.structuredContent.message, /asset_io/);
   assert.deepEqual(calls, ["describe_capabilities", "asset_scan", "describe_capabilities"]);
 });

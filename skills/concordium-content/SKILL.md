@@ -22,7 +22,7 @@ Recommend an adapted preview for existing material. Offer edits or import as-is.
 - Group information the GM needs together. Suggest pages from headings and let the GM reorganize before import. Group minor locations when useful. Avoid arbitrary page lengths. Minimize scrolling, page switching and opening multiple entries.
 - For complex encounters, start with **GM At-a-Glance** as a short section or first page. Include relevant participants, motives, risks and triggers. Embed links naturally. Add separate navigation only for important links that do not fit. Skip redundant summaries for simple encounters.
 - Repeat brief facts the GM will need immediately, such as tactics or what an NPC will divulge. Link to full entries for the rest. Use short bullets and bold cues.
-- Include clearly labeled **Read aloud** blockquotes for meaningful introductions unless the GM opts out. Describe only what is immediately perceptible. Put conditional reveals under supplied triggers such as Passive Perception or Investigation. Reserve additional quotes for discoveries that benefit from narration.
+- Include clearly labeled **Read aloud** blockquotes for meaningful introductions unless the GM opts out. Describe only what is immediately perceptible. Put conditional reveals under supplied triggers such as a successful search. Reserve additional quotes for discoveries that benefit from narration.
 - For NPCs, include relevant appearance, mannerisms, motivations, knowledge versus willingness to share, secrets and background. For items, omit information already on the sheet. Omit irrelevant sections. Never invent facts, checks or DCs to complete a layout.
 
 Example layout for a private GM page, using only details supplied for the encounter:
@@ -31,7 +31,7 @@ Example layout for a private GM page, using only details supplied for the encoun
 >
 > A door hangs from one hinge. Something scratches inside the tower.
 
-**Passive Perception 15+** — A second sound comes from beneath the floor.
+**After examining the floor** — A second sound comes from beneath the floor.
 
 **Investigation DC 15**
 
@@ -61,5 +61,5 @@ Headings and quotes confer no privacy. Inspect effective ownership on both the j
 
 - Inspect an existing actor by unique world `name` or `subjectUuid` using `inspect_actor`. For a specific placed creature use the Token UUID. Request `detail` of `system`, `effects` or `item` with its owned `itemUuid` as needed. Follow `nextOffset` for large results and protect private notes. Read `combat` for activities, targeting and rolls.
 - Use the supplied actor details and Foundry defaults. Generic actor and item writes cover basic fields and art. Check supported fields before promising statistics or descriptions. Offer reviewed text for manual entry when necessary. `give_actor_item` copies an existing item into inventory.
-- Set portrait `img` separately from `prototypeToken.texture.src`. For a new actor with only a portrait, try the portrait for the token and warn it may fit poorly. For placed tokens offer a review across all scenes, grouped by scene and token. Compare against the old prototype, skip customized art by default and allow exclusions. Only change approved `texture.src` fields in place. Never recreate tokens. Where position, orientation, conditions, HP or custom state cannot be verified, flag that limit and defer bulk propagation.
+- Set portrait `img` separately from `prototypeToken.texture.src`. For a new actor with only a portrait, try the portrait for the token and warn it may fit poorly. For placed tokens offer a review across all scenes, grouped by scene and token. Compare against the old prototype, skip customized art by default and allow exclusions. Only change approved `texture.src` fields in place. Never recreate tokens. Where position, orientation, conditions or custom state cannot be verified, flag that limit and defer bulk propagation.
 - Keep new PCs private by default. Ask about player access once per request, including a batch of pregens. Check default ownership before sharing. Offer separate control and vision choices for accompanying creatures and a review on reassignment. Use `check_scene_readiness` with explicit roster, token and level as appropriate. Ownership alone proves neither control at the table nor what a player can see.

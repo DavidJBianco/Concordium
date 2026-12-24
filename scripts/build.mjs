@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { treeId } from "../dist/server/environment.js";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
@@ -5,8 +6,52 @@ import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 
+
+const ids = (await readdir("systems", { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name).sort();
+const fingerprints = {}, guides = {};
+for (const id of ids) {
+  if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(id)) throw new Error("Invalid system directory");
+  const hash = createHash("sha256");
+  for (const file of (await readdir("systems/" + id, { recursive: true })).sort()) {
+    if (/\.(?:[cm]?[jt]s|md)$/.test(file)) hash.update(file).update(await readFile("systems/" + id + "/" + file));
+  }
+  guides[id] = await readFile("systems/" + id + "/guide.md", "utf8");
+  fingerprints[id] = hash.digest("hex");
+}
+for (const [layer, entry] of [["shared", "contract"], ["module", "adapter"]]) {
+  const imports = ids.map((id, i) => `import { ${entry} as a${i} } from "./dist/systems/${id}/${entry}.js";`);
+  const rows = ids.map((id, i) => {
+    const metadata = { fingerprint: fingerprints[id], ...(layer === "shared" && { guideText: guides[id] }) };
+    return `{ ...a${i}, ...${JSON.stringify(metadata)} }`;
+  });
+  const contents = [
+    ...imports,
+    'export { lookup } from "./dist/shared/systems.js";',
+    `export const installed = [${rows.join(",")}];`
+  ].join("\n");
+  await build({ stdin: { contents, resolveDir: process.cwd() },
+    bundle: true, format: "esm", outfile: "dist/" + layer + "/installed.js",
+    external: layer === "shared" ? ["zod"] : [],
+    plugins: [{ name: "single-core", setup(b) {
+      b.onResolve({ filter: /^\.\.\/\.\.\/module\// }, args => ({ path: "./" + args.path.split("/").pop(), external: true }));
+    }}] });
+}
+const { installed } = await import("../dist/shared/installed.js");
+// Fail a build before it can advertise an unusable contract.
+const names = new Set(["invoke_system", "query_system"]);
+for (const [i, c] of installed.entries()) {
+  if (c.id !== ids[i] || c.api !== 1 || !c.guideText.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.guide)) throw new Error("Invalid adapter " + ids[i]);
+  for (const op of c.operations) {
+    if (!op.id.startsWith(c.id + ".") || !Number.isSafeInteger(op.revision) || op.revision < 1) throw new Error("Invalid operation " + op.id);
+    for (const name of [op.id, op.tool].filter(Boolean)) {
+      if (names.has(name)) throw new Error("Duplicate operation or tool " + name);
+      names.add(name);
+    }
+  }
+}
 const moduleDir = new URL("../dist/module/", import.meta.url);
 await mkdir(moduleDir, { recursive: true });
+await copyFile("node_modules/zod/LICENSE", new URL("zod-LICENSE", moduleDir));
 await copyFile(new URL("../module/module.json", import.meta.url), new URL("module.json", moduleDir));
 for (const file of ["setup.html", "control.css"]) {
   await copyFile(new URL("../module/" + file, import.meta.url), new URL(file, moduleDir));
@@ -46,7 +91,7 @@ if (process.argv.includes("--package")) {
   const sources = await readdir(new URL("../module/", import.meta.url));
   const files = sources.filter(name => name.endsWith(".ts") && !name.endsWith(".d.ts"))
     .map(name => name.slice(0, -3) + ".js");
-  for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", "asset-path.js", "pairing-wire.js", "tssrp6a-LICENSE", ...files.sort()]) {
+  for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", "asset-path.js", "pairing-wire.js", "tssrp6a-LICENSE", "zod-LICENSE", "installed.js", ...files.sort()]) {
     zip.addFile(new URL(name, moduleDir), name);
   }
   zip.end();

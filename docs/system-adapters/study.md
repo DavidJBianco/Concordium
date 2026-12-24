@@ -96,8 +96,8 @@ Check table presence, ambiguity and outcomes without triggering them. Never emul
 
 | Material | Adequate now | Needed before broader claims |
 | --- | --- | --- |
-| D&D 5e | Existing results and source cover the extraction plan. | Check actual system version, edition-specific content and automation settings for live parity. No additional book needed for extraction. |
-| CoC7 | Quick-Start covers the initial investigator, skill, push, Sanity and combat cases. | Consult the Keeper rules for optional Luck spending, longer-term insanity, chases and detailed edge cases if those enter scope. Confirm enabled variants first. |
+| D&D 5e | See [Milestone B](milestone-b.md) for local 6.1.2 coverage. | Check 6.0.6 live before claiming equivalent coverage there. Review each new release separately. No additional book needed for extraction. |
+| CoC7 | Quick-Start covers the initial investigator, skill, push, Sanity and combat cases. | The Keeper Rulebook v1.9 is now available locally. At Milestone C consult it for optional Luck spending, longer-term insanity, chases and detailed edge cases if those enter scope. Confirm enabled variants first. |
 | Alien | The supplied two-sided reference covers the core roll, action options, stealth sequence and tables for the design study. | Before rules-aware automation, seek Evolved rules for synthetic exceptions, repeated responses, push limits, supplies, creature and ship procedures. Check native table availability separately. A book alone cannot supply missing Foundry data. |
 | Carl | The supplied core book covers the selected mechanics. | Verify native availability of the GM screen and prepared content in an actual installation. No further book needed for these probes. |
 

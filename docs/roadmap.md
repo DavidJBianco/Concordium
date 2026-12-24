@@ -10,16 +10,16 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
-**Branch review checkpoint.** On `feature/system-adapters`, stop after Phase 2 for GM review. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
+**Stopped at Milestone B for GM review.** [Implementation and test record](system-adapters/milestone-b.md). Local Foundry only unless the GM explicitly authorizes hosted work. Start with the [proposed architecture and decisions](system-adapters/README.md). The current product and combat priorities remain unchanged.
 
 - [x] **0. Establish the baseline.** Branch from `dev` at `0b5528e`. On Node 24, all 126 tests passed with no skips. The unmodified macOS companion checks passed in an isolated build. See the [baseline record](system-adapters/README.md#baseline-and-stop-point).
 - [x] **1. Study four systems.** Compare pinned D&D5e, CoC7, Alien Evolved and Dungeon Crawler Carl source with available rules and prior checks. Record the [capability matrix, profiles and remaining evidence gaps](system-adapters/study.md). No test world or player was accessed.
 - [x] **2. Propose the design.** Document peer adapters, compatibility, session binding, custom operations, skills, extraction boundaries and [acceptance scenarios](system-adapters/scenarios.md), including the fictional Bellkeepers test. No implementation or new live verification.
-- [ ] **Review with the GM** before implementation. Resolve context and protocol migration, tool discovery for cached clients, and initial CoC7 scope.
-- [ ] **3–4.** Implement the core-only path and adapter lifecycle. Prove extensibility with the fictional fixture.
-- [ ] **5–7.** Extract D&D5e, separate tools and guides, verify parity and preserve manual safeguards.
-- [ ] **8–9.** Implement the CoC7 peer and exercise The Last Broadcast.
-- [ ] **10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
+- [x] **Design review.** Clean protocol/schema break. Preserve shared campaign directories, storage paths, flags and the existing Level 2 manual boundaries. Test both D&D editions and mixed content. Use agent-operated local clients.
+- [x] **A · 3–4.** Added protocol 3, per-session activation, core-only fallback, operation schemas and discovery. Exercised the Bellkeepers package in a separate build.
+- [x] **B · 5–7.** Extracted D&D5e and its guide. All 130 tests passed. The macOS companion checks passed and all 30 ZIP files matched. Tested the local module through MCP on Foundry 14.371 with D&D5e 6.1.2 in both editions, mixed equipment, separate GM/player views and manual linked follow-ups. No hosted work. Live 6.0.6 and desktop app refresh remain unverified. Review before C.
+- [ ] **C · 8–9.** After Milestone B review, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
+- [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 
 ### Companion and local server
 

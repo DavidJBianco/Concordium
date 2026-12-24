@@ -15,12 +15,12 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 export const cli = fileURLToPath(new URL("../../dist/server/cli.js", import.meta.url));
 export const origin = "https://foundry.example";
 
-export async function startNative(t, { http = true, args = [], profile } = {}) {
+export async function startNative(t, { http = true, args = [], profile, origin: allowedOrigin = origin } = {}) {
   const home = await mkdtemp(path.join(tmpdir(), "concordium-test-"));
   profile ??= path.join(home, "Private profile");
   const env = { ...process.env, HOME: home };
   const child = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--profile", profile,
-    "--origin", origin, "--port", "0", ...(http ? ["--http"] : []), ...args],
+    "--origin", allowedOrigin, "--port", "0", ...(http ? ["--http"] : []), ...args],
     { cwd: home, env, stdio: ["pipe", "ignore", "pipe"] });
   const closed = once(child, "close");
   const clients = [];
@@ -66,7 +66,7 @@ export async function startNative(t, { http = true, args = [], profile } = {}) {
 
 // Frozen wire example, intentionally independent of the current public version.
 export async function greeting(overrides = {}) {
-  return { type: "hello", protocol: 2, user: "gm", name: "Gamemaster", mode: "pair", id: crypto.randomUUID(), version: "0.3.7", environment: await treeId(),
+  return { type: "hello", protocol: 3, user: "gm", name: "Gamemaster", mode: "pair", id: crypto.randomUUID(), version: "0.3.7", environment: await treeId(),
     world: "test-world", system: "dnd5e",
     features: ["asset_io", "asset_scan", "asset_repair", "asset_picker_access", "asset_inventory"], ...overrides };
 }

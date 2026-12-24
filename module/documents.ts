@@ -1,3 +1,4 @@
+import { currentAdapter, activeTools, activeFeatures, selection } from "./adapters.js";
 import { editableAssets } from "./asset-fields.js";
 import { protocol, version, features } from "./build-info.js";
 import type { DocumentType, WorldCommand } from "../shared/world.js";
@@ -146,7 +147,7 @@ function canObserve(handout: Handout, user: Player) {
 }
 function isWritable(type: DocumentType, path: string) {
   if (scopes[type].write.includes(path)) return true;
-  if (type === "Item" && game.system.id === "dnd5e" && ["system.equipped", "system.quantity"].includes(path)) return true;
+  if (type === "Item" && Object.hasOwn(currentAdapter()?.itemFields ?? {}, path)) return true;
   if (type !== "Token" || !path.startsWith("detectionModes.")) return false;
   const [, mode, field, ...rest] = path.split(".");
   return !rest.length && Object.hasOwn(CONFIG.Canvas.detectionModes, mode) && ["enabled", "range"].includes(field);
@@ -156,7 +157,7 @@ function describe(type: DocumentType) {
   const schema = CONFIG[type].documentClass.schema;
   const modePaths = type === "Token" ? Object.keys(CONFIG.Canvas.detectionModes).flatMap(mode =>
     ["enabled", "range"].map(key => "detectionModes." + mode + "." + key)) : [];
-  const itemPaths = type === "Item" && game.system.id === "dnd5e" ? ["system.quantity", "system.equipped"] : [];
+  const itemPaths = type === "Item" ? Object.keys(currentAdapter()?.itemFields ?? {}) : [];
   const fields = [...scope.write, ...modePaths, ...itemPaths, ...scope.read ?? []].map(path => {
     const field = schema.getField(path, { source: type === "RegionBehavior" ? { type: "teleportToken" } : {} });
     return { path, writable: isWritable(type, path), fieldType: field?.constructor.name, required: field?.required };
@@ -214,8 +215,7 @@ export function checkWrite(type: DocumentType, data: Data, existing?: Doc) {
     if (type === "Item" && key.startsWith("system.")) {
       const itemType = data.type ?? existing?.toObject().type;
       if (!CONFIG.Item.documentClass.schema.getField(key, { source: { type: itemType } })) throw new Error("Field unavailable on this item type: " + key);
-      if (key === "system.quantity" && (typeof value !== "number" || !Number.isInteger(value) || value < 0)) throw new Error("Expected a nonnegative integer quantity.");
-      if (key === "system.equipped" && typeof value !== "boolean") throw new Error("Expected equipped to be a boolean.");
+      currentAdapter()!.itemFields![key](value);
     }
     if (type === "Region" && key === "shapes") {
       checkShapes(value);
@@ -248,10 +248,10 @@ export async function handleWorldCommand(command: WorldCommand): Promise<{ data:
 async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
   switch (command.action) {
     case "describe_capabilities":
-      return { data: { world: game.world.id, bridgeProtocol: protocol, moduleVersion: version, bridgeFeatures: features, foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
+      return { data: { world: game.world.id, bridgeProtocol: protocol, moduleVersion: version, bridgeFeatures: [...features, ...activeFeatures()], adapter: selection(), foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
         regionShapeTypes, regionBehaviorTypes: ["teleportToken"],
         assetProtocol: 1, assetInventory: true, actions: ["clone_scene", "inspect_token_selection", "set_token_selection", "combat.end", "create_image_page", "import_dungeon_alchemist_map", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
-          "post_chat", "roll_dice", ...(game.system.id === "dnd5e" ? ["roll_actor_check", "set_actor_hp", "use_activity"] : []), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", ...(game.system.id === "dnd5e" ? ["apply_actor_damage"] : []), "switch_scene", "control_playlist"] } };
+          "post_chat", "roll_dice", ...activeTools(), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", "switch_scene", "control_playlist"] } };
     case "describe_document_type":
       return { data: describe(command.type) };
     case "get_document_ownership":

@@ -22,7 +22,7 @@ const skillFiles = [
   },
   {
     id: "combat", name: "concordium-combat/SKILL.md",
-    description: "Operate Foundry combat, initiative, turns, player requests, sheet inspection, spell slots, selection, targeting, rolls, checks, saves, damage, HP, conditions, attacks, casting and item use, token movement and party transitions."
+    description: "Operate Foundry combat, initiative, turns, player requests, sheet inspection, selection, targeting, rolls, checks, conditions and item use, token movement and party transitions."
   },
   {
     id: "storage", name: "concordium-storage/SKILL.md",
@@ -61,9 +61,17 @@ export async function loadBundle() {
       hash.update(JSON.stringify([directory, name, await localFile(path.join(folder, name))]));
     }
   }
-  const skills = await Promise.all(skillFiles.map(async skill => ({
+  const core = await Promise.all(skillFiles.map(async skill => ({
     ...skill, uri: "concordium://skills/" + skill.name, text: await localFile(path.join(root, "skills", skill.name))
   })));
+  const { installed } = await import("../shared/installed.js");
+  const skills = [...core, ...installed.map(adapter => {
+    const name = "concordium-" + adapter.guide + "/SKILL.md";
+    return { id: adapter.guide, name, uri: "concordium://skills/" + name,
+      text: adapter.guideText, description: "Only for " + adapter.id + " mechanics or explicit offline advice. " +
+        (adapter.guideText.match(/^description: (.+)$/m)?.[1] ?? "") };
+  })];
+  if (new Set(skills.map(s => s.id)).size !== skills.length) throw new Error("Duplicate adapter guide");
   const build = hash.update(JSON.stringify(skills)).digest("hex");
   return { build, skills };
 }

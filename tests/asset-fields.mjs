@@ -189,9 +189,11 @@ test("readiness through stdio MCP surfaces schema gaps, skipped scopes and patte
   const server = await startNative(t);
   const client = await server.connect("asset-readiness");
   await openGMTab(t, server.address);
+  let worldContext;
   const call = async (name, args) => {
-    const reply = await client.callTool({ name, arguments: args });
+    const reply = await client.callTool({ name, arguments: {worldContext, ...args} });
     assert(!reply.isError, JSON.stringify(reply.content));
+    if (name === "describe_capabilities") worldContext = reply.structuredContent.worldContext;
     return reply.structuredContent;
   };
   assert.equal((await call("describe_capabilities", {})).world, "test-world");

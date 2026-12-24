@@ -1,3 +1,4 @@
+import { installed } from "../shared/installed.js";
 import { WebSocket } from "ws";
 import { z } from "zod";
 import { handshakeTimeout, mismatch, protocol, problems } from "../shared/bridge-protocol.js";
@@ -63,6 +64,8 @@ export class Negotiation {
       connected: !!active, ...this.failure, paired: this.store.list(), pending: this.pending?.info,
       ...(active && { moduleVersion: active.version, moduleProtocol: active.protocol,
         world: active.world, system: active.system, features: active.features,
+        systemVersion: this.bridge.systemVersion, adapterVersion: this.bridge.adapter?.contract.version,
+        adapterSupport: this.bridge.support, adapterReason: this.bridge.adapterReason,
         id: active.id, name: active.name, library: this.bridge.library, storageState: this.bridge.storageState, campaign: this.bridge.campaign }) };
   }
   approve(id: string, code: string) {
@@ -168,6 +171,20 @@ export class Negotiation {
       const confirm = await channel.read(raw);
       if (done || confirm.type !== "confirm") return cancel();
       const library = sharedLibrary.parse(confirm.library);
+      let adapter: FoundryBridge["adapter"];
+      const systemVersion = label.optional().parse(confirm.systemVersion);
+      let reason = installed.some(c => c.id === peer?.system)
+        ? "Unsupported version or unsuccessful system probe." : "No bundled adapter for this game system.";
+      if (peer.features.includes("system_adapters") && confirm.adapter) {
+        const selection = z.strictObject({
+          id: label, version: label, foundry: label, fingerprint: label, profile: z.record(z.string(), z.json()),
+          operations: z.array(label).max(128)
+        }).parse(confirm.adapter);
+        const contract = installed.find(c => c.id === selection.id);
+        reason = "Adapter builds differ. Rebuild and install the matching module.";
+        if (contract && selection.id === peer.system && selection.version === systemVersion && contract.fingerprint === selection.fingerprint &&
+            contract.supports(selection.version, selection.foundry)) adapter = { selection, contract };
+      }
       if (this.active) return fail("busy");
       const info = device(origin, peer);
       if (secret ? this.store.lookup(info) !== secret : this.store.has(peer.id)) return cancel();
@@ -187,8 +204,8 @@ export class Negotiation {
       }, 30000);
       socket.once("close", () => { clearInterval(pulse); this.active = undefined; free(); });
       this.failure = this.bridge.unavailable = undefined;
-      void channel.send(text => socket.send(text), { type: "ready", gameStatus: peer.features.includes("game_status") }).catch(() => socket.terminate());
-      this.bridge.connect(socket, origin, peer.features, channel, library, peer.world);
+      void channel.send(text => socket.send(text), { type: "ready", adapter: !!adapter, gameStatus: peer.features.includes("game_status") }).catch(() => socket.terminate());
+      this.bridge.connect(socket, origin, peer.features, channel, library, peer.world, adapter, systemVersion, adapter ? undefined : reason);
       if (library.provider === "filepicker") {
         this.bridge.storageState = "ready";
       } else {

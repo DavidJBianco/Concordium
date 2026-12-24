@@ -1,3 +1,4 @@
+import { context } from "./helpers/adapter.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { once } from "node:events";
@@ -139,8 +140,9 @@ test("two paired GM servers share one S3 folder through stdio with independent k
       assert.equal(status.bridge.storageState,"ready");
       break;
     }
+    const worldContext = await context(client);
     return async (name, input) => {
-      const result = await client.callTool({name,arguments:input});
+      const result = await client.callTool({name,arguments:{worldContext,...input}});
       assert(!result.isError, result.content[0]?.text);
       return result.structuredContent;
     };

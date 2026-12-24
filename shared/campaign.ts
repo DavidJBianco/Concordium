@@ -16,10 +16,6 @@ export const usePreviewInput = z.object({
 export const overviewInput = z.object({ combatUuid: uuid });
 export const initiativeInput = z.object({ combatantUuid: uuid, initiative: z.number() });
 export const conditionInput = z.object({ subjectUuid: uuid, condition: z.string().min(1), active: z.boolean() });
-export const damageInput = z.object({
-  subjectUuid: uuid, amount: z.number().int().positive(), type: z.string().min(1).describe("A D&D5e damage type, healing, or temphp."),
-  properties: z.array(z.string().min(1)).max(30).default([])
-});
 export const sceneCueInput = z.object({ sceneUuid: uuid, levelId: uuid.optional(), operation: z.enum(["view", "activate"]) });
 export const audioInput = z.object({ playlistUuid: uuid, soundUuid: uuid.optional(), operation: z.enum(["play", "stop"]) });
 export type CampaignCommand =
@@ -30,7 +26,6 @@ export type CampaignCommand =
   | ({ action: "inspect_encounter" } & z.infer<typeof overviewInput>)
   | ({ action: "set_initiative" } & z.infer<typeof initiativeInput>)
   | ({ action: "set_condition" } & z.infer<typeof conditionInput>)
-  | ({ action: "apply_actor_damage" } & z.infer<typeof damageInput>)
   | ({ action: "switch_scene" } & z.infer<typeof sceneCueInput>)
   | ({ action: "control_playlist" } & z.infer<typeof audioInput>);
 export type Input<A extends CampaignCommand["action"]> = Extract<CampaignCommand, { action: A }>;

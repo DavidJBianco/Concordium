@@ -1,3 +1,4 @@
+import { context } from "./helpers/adapter.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
@@ -96,7 +97,8 @@ test("an in-flight S3 operation survives an MCP disconnect while the companion i
   while ((await status(server)).bridge.storageState === "checking") await wait(30);
   assert.equal((await status(server)).bridge.storageState,"ready");
   const requestStarted = once(bucket, "request");
-  const listing = client.callTool({ name: "asset_library", arguments: { operation: "list", campaign: "Test" } })
+  const worldContext = await context(client, gm);
+  const listing = client.callTool({ name: "asset_library", arguments: { worldContext, operation: "list", campaign: "Test" } })
     .catch(error => error);
   const [, response] = await requestStarted;
   gm.close();

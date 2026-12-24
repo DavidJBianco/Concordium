@@ -813,15 +813,17 @@ export function registerAssetTools(
   ) {
     server.registerTool(
       name,
-      { description, inputSchema: schema as z.ZodObject },
+      { description, inputSchema: schema.safeExtend({ worldContext: z.string().describe("Required for live assets. Copy from describe_capabilities.").optional() }) as z.ZodObject },
       async (input: unknown, ctx) => {
         try {
-          const i = schema.parse(input);
+          const { worldContext, ...args } = input as Record<string, unknown>;
+          const i = schema.parse(args);
           const req = ctx?.mcpReq;
           const progressToken = req?._meta?.progressToken;
           const readiness = name === "asset_references" && (i as { operation: string }).operation === "readiness";
           const withoutLibrary = readiness || (name === "asset_backup" && ["list", "verify"].includes((i as { operation: string }).operation))
             || (name === "restore_assets" && (i as { scope: string }).scope === "workspace");
+          if (!withoutLibrary || readiness) bridge.checkContext?.(worldContext);
           if (!withoutLibrary) bridge.assetScope?.();
           const c = new Context(
             bridge,

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startNative } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
-import { bindAttackDamage, handlePlay } from "../dist/module/play.js";
-import { inventoryItem } from "../dist/module/sheet.js";
+import { bindAttackDamage, useActivity } from "../dist/systems/dnd5e/activity.js";
+import { handlePlay } from "../dist/module/play.js";
+import { inventoryItem } from "../dist/systems/dnd5e/sheet.js";
 import { handleSession } from "../dist/module/session.js";
-import { activityInput, selectionInput } from "../dist/shared/play.js";
+import { activityInput } from "../dist/systems/dnd5e/contract.js";
+import { selectionInput } from "../dist/shared/play.js";
 import { sheetInput } from "../dist/shared/session.js";
 
 function fixture() {
@@ -42,9 +44,9 @@ function fixture() {
   globalThis.canvas = { scene, ready: true, tokens: { active: true, get controlled() { return [...controlled]; },
     get: id => objects.get(id), setTargets(ids) { targets.clear(); for (const id of ids) targets.add(objects.get(id)); handler?.(game.user); } } };
   globalThis.ChatMessage = { getSpeaker: ({ token }) => ({ token: token.id }) };
-  CONFIG.DND5E = { spellcasting: {} };
+  CONFIG.DND5E = { ...CONFIG.DND5E, spellcasting: {} };
   const input = { subjectUuid: "Scene.s.Token.a", itemUuid: item.uuid, targetUuids: ["Scene.s.Token.b"] };
-  const use = (args = {}) => handlePlay({ action: "use_activity", ...activityInput.parse({ ...input, ...args }) });
+  const use = (args = {}) => useActivity({ action: "use_activity", ...activityInput.parse({ ...input, ...args }) }).then(data => ({ data }));
   return { scene, scenes, combats, actor, actors, item, activity, input, calls, use, targets };
 }
 
@@ -53,9 +55,11 @@ test("compiled MCP exposes a clone, exact selection, native attack and confirmed
   const client = await connect("play");
   await openGMTab(t, address);
   const { scene, scenes, combats, input, calls, targets, item } = fixture();
+  let worldContext;
   const call = async (name, args = {}) => {
-    const r = await client.callTool({ name, arguments: args });
+    const r = await client.callTool({ name, arguments: {worldContext, ...args} });
     assert.ok(!r.isError, r.content[0].text);
+    if (name === "describe_capabilities") worldContext = r.structuredContent.worldContext;
     return r.structuredContent;
   };
   const caps = await call("describe_capabilities");
@@ -106,7 +110,7 @@ test("compiled MCP exposes a clone, exact selection, native attack and confirmed
 });
 
 function local() {
-  globalThis.game = { user: {}, system: { id: "dnd5e" } };
+  globalThis.game = { user: {}, system: { id: "dnd5e", version: "6.1.2" } };
   globalThis.CONFIG = {};
   return fixture();
 }
