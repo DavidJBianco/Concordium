@@ -21,8 +21,12 @@ enum SectionID: String, CaseIterable, Identifiable {
 
     init() {
         do {
+            #if INSTALLED
+            let cli = try CLI.bundled()
+            #else
             guard CommandLine.arguments.count == 2 else { throw CLIError(message: "Use npm run companion.") }
             let cli = try CLI(CommandLine.arguments[1])
+            #endif
             #if COMPANION_MENU_TEST
             MenuCheck.prepare(cli)
             let model = Model(cli, serverPort: 0)
@@ -32,6 +36,12 @@ enum SectionID: String, CaseIterable, Identifiable {
             menuOnly = model.startInMenuBar
             _model = StateObject(wrappedValue: model)
         } catch {
+            #if INSTALLED
+            let alert = NSAlert()
+            alert.messageText = "Concordium couldn't start"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            #endif
             fputs("Concordium: \(error.localizedDescription)\n", stderr)
             exit(1)
         }
@@ -81,6 +91,9 @@ private struct MenuIcon: View {
     var body: some View {
         Image(nsImage: model.running ? ForgeMark.running : ForgeMark.stopped)
             .accessibilityLabel("Concordium, \(model.serverStatus.message), \(model.foundryStatus.message)")
+            .onChange(of: model.status?.bridge?.pending?.id) { _, request in
+                if request != nil { MenuControls.show(openWindow) }
+            }
             .task {
                 // Launching the executable from npm can skip the macOS open-app event.
                 if !model.didLaunch {
@@ -92,10 +105,10 @@ private struct MenuIcon: View {
                     #endif
                 }
                 while !Task.isCancelled {
-                    if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+                    if !NSApp.windows.contains(where: { $0.title == "Concordium" && $0.isVisible }) {
                         await model.refresh()
                     }
-                    try? await Task.sleep(for: .seconds(8))
+                    try? await Task.sleep(for: .seconds(model.running && model.status?.bridge?.connected == true ? 8 : 2))
                 }
             }
     }
@@ -283,6 +296,10 @@ struct Dashboard: View {
             }
         }
         .tint(tint)
+        .sheet(item: .constant(model.status?.bridge?.pending)) { request in
+            PairingRequest(model: model, request: request)
+                .interactiveDismissDisabled()
+        }
         .sheet(isPresented: $confirmStop) {
             ConfirmationPanel(title: "Stop the server?", icon: "power") {
                 FeedbackLabel(.warning, "This disconnects Foundry and your AI apps. Wait for any changes to finish saving first.")
@@ -306,8 +323,8 @@ struct Dashboard: View {
                 } else {
                     Button("Start Server") { model.start() }
                         .disabled(!model.canStart)
-                        .help(model.preferences.address.isEmpty || model.changed
-                              ? "Save your Foundry address and changes in General Settings first."
+                        .help(model.changed
+                              ? "Save your changes in General Settings first."
                               : "Start Concordium and keep it running until you stop it or quit.")
                 }
             }

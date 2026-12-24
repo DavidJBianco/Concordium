@@ -161,6 +161,9 @@ test("only full GMs and explicitly approved assistants may connect, and revocati
   game.settings.set("concordium","access",{enabled:{gm:true},revoked:[id]});
   assert(closed);
   assert.equal(saved(), undefined);
+  assert.equal(controls.render(), undefined);
+  globalThis.WebSocket = class { constructor() { assert.fail("Revoked browser tried to pair again"); } };
+  controls.ready();
   for (const role of [1,2]) {
     game.user.role = role;
     controls.events.updateUser();

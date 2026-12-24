@@ -44,7 +44,14 @@ struct ConnectionStatus: Equatable {
     var running: Bool { status?.running == true }
     var editable: Bool { !running && !holding && !busy && status != nil }
     var changed: Bool { settings.map { preferences != Preferences($0) } ?? false }
-    var canStart: Bool { editable && !preferences.address.isEmpty && !changed }
+    var canStart: Bool { editable && !changed }
+    var waitingForFoundry: Bool {
+        running && status?.bridge?.connected != true && status?.bridge?.pending == nil && status?.bridge?.issue == nil
+    }
+    var connectedOrigin: String? {
+        guard let bridge = status?.bridge, bridge.connected else { return nil }
+        return bridge.paired?.first { $0.id == bridge.id }?.origin
+    }
     var serverStatus: ConnectionStatus {
         guard let status else {
             return statusFailed ? ConnectionStatus("Server unavailable", .error) : ConnectionStatus("Checking server…")
@@ -55,10 +62,10 @@ struct ConnectionStatus: Equatable {
     var foundryStatus: ConnectionStatus {
         guard let status else { return ConnectionStatus("Foundry status unknown") }
         guard status.running else { return ConnectionStatus("Foundry disconnected") }
-        if status.bridge?.pending != nil { return ConnectionStatus("Open Paired Worlds", .warning) }
+        if status.bridge?.pending != nil { return ConnectionStatus("Pairing requested", .warning) }
         if status.bridge?.issue != nil { return ConnectionStatus("Foundry connection failed", .error) }
         if status.bridge?.connected == true { return ConnectionStatus("Foundry connected", .success) }
-        return ConnectionStatus("Foundry disconnected", .warning)
+        return ConnectionStatus("Waiting for Foundry")
     }
     var connectedWorld: String? {
         guard running, let bridge = status?.bridge, bridge.connected, bridge.issue == nil, let world = bridge.world else { return nil }
@@ -79,16 +86,12 @@ struct ConnectionStatus: Equatable {
         startInMenuBar = defaults.bool(forKey: launchKey)
     }
 
-    // Only launch and the first address save may start the server implicitly.
     // Polling and reopening the window must respect Stop Server.
     func launch() async {
         guard !didLaunch else { return }
         didLaunch = true
         await update()
-        startIfConfigured()
-    }
-    private func startIfConfigured() {
-        if autoStart, editable, settings?.origin.isEmpty == false, failure.isEmpty { start() }
+        if autoStart && canStart && failure.isEmpty { start() }
     }
 
     private var statusFailed = false
@@ -132,18 +135,10 @@ struct ConnectionStatus: Equatable {
         }
     }
     func save() async {
-        message = ""
-        var args = ["configure", preferences.http ? "--http" : "--no-http"]
-        if !preferences.address.isEmpty || settings?.origin.isEmpty == false {
-            guard let site = preferences.site else { failure = Notice.address; return }
-            args += ["--origin", site]
-        }
-        let firstAddress = settings?.origin.isEmpty == true
-        await update(args, success: "Settings saved.")
-        if firstAddress { startIfConfigured() }
+        await update(["configure", preferences.http ? "--http" : "--no-http"], success: "Settings saved.")
     }
     func start() {
-        guard process == nil, !running, !busy else { return }
+        guard process == nil, canStart else { return }
         message = ""
         failure = ""
         do {

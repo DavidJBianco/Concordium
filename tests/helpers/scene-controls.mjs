@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 
 // Minimal v14 layer list. Render through the same hook as a scene change.
-export async function sceneControls(onCode) {
+export async function sceneControls(onCode, entry = "../../dist/module/bridge.js", secrets = new Map()) {
   globalThis.location = {origin:"https://foundry.example"};
   globalThis.CONST = {...globalThis.CONST, USER_ROLES:{GAMEMASTER:4,ASSISTANT:3}};
   Object.assign(game.user, {role:4, name:"Gamemaster", getFlag(){}, async setFlag(){}});
   const events = {};
-  let render, ready, item;
+  let render, ready, item, cancel;
   const settings = new Map();
   globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
   globalThis.game.settings = {
@@ -41,7 +41,10 @@ export async function sceneControls(onCode) {
     body: { append() {} },
     createElement(tag) {
       if (tag === "h2") return { style: {} };
-      if (tag === "dialog") return {append(){},style:{}, addEventListener(){},removeEventListener(){},showModal(){},close(){},
+      if (tag === "dialog") return {append(){},style:{},
+        addEventListener(name, fn, options){ if (name === "close" && !options?.once) cancel = fn; },
+        removeEventListener(name, fn){ if (cancel === fn) cancel = undefined; },
+        showModal(){}, close(){ cancel?.(); },
         querySelector(s){ return s === "strong" ? {set textContent(code){onCode?.(code);}} : {}; }};
       if (tag === "li") return {
         append(child) { this.button = child; },
@@ -60,15 +63,16 @@ export async function sceneControls(onCode) {
       };
     }
   };
-  const choices = new Map(), secrets = new Map();
+  const choices = new Map();
   const store = k => k.includes("concordium-pair") ? secrets : choices;
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
     getItem: key => store(key).get(key), setItem: (key, value) => store(key).set(key, value),
     removeItem: key => store(key).delete(key)
   } });
-  await import("../../dist/module/bridge.js");
+  await import(entry);
   return {
     ready, choices, secrets, events,
+    cancelPairing() { assert.ok(cancel); cancel(); },
     render() { render({}, root); return item?.button; }
   };
 }

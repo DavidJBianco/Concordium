@@ -3,10 +3,7 @@ import { protocol, version, buildNumber, moduleVersion } from "./build-info.js";
 declare const game: {
   user: { isGM: boolean };
   settings: {
-    register(module: string, key: string, config: object): void;
     registerMenu(module: string, key: string, config: object): void;
-    get(module: string, key: string): boolean;
-    set(module: string, key: string, value: boolean): Promise<unknown>;
   };
 };
 declare const Hooks: { once?(event: string, callback: () => void): void };
@@ -30,7 +27,7 @@ export function connectionHelp(reason?: string) {
       <strong style="color:#e6c385;letter-spacing:.13em">CONCORDIUM</strong>
       <h2 id="concordium-heading" style="color:inherit;margin:12px 0"></h2>
       <p class="detail"></p>
-      <p>Open Concordium on the computer where you use Foundry. Save <b></b> as your Foundry address. Pair this browser once for each world and GM. It reconnects automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
+      <p>Open Concordium on the computer where you use Foundry. When you open a world as GM, the module requests pairing automatically. Check <b></b>, your world and GM in the companion, then enter the six digits. Paired browsers reconnect automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
       <p>Trusted AI clients can read campaign files and act with your GM permissions. Click the anvil to stop or try again. Change automatic connections in Game Settings → Concordium.</p>
       <p><a target="_blank" rel="noopener noreferrer" style="color:#f1cb83;text-decoration:underline">Setup and bridge updates ↗</a></p>
       <small>Concordium ${version} · Build ${buildNumber}<br>Module ${moduleVersion} · Bridge protocol ${protocol}</small>
@@ -51,7 +48,6 @@ export function connectionHelp(reason?: string) {
 }
 
 Hooks.once?.("init", () => {
-  game.settings.register("concordium", "welcomed", { scope: "client", config: false, type: Boolean, default: false });
   class SetupMenu extends foundry.applications.api.ApplicationV2 {
     render() { connectionHelp(); return this; }
   }
@@ -59,9 +55,4 @@ Hooks.once?.("init", () => {
     name: "Concordium", label: "Setup and connection help", icon: "fa-solid fa-dice-d20",
     hint: "Set up the companion, connect a GM tab or check bridge updates.", type: SetupMenu, restricted: true
   });
-});
-Hooks.once?.("ready", async () => {
-  if (!allowed() || game.settings.get("concordium", "welcomed")) return;
-  connectionHelp();
-  await game.settings.set("concordium", "welcomed", true);
 });

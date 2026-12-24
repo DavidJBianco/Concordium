@@ -1,11 +1,13 @@
 {
   "name": "concordium",
   "version": "0.8.0-dev",
-  "buildNumber": 1,
+  "buildNumber": 4,
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc && node scripts/build.mjs",
+    "package:macos": "npm run build -- --macos",
+    "test:installer": "node --test tests/installer.js",
     "package:module": "npm run build -- --package",
     "start": "npm run companion --",
     "concordium": "node dist/server/cli.js",

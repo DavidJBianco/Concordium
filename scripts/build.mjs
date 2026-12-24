@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { buildRelease } from "./release.mjs";
-import { treeId } from "../dist/server/environment.js";
+import { installedModuleId, treeId } from "../dist/server/environment.js";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -26,11 +26,10 @@ await copyFile("node_modules/tssrp6a/LICENSE", new URL("tssrp6a-LICENSE", module
 await copyFile(new URL("../shared/asset-path.js", moduleDir), new URL("asset-path.js", moduleDir));
 
 const contract = await readFile(new URL("../shared/bridge-protocol.js", moduleDir), "utf8");
-await writeFile(new URL("build-info.js", moduleDir), contract + metadata +
-  `export const environment = ${JSON.stringify(await treeId())};\n`);
+const moduleInfo = id => contract + metadata + `export const environment = ${JSON.stringify(id)};\n`;
+await writeFile(new URL("build-info.js", moduleDir), moduleInfo(await treeId()));
 
-if (process.argv.includes("--companion")) {
-  const contents = new URL("../Concordium.app/Contents/", moduleDir);
+async function appResources(contents, installed) {
   const template = await readFile(new URL("../companion/macos/Info.plist", import.meta.url), "utf8");
   const license = await readFile(new URL("LICENSE", moduleDir), "utf8");
   const notice = license.match(/^Copyright \(c\) (.+)$/m)?.[1];
@@ -41,20 +40,29 @@ if (process.argv.includes("--companion")) {
   await mkdir(new URL("Resources/", contents), { recursive: true });
   await copyFile(new URL("LICENSE", moduleDir), new URL("Resources/LICENSE.txt", contents));
   await writeFile(new URL("Info.plist", contents),
-    template.replace("@BASE@", base).replace("@BUILD@", String(buildNumber))
+    template.replace("@IDENTIFIER@", installed ? "dev.concordium.companion" : "dev.concordium.checkout")
+      .replace("@BASE@", base).replace("@BUILD@", String(buildNumber))
       .replace("@VERSION@", version).replace("@FOUNDRY@", supported)
       .replace("@COPYRIGHT@", "© " + notice.replaceAll("&", "&amp;").replaceAll("<", "&lt;")));
 }
 
-if (process.argv.includes("--package")) {
+async function moduleZip(file, installed) {
   const zip = new ZipFile();
   // Only package current source entries, even after a file was renamed or removed.
   const sources = await readdir(new URL("../module/", import.meta.url));
   const files = sources.filter(name => name.endsWith(".ts") && !name.endsWith(".d.ts"))
     .map(name => name.slice(0, -3) + ".js");
   for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", "asset-path.js", "pairing-wire.js", "tssrp6a-LICENSE", ...files.sort()]) {
-    zip.addFile(new URL(name, moduleDir), name);
+    if (installed && name === "build-info.js") zip.addBuffer(Buffer.from(moduleInfo(installedModuleId)), name);
+    else zip.addFile(new URL(name, moduleDir), name);
   }
   zip.end();
-  await pipeline(zip.outputStream, createWriteStream(new URL("../concordium.zip", moduleDir)));
+  await pipeline(zip.outputStream, createWriteStream(file));
+}
+
+if (process.argv.includes("--companion")) await appResources(new URL("../Concordium.app/Contents/", moduleDir), false);
+if (process.argv.includes("--package")) await moduleZip(new URL("../concordium.zip", moduleDir), false);
+if (process.argv.includes("--macos")) {
+  const { packageMac } = await import("./package-macos.mjs");
+  await packageMac({ version, buildNumber, appResources, moduleZip });
 }

@@ -8,11 +8,28 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | --- | --- |
 | `npm run build` | Compile the server and Foundry module. |
 | `npm run package:module` | Build and package `dist/concordium.zip`. |
+| `npm run package:macos` | Build the standalone Apple Silicon DMG, matching module ZIP and SHA-256 checksums under `dist/macos/<version>-<buildNumber>/`. |
+| `npm run test:installer` | [Test the disk image](#test-the-disk-image) on a logged-in Mac. Requires a completed installer build and free port 8765. |
 | `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
 | `node --test tests/asset-schema.mjs` | After building, compare native fields with migration policies, apply and undo repairs, validate the generated module manifest and check version ordering in memory. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these checks when the default installation is absent. |
 | `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
 | `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
+
+## Test the disk image
+
+Use an Apple Silicon Mac with the Xcode command line tools. The build targets macOS 15. The [packager](../scripts/package-macos.mjs) fetches the official Node 24.24.0 arm64 archive on first use, checks its pinned SHA-256 digest on every build and copies the executable and license. It bundles the CLI, server and dependencies, includes notices and the five guides, then ad hoc signs the app and verifies it before creating the DMG. The developer launcher stays separate. Keep the [release record](releases.md#build-from-a-release-record) consistent across commands.
+
+Quit any local companion before testing. The test uses a disposable home and opens two temporary copies of the app in succession. It mounts each DMG read-only, copies the app into a temporary Applications folder and ejects the image before launch. It exercises the bundled executable with only system directories on PATH. The harness uses the checkout's test dependencies and compiled helpers. It leaves the GM's registrations and worlds alone.
+
+By default, the test replaces the app with a fresh copy of the same build. To test a version upgrade, supply the earlier output directory containing its DMG, module ZIP and checksums.
+
+```sh
+npm run package:macos
+CONCORDIUM_PREVIOUS_DIR=dist/macos/0.8.0-dev-1 npm run test:installer
+```
+
+Check that both versions launch without npm, use the installed profile and run their own child server. The test configures both AI clients in the temporary home, connects a stdio MCP client and pairs a simulated GM browser with the module from the ZIP. After replacing both packages it checks the saved pairing ID, campaign folder and files, registrations, all five guides, module version and shutdown. The test uses the real app executable and a simulated Foundry tab. A clean Mac download, Finder launch, first-open prompts, Foundry Setup and a live GM/player walkthrough remain separate [release checks](releases.md#verification).
 
 ## Previous verification
 
@@ -125,7 +142,7 @@ The automated stdio test in `tests/auto-start.mjs` checks discovery, rejected in
 
 ## Repeat the menu bar check
 
-In a logged-in Mac desktop session, run `npm run test:menu`. A temporary app opens a window briefly. It uses a private profile and a free port, checks both status images, then quits with its server running. A second launch tests force quit with a connected client. Both runs must leave the server stopped. This test needs a desktop session and runs separately from the standard source checks.
+In a logged-in Mac desktop session, run `npm run test:menu`. The first launch checks that a pairing request opens the window and that Decline dismisses the sheet without saving a pairing. The next launch opens a window briefly. It uses a private profile and a free port, checks both status images, then quits with its server running. A third launch tests force quit with a connected client. All runs must leave the server stopped. This test needs a desktop session and runs separately from the standard source checks.
 
 ## Repeat the desktop runtime check
 
@@ -139,8 +156,8 @@ Both clients must return the same world, system and bridge protocol. Both coding
 
 Use a disposable profile and a copy of the designated local test world. Follow the [quickstart](../README.md#quickstart).
 
-1. Use a clean Mac account. Follow setup from the module welcome link, select a disposable campaign directory, save the local origin, and start the companion. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
-2. Pair the GM browser by entering the code in **Paired Worlds**. Check the site, world, user and browser ID. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
+1. Use a clean Mac account. Open the companion without a saved address. Check for Waiting for Foundry. Stop the server, select a disposable campaign directory and restart it. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
+2. Open a world as GM. Check the automatic request’s site, world, user and browser ID. Decline once and check that both prompts close. Click the anvil, enter the new code and choose **Pair & Connect**. Reload to check silent reconnection. Confirm the pairing in **Paired Worlds**. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
 3. Connect both clients at once and close one. Check that the other can still read the first journal title. Confirm it independently in Foundry. Click the green anvil to disconnect and confirm local campaign tools remain available.
 4. Reconnect using the anvil. Stop the server and check for an orange ring. Check that a new stdio session cannot restart the server. Start it from the companion, reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Leave clients connected, quit the companion and verify the local server exits.
 5. For [bridge updates](../README.md#bridge-updates), compare the ZIP manifest, Module Management, the companion’s **Module** version and the result of `describe_capabilities` after relaunching the world. Confirm the expected world and game system too.
@@ -157,5 +174,7 @@ Use a disposable profile and a copy of the designated local test world. Follow t
 ## Artwork and release review
 
 The README uses [the Forge logo](../assets/concordium.svg) and the [dark app icon](../assets/concordium-app.svg). Run `npm run build:companion` to generate the Dock icon in the app bundle and `dist/Concordium-installer.png` for the macOS installer. The build refreshes the app bundle timestamp after writing the icon so the system picks up changes in an existing checkout. Repeat the build in place and check the running app’s Dock icon as well as the sidebar, About window and both menu bar states in light and dark mode.
+
+Check for a gold download badge on the local DMG file and on the mounted volume. The app keeps its plain icon. Finder stores the file icon in local metadata that a download can strip. The volume icon travels inside the image. The installer test checks the mounted volume’s custom icon flag and compares the icon with the app’s.
 
 The Forge designs originated in an AI-generated concept. The development toolbar uses a small inline SVG based on the menu bar mark. Review that vector code separately under the SVG provision and keep the larger illustrations out of the module and registry marketing. Before public release, review the README, setup page and companion against [Foundry’s AI policy](https://foundryvtt.com/article/ai-policy/) and arrange original human artwork for covered uses. The module text and setup preview are development drafts. Have a human author prepare the release UI and listing before submission.

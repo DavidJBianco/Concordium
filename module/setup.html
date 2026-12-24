@@ -12,14 +12,14 @@
   code{background:#eee8da;padding:.08rem .24rem;border-radius:4px;overflow-wrap:anywhere}
   li{padding:0 0 .8rem .45rem}a{color:#006a68}
 </style>
-<header>CONCORDIUM &nbsp; / &nbsp; CHECKOUT PREVIEW</header>
+<header>CONCORDIUM &nbsp; / &nbsp; SETUP</header>
 <h1>Connect Foundry to Concordium</h1>
-<p>Run the companion on the computer where you open your GM tab. Foundry can be hosted elsewhere. This development build requires a checkout. Check the README for supported systems and build requirements.</p>
+<p>Run the companion on the computer where you open your GM tab. Foundry can be hosted elsewhere.</p>
 <ol>
-<li>From a compatible checkout, run <code>npm ci</code> and <code>npm run companion</code>.</li>
-<li>In <strong>General Settings</strong>, paste the link from your Foundry game tab. Review the campaign folder and save. By default, the server starts now and whenever you open Concordium. Only connect apps you trust with these files and your GM permissions.</li>
+<li>Drag Concordium into Applications, eject the disk image and open the installed app. For a development checkout, use <code>npm run companion</code> instead.</li>
+<li>The companion starts its server automatically. Look for <strong>Waiting for Foundry</strong>. Only connect apps you trust with these files and your GM permissions.</li>
 <li>In <strong>AI Apps</strong>, select ChatGPT or Claude Desktop and click <strong>Configure</strong>. You can also copy the settings for manual setup. Check for <strong>Server running</strong> in Concordium, then quit and reopen your AI app. Keep Concordium running while you use it.</li>
-<li>Load a scene as GM. Click <strong>Pair this browser</strong> or the outlined anvil. In <strong>Paired Worlds</strong>, check the site, world and GM. Enter the six digits within five minutes. Keep the code private. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
+<li>Open your world as GM with Concordium enabled. For a new pairing, check the site, world and GM in the companion, then enter the six digits shown in Foundry and choose <strong>Pair &amp; Connect</strong>. The code is private and expires after five minutes. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
 </ol>
 <h2>Share a world</h2>
 <p>In Game Settings → Concordium, full GMs can enable assistant GMs or revoke browsers under <strong>Access &amp; Permissions</strong>. Players cannot connect. Each GM pairs their browser with their own companion. Choose <strong>Forget</strong> in Paired Worlds to disconnect a saved browser.</p>
@@ -31,16 +31,16 @@
 <li><strong>Orange ring</strong> · Waiting for Concordium or Foundry. Click to stop trying.</li>
 <li><strong>Solid green</strong> · Connected. Click to disconnect.</li>
 </ul>
-<p>In <strong>Settings → Game Settings → Concordium</strong>, each GM can change <strong>Connect when I open this world</strong> and <strong>Keep trying to connect</strong>. Once paired, Foundry tries for five minutes when you open the world or lose the connection. After a timeout, click the anvil to try again. Turning it off yourself keeps it off for this world in this browser until you turn it back on.</p>
-<p>If you’re waiting, open Concordium or choose <strong>Start Server</strong> at the top of any companion panel. Check your Foundry address, browser permissions and any other connected GM tabs. Disconnecting Foundry leaves campaign file access available. Closing the companion window keeps the server running in the menu bar. Quitting Concordium stops the server and disconnects AI apps. Only the companion can start it again.</p>
+<p>In <strong>Settings → Game Settings → Concordium</strong>, each GM can change <strong>Connect when I open this world</strong> and <strong>Keep trying to connect</strong>. By default, Foundry tries for five minutes when you open the world or lose the connection. After a timeout, click the anvil to try again. Turning it off yourself keeps it off for this world in this browser until you turn it back on.</p>
+<p>If you’re waiting, open Concordium or choose <strong>Start Server</strong> at the top of any companion panel. Check browser permissions and any other connected GM tabs. After cancelling or declining, click the outlined anvil to try again. For a fresh code, choose <strong>Setup and connection help → Pair this browser</strong>. Disconnecting Foundry leaves campaign file access available. Closing the companion window keeps the server running in the menu bar. Quitting Concordium stops the server and disconnects AI apps. Only the companion can start it again.</p>
 <p>When Foundry restarts, leave the companion and AI app running. Local help and campaign files remain available. Sign back in as the same GM to reconnect automatically. Check the outcome of any interrupted edits before retrying.</p>
 <h2 id="updates">Bridge updates</h2>
 <p>Check <strong>Settings → Module Management</strong> in Foundry and <strong>Help &amp; Troubleshooting → Technical details → Module</strong> in the connected companion. Both module versions should match. The fourth number in a coordinated module version is the build number. Open <strong>Setup and connection help</strong> to check the product label and build. The server can have a different version if the bridge protocols match.</p>
 <p>Uploading files alone can leave an old version on screen. Finish saving and let players know before you restart. <strong>Return to Setup signs everyone out.</strong></p>
 <ol>
 <li>For a development build, run <code>npm run package:module</code> in the same checkout as the companion. Back up the installed module.</li>
-<li>In Foundry, use <strong>Settings → Return to Setup</strong>. While the world is closed, replace the contents of <code>Data/modules/concordium</code> on the host with the contents of <code>dist/concordium.zip</code>. Skip the upload if the new files are already in place.</li>
+<li>In Foundry, use <strong>Settings → Return to Setup</strong>. While the world is closed, replace the contents of <code>Data/modules/concordium</code> on the host with the contents of the matching <code>concordium.zip</code>. Skip the upload if the new files are already in place.</li>
 <li>Launch the same world from Setup and sign back in as GM. Reopen Concordium and check both module versions. If Foundry still lists the old version, restart Foundry through your host’s controls and reopen the world. If only the GM tab shows an older version, reload it without using cached files.</li>
 </ol>
-<p>If the local server or bundled guides changed, stop the local server and run <code>npm run companion</code> from the same checkout. Reconnect your AI app and verify the world before editing.</p>
+<p>Quit Concordium before replacing the app in Applications. Reopen it from the same location to keep your AI registrations. For a development checkout, rerun <code>npm run companion</code>. Reconnect your AI app and verify the world before editing.</p>
 </html>

@@ -2,7 +2,7 @@
 
 The first stable target is **0.8.0** for D&D 5e on Foundry v14, with a macOS companion for Apple Silicon. A GM should be able to install the app from a DMG and the module from a manifest URL without a development checkout.
 
-**Status.** This document records the agreed procedure. The [current workflow](../.github/workflows/source.yml) runs source checks, builds a development module ZIP and tests the checkout-based companion. The installer, private release jobs, public distribution repository and update URLs are planned. Use the [checkout instructions](../README.md#quickstart) today. Track implementation in the [roadmap](roadmap.md#release-preparation).
+**Status.** This document records the agreed procedure. The [current workflow](../.github/workflows/source.yml) runs source checks, builds a development module ZIP and tests the checkout-based companion. The [local installer build](desktop-checks.md#test-the-disk-image) produces a self-contained Apple Silicon DMG, its matching manual-install module ZIP and checksums. Private release jobs, public hosting and URL installation are pending. Track implementation in the [roadmap](roadmap.md#release-preparation).
 
 ## Branches and approval
 
@@ -38,7 +38,7 @@ Foundry 14.371's [version comparator](https://foundryvtt.com/api/v14/functions/f
 
 ### Build from a release record
 
-The [checkout defaults](../package.json) are `version` and `buildNumber`. Local development currently uses `0.8.0-dev` build 1. Recompiling the checkout keeps this identity. Allocate a distinct number before sharing a build. The [module template](../module/module.json) supplies compatibility and entry points. Only the generated `dist/module/module.json` carries the installable version.
+The [checkout defaults](../package.json) are `version` and `buildNumber`. Local development currently uses `0.8.0-dev` build 4. Recompiling the checkout keeps this identity. Allocate a distinct number before sharing a build. The [module template](../module/module.json) supplies compatibility and entry points. Only the generated `dist/module/module.json` carries the installable version.
 
 To test a candidate without editing tracked files, put a JSON record like this in `dist/candidate.json` after creating `dist/`. The values are examples.
 
@@ -55,9 +55,11 @@ Use the same record for every build and test command. A subshell keeps the selec
 ```sh
 (
   export CONCORDIUM_RELEASE_FILE="$PWD/dist/candidate.json"
-  npm run package:module && npm run test:companion && npm test
+  npm run package:macos && npm run test:installer && npm run test:companion && npm test
 )
 ```
+
+Use the matched artifacts under `dist/macos/<version>-<buildNumber>/`. The ordinary `npm run package:module` command builds a separate development ZIP with a checkout-specific browser identity.
 
 The [version checks](../scripts/release.mjs) compare the candidate with the checkout and, when supplied, `previous`. Include the last allocated build for the target base version when one exists. These checks catch a reused or smaller number and further builds of an already stable base. They cannot discover allocations in other branches or jobs. The future release workflow must serialize allocations and keep a private record of the source commit, build, audience and verification. An ordinary build without the variable regenerates development metadata.
 

@@ -7,15 +7,15 @@ struct HelpView: View {
     var body: some View {
         Text("Connect Foundry").font(.headline)
         if !model.running {
-            if model.preferences.address.isEmpty || model.changed {
-                FeedbackLabel(.warning, "Save your Foundry address and changes in General Settings first.")
+            if model.changed {
+                FeedbackLabel(.warning, "Save your changes in General Settings first.")
             } else {
                 Text("Choose Start Server at the top of any panel, then connect your AI app.")
             }
         }
-        Text("Open a scene as GM. Click the anvil and enter the code in Paired Worlds. Keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
+        Text("Open your world as GM. Check the site, world and GM in the pairing request and enter the code from Foundry. Keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
         Button("Open Setup & Update Guide") {
-            NSWorkspace.shared.open(model.cli.checkout.appendingPathComponent("dist/module/setup.html"))
+            NSWorkspace.shared.open(model.cli.root.appendingPathComponent("dist/module/setup.html"))
         }
         Divider()
         DisclosureGroup("Set up ChatGPT") {
@@ -39,10 +39,10 @@ struct HelpView: View {
             Text("No Amazon S3 tab? Check the configuration path and restart the Foundry server. If the bucket is missing, check its name and Foundry’s access. For a signature error, check the signing region and recopy the matching ID and secret. Replace a lost secret only for the affected key.")
         }
         DisclosureGroup("Set up DigitalOcean Spaces") {
-            SpacesHelp(origin: model.settings?.origin ?? "").padding(.vertical, 8)
+            SpacesHelp(origin: model.connectedOrigin ?? "").padding(.vertical, 8)
         }
         DisclosureGroup("Foundry won’t connect") {
-            Text("If you see Server running and Foundry disconnected, check the address in General Settings. Close any other connected GM tab. Allow local network access in your browser. If the anvil is orange, it will try again. If the module needs an update, follow the setup guide above.")
+            Text("If you see Waiting for Foundry, enable the module and open your world as GM. Close any other connected GM tab. Allow local network access in your browser. If the anvil is orange, it will try again. If the module needs an update, follow the setup guide above.")
         }
         DisclosureGroup("The server stopped") {
             Text("Quitting Concordium stops the server. Close just the window to keep it running in the menu bar. To reconnect, choose Start Server and reopen your AI app if needed.")
@@ -96,7 +96,7 @@ struct HelpView: View {
                 }
             }
             if let port = state?.port {
-                Text("Foundry   \(state?.origin ?? "")  →  127.0.0.1:\(String(port))")
+                Text("Foundry   \(model.connectedOrigin ?? "waiting")  →  127.0.0.1:\(String(port))")
                 Text("Stdio \(activity["stdio"] ?? 0)   ·   GM \(activity["gm"] ?? 0)   ·   Companion \(activity["companion"] ?? 0)   ·   Operations \(activity["operations"] ?? 0)")
                 if let pid = state?.pid { Text("Server process \(String(pid))") }
                 if let token = state?.tokenFile {
@@ -104,7 +104,7 @@ struct HelpView: View {
                 } else { Text("MCP over HTTP disabled") }
             }
             Divider()
-            Text("Development checkout").font(.headline)
+            Text(model.cli.installed ? "Bundled server" : "Development checkout").font(.headline)
             Text(info.cli)
             Text("Build  " + info.build.prefix(12))
             Text("Skills and references").font(.headline)
@@ -127,7 +127,7 @@ struct SpacesHelp: View {
             Text("2. Allow Foundry to load images and audio").font(.headline)
             Text("In the bucket’s Settings, add a CORS rule. Paste the origin below, select GET and HEAD, then save.")
             if origin.isEmpty {
-                FeedbackLabel(.warning, "Set your Foundry address in General Settings first.")
+                FeedbackLabel(.warning, "Connect the intended Foundry world to see its site address.")
             } else {
                 CopyableText(title: "Origin", value: origin, font: .body.monospaced())
             }

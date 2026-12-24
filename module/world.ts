@@ -36,11 +36,19 @@ export type Pair = { id: string; secret: string };
 export function pairKey() {
   return JSON.stringify(["concordium-pair", environment, game.world.id, game.user.id]);
 }
-export function saved(): Pair | undefined {
+function browserPair(): Pair | undefined {
   try {
     const pair = JSON.parse(localStorage.getItem(pairKey()) ?? "null");
-    if (pair?.secret && permitted(game.user, pair.id)) return pair;
+    if (pair?.secret && pair.id) return pair;
   } catch { /* Browser storage may be disabled. */ }
+}
+export function canConnect() {
+  // A revoked browser must not silently acquire a fresh device ID.
+  return permitted(game.user, browserPair()?.id);
+}
+export function saved(): Pair | undefined {
+  const pair = browserPair();
+  if (pair && permitted(game.user, pair.id)) return pair;
 }
 function devices(u: User) {
   const list = u.getFlag("concordium", "devices");
@@ -64,9 +72,9 @@ function panel(title: string) {
   return dialog;
 }
 export function showCode(code: string, cancel: () => void) {
-  const d = panel("Pair this browser");
+  const d = panel("Pair with Concordium");
   d.id = "concordium-code";
-  d.innerHTML += '<p>In Concordium, open Paired Worlds. Check the world and GM, then enter this code within five minutes.</p><strong style="font-size:2em;letter-spacing:0.2em"></strong><p>Keep this code private. Paired apps can act as you in this world.</p><button>Cancel</button>';
+  d.innerHTML += '<p>Check the site, world and GM in Concordium. Enter this code in the companion within five minutes.</p><strong style="font-size:2em;letter-spacing:0.2em"></strong><p>Keep this code private. Paired apps can act as you in this world.</p><button>Cancel</button>';
   d.querySelector("strong")!.textContent = code;
   d.querySelector("button")!.onclick = () => d.close();
   d.addEventListener("close", cancel);

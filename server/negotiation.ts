@@ -1,4 +1,5 @@
 import { WebSocket } from "ws";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { version, buildNumber } from "../shared/build-info.js";
 import { handshakeTimeout, isModuleVersion, mismatch, protocol, problems } from "../shared/bridge-protocol.js";
@@ -22,7 +23,8 @@ type Problem = keyof typeof problems;
 
 export class Negotiation {
   private active?: Peer & { moduleVersion?: string };
-  private pending?: { info: ReturnType<typeof device>; approve(code: string): void; cancel(): void };
+  private pending?: { info: ReturnType<typeof device> & { browser: string }; approve(code: string): void; cancel(): void };
+  private prompts: number[] = [];
   private failure?: { issue: Problem; guidance: string; moduleVersion?: string; moduleProtocol?: number };
 
   constructor(private bridge: FoundryBridge, readonly environment: string,
@@ -73,13 +75,13 @@ export class Negotiation {
     return true;
   }
   forget(id: string) {
+    if (this.pending?.info.id === id) return this.pending.cancel();
     this.store.forget(id);
-    if (this.pending?.info.id === id) this.pending.cancel();
     if (this.active?.id === id) this.bridge.disconnect();
   }
   legacy() { this.record("module"); }
   private record(issue: Problem, peer?: Peer) {
-    if (this.active || issue === "busy") return;
+    if (this.active || this.pending || issue === "busy") return;
     const guidance = problems[issue] + (issue === "pairing" ? "" : " See README.md#bridge-updates.");
     this.failure = { issue, guidance, moduleVersion: peer?.version, moduleProtocol: peer?.protocol };
     this.bridge.unavailable = guidance;
@@ -93,19 +95,20 @@ export class Negotiation {
     let release: (() => void) | undefined;
     const clear = () => {
       clearTimeout(timer);
-      if (this.pending?.cancel === cancel) this.pending = undefined;
+      if (this.pending?.cancel === decline) this.pending = undefined;
       release?.();
       release = undefined;
     };
     const cancel = () => fail("pairing");
-    const fail = (issue: Problem) => {
+    const decline = () => fail("pairing", "declined");
+    const fail = (issue: Problem, reason?: "missing" | "declined" | "expired") => {
       if (done) return;
       done = true;
       clear();
       socket.off("message", receive);
-      this.record(issue, peer);
+      if (!reason) this.record(issue, peer);
       if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "reject", issue, version, protocol }));
+        socket.send(JSON.stringify({ type: "reject", issue, reason, version, protocol }));
         socket.close(4001, issue);
       }
     };
@@ -130,16 +133,24 @@ export class Negotiation {
         if (this.active && (peer.mode !== "resume" || peer.id !== this.active.id)) return fail("busy");
         if (peer.mode === "resume") {
           secret = this.store.lookup(info);
-          if (!secret) return cancel();
+          if (!secret) return this.store.has(peer.id) ? cancel() : fail("pairing", "missing");
           return begin(peer, secret);
         }
         if (this.pending || this.store.has(peer.id)) return fail("busy");
+        // Bound automatic prompts across all sites. Resuming a saved browser
+        // never consumes this budget or waits behind an unverified request.
+        const now = Date.now();
+        this.prompts = this.prompts.filter(time => now - time < 60000);
+        if (this.prompts.length >= 5) return fail("busy");
+        this.prompts.push(now);
         clearTimeout(timer);
-        timer = setTimeout(cancel, 300000);
+        timer = setTimeout(() => fail("pairing", "expired"), 300000);
         release = this.activity.hold("gm");
         const p = peer;
-        this.failure = undefined;
-        this.pending = { info, cancel, approve: code => {
+        this.failure = this.bridge.unavailable = undefined;
+        // A delayed click must not approve a replacement request, even when
+        // two greetings supply the same browser ID.
+        this.pending = { info: { ...info, browser: info.id, id: randomUUID() }, cancel: decline, approve: code => {
           this.pending = undefined;
           clearTimeout(timer);
           timer = setTimeout(cancel, handshakeTimeout);

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>dev.concordium.checkout</string>
+  <key>CFBundleIdentifier</key><string>@IDENTIFIER@</string>
   <key>CFBundleDisplayName</key><string>Concordium</string>
   <key>CFBundleName</key><string>Concordium</string>
   <key>CFBundleExecutable</key><string>Concordium</string>
