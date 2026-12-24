@@ -190,4 +190,6 @@ Reuse local test provisioning for a separate, operator-paced demonstration. A ga
 
 The observed checkpoint exposed a separate preparation need. The D&D adapter owns the typed sheet changes, native advancement manager and skill instructions. Shared Foundry operations still create the actor record, assign ownership, transfer equipment and place linked tokens. Native choices remain visible to the GM. See the [test record](demonstration.md#character-authoring) and [standalone build and play brief](bell-at-broken-watchtower.md).
 
+The [showcase checks and advancement review](showcase-checks.md) place scene predictions in Foundry core, partial interpretation diagnostics at the adapter boundary and forwarded activities in D&D5e. Player-side verification is deferred. The shared review template is a proposal. Advancement behavior is unchanged.
+
 Review the prepared adventure before an observed run. Later phases must pass the [remaining gates](scenarios.md#release-gates) before merging. Defer community adapters, independent downloads and installers, third-party automation integrations, house-rule overlays and a public extension ecosystem.

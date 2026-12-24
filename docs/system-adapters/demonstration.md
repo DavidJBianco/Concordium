@@ -41,7 +41,7 @@ Voice and game operations coexisted, with limits. The observer interrupted durin
 
 ## Character authoring
 
-The [standalone showcase brief](bell-at-broken-watchtower.md) is an input for a future end-to-end build and play session. Keep that assessment separate from the narrower automated checks below.
+The [standalone showcase brief](bell-at-broken-watchtower.md) drove the [local build](showcase-build.md). See the [pre-play checks and advancement research](showcase-checks.md). Keep that assessment separate from the narrower automated checks below.
 
 - The D&D adapter adds `configure_character` and `advance_character` on eligible 6.x sessions. The former checks the observed actor revision and each expected field before writing either an actor patch or one spell preparation change. The latter starts the system’s advancement manager and reports a native decision as pending. While the adapter is active, a pre-completion hook guards only its own managers against intervening edits. The GM must check the saved sheet after any pending step. General document scope, core commands and other systems are unchanged.
 - Run `npm test` under Node 24, then `node tests/live/characters.mjs` and `node tests/live/watchtower.mjs` with the local prerequisites above. The [character test](../../tests/live/characters.mjs) uses MCP to create two blank world PCs, change reviewed values, start advancement, add gear and spells, set ownership and place linked tokens. The test client fills the real English-language GM dialogs, including skill, HP, subclass, ability and origin feat choices. These UI actions are test-only. A real GM completes pending choices in Foundry.
@@ -50,6 +50,6 @@ The [standalone showcase brief](bell-at-broken-watchtower.md) is an input for a 
 
 ## Beyond the checkpoint
 
-B.7.2 refines controls and timing. B.7.3 prepares a complete illustrated adventure. B.7.4 is a private rehearsal, B.7.5 the observed adventure and B.7.6 a debrief. Use the standalone brief for the next authoring run. Keep observed play on the GM’s cue.
+B.7.2 refines controls and timing. B.7.3 prepares a complete illustrated adventure. B.7.4 is a private rehearsal, B.7.5 the observed adventure and B.7.6 a debrief. The adventure was prepared early to test the authoring workflow. Keep the original snapshot and use the separately verified copy with the matching module. Keep observed play on the GM’s cue.
 
 Retain a fast headless regression path. A later demonstration runner can share the same launch, pairing, fixture and verification layers. Each game supplies a scenario package with content, initial state, decision branches, expected observations, narration cues and reset instructions. Free play follows genuine rolls. Guided demonstrations disclose any controlled inputs or outcomes. Keep voice playback replaceable and separate from game actions. No recording, voice cloning, automatic follow-up resolution or production module changes are required for this experiment.

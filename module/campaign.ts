@@ -31,7 +31,7 @@ function combatState(battle: Battle) {
     roster: battle.turns.map(c => ({
       uuid: c.uuid, name: c.name, actorUuid: c.actor?.uuid ?? null, tokenUuid: c.token?.uuid ?? null,
       statuses: [...c.actor?.statuses ?? []].sort(), initiative: c.initiative, hidden: c.hidden, defeated: c.defeated,
-      ...extensions(a => a.participant?.(c.actor))
+      ...extensions("participant", c.uuid, (a, report) => a.participant?.(c.actor, report))
     }))
   };
 }
@@ -89,7 +89,7 @@ export async function handleCampaign(command: CampaignCommand): Promise<{ data: 
         data: {
           combatUuid: doc.uuid, ...state, observedSince: history.since, changes: history.changes, truncated: history.truncated,
           conditions: CONFIG.statusEffects.map(s => ({ id: s.id, name: game.i18n.localize(s.name ?? s.id) })),
-          ...extensions(a => a.encounter?.())
+          ...extensions("encounter", doc.uuid, (a, report) => a.encounter?.(report))
         }
       };
     }

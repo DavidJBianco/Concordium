@@ -1,3 +1,4 @@
+import { checkPaths, type PathToken } from "./scene-paths.js";
 import { extensions, itemAdapter, lease } from "./adapters.js";
 import { sheetDetail, type SheetItem, type SheetActor } from "./sheet.js";
 import { resolve, type Doc } from "./documents.js";
@@ -14,7 +15,7 @@ interface Actor extends SheetActor {
   getTokenDocument(data: Data, options: { parent: Scene }): Promise<Doc>;
   createEmbeddedDocuments(type: "Item", data: Data[], options: Data): Promise<Item[]>;
 }
-interface Token extends Doc { level: string; sight: { enabled: boolean }; actor: Actor | null; actorId: string | null; actorLink: boolean; hidden: boolean; getFlag(scope: string, key: string): unknown }
+interface Token extends Doc, PathToken { actor: Actor | null; actorId: string | null; actorLink: boolean; getFlag(scope: string, key: string): unknown }
 interface Note extends Doc {
   entryId: string | null; pageId: string | null; entry?: Journal; page?: Journal; label: string;
 }
@@ -59,11 +60,11 @@ export function actorFor(uuid: string) {
   throw new Error("Select a world actor or a token with an actor.");
 }
 function basicItem(item: Item) {
-  return { uuid: item.uuid, name: item.name, type: item.type, ...extensions(a => a.inventory?.(item)) };
+  return { uuid: item.uuid, name: item.name, type: item.type, ...extensions("inventory", item.uuid, (a, report) => a.inventory?.(item, report)) };
 }
 function sheet(subjectUuid: string) {
   const actor = actorFor(subjectUuid);
-  return { ...extensions(a => a.actor?.(subjectUuid, actor)), subjectUuid, actorUuid: actor.uuid, name: actor.name,
+  return { ...extensions("actor", subjectUuid, (a, report) => a.actor?.(subjectUuid, actor, report)), subjectUuid, actorUuid: actor.uuid, name: actor.name,
     type: actor.type, inventory: actor.items.contents.map(basicItem) };
 }
 type Stage = Extract<SessionCommand, { action: "stage_encounter" }>;
@@ -248,7 +249,15 @@ function checkScene(command: Readiness) {
       "Combatant actor " + c.actorId + " differs from " + token.uuid + " actor " + token.actorId);
     else if (!token && (!c.actorId || !game.actors.get(c.actorId))) report("missing_combat_actor", c.uuid, "Actor ID: " + (c.actorId ?? "(none)"));
   }
-  return { sceneUuid: scene.uuid, notesChecked: scene.notes.contents.length, regionsChecked: scene.regions.contents.length,
+  const predictions = checkPaths(scene, command);
+  for (const [i, p] of predictions.entries()) {
+    if (p.status === "match") continue;
+    const detail = p.status === "unknown" ? p.reason : "predicted " + p.predicted + " (" + p.reason + ")";
+    report("expectation_" + p.status, p.fromTokenUuid, "expectations[" + i + "] " + p.kind + " expected " + p.expected + ", " + detail);
+  }
+  return { ...(predictions.length && { predictions, predictionLimits:
+    "GM estimates only. Direct segments omit pathfinding, lighting, vision range, detection modes and shared player vision." }),
+    sceneUuid: scene.uuid, notesChecked: scene.notes.contents.length, regionsChecked: scene.regions.contents.length,
     combatantsChecked, findings, roster, playerViewVerified: false };
 }
 export function recipients(audience: Audience) {

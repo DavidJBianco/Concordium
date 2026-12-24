@@ -2,7 +2,7 @@ import { type Token, same, viewed, onCanvas, withTargets } from "../../module/pl
 import type { Command } from "./contract.js";
 import { resolve } from "../../module/documents.js";
 import { actorFor, exclusive } from "../../module/session.js";
-import { behavesAs, ownedItem, type Activity, type AttackRoll, type SheetActor, type SheetItem } from "./sheet.js";
+import { behavesAs, describeActivity, ownedItem, type Activity, type AttackRoll, type SheetActor, type SheetItem } from "./sheet.js";
 
 type Data = Record<string, unknown>;
 type Use = Extract<Command, { action: "use_activity" }>;
@@ -87,9 +87,17 @@ export function prepareActivity(command: Use, checks?: string[]) {
   if (game.system.id !== "dnd5e") throw new Error("Requires D&D5e.");
   const actor = actorFor(command.subjectUuid) as unknown as SheetActor;
   const item = ownedItem(actor, command.itemUuid);
-  const activities = item.system.activities?.contents.filter(a => a.canUse) ?? [];
-  const a = command.activityId ? activities.find(a => a.id === command.activityId)
-    : activities.length === 1 ? activities[0] : undefined;
+  const all = item.system.activities?.contents ?? [];
+  const activities = all.filter((candidate, index) => {
+    if (command.activityId && candidate.id !== command.activityId) return false;
+    const details = describeActivity(item, candidate, index);
+    if ("interpretation" in details) throw new Error("Unreadable activity. Inspect the native sheet or select a specific usable activity.");
+    // Even an exhausted alternative must not silently turn a free use into a paid one.
+    if (details.requiresNative)
+      throw new Error("Use the native sheet for forwarded costs or choose an explicit standard activity.");
+    return details.canUse;
+  });
+  const a = activities.length === 1 ? activities[0] : undefined;
   if (!a && (command.activityId || !activities.length)) throw new Error("No matching usable activity. Inspect this item.");
   if (!a && (command.attackMode || command.ammunitionId || command.spellSlot || command.advantage || command.disadvantage))
     throw new Error("Choose the specific activity before supplying its options.");

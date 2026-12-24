@@ -81,6 +81,9 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
       };
       result = { delivery: "confirmed", execution: { pendingSteps: [], ...execution, retrySafe: command.readOnly }, result };
     }
+    if (command.action === "check_scene_readiness" && command.expectations?.length &&
+        (!Array.isArray(result.predictions) || result.predictions.length !== command.expectations.length))
+      throw new Error("The GM module did not confirm all scene predictions. Check module compatibility and inspect the scene.");
     if (command.action === "preview_scene_map") {
       const { image, ...metadata } = result;
       if (typeof image !== "string") throw new Error("The GM tab did not return a map image.");
@@ -332,7 +335,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: stageInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "stage_encounter", ...input }));
   live("check_scene_readiness", {
-    description: "Inspect scene journal pins, selected readers’ access, teleport destinations, encounter links, and optional roster placement, control and sight on the starting level. Returns findings with document UUIDs.",
+    description: "Inspect scene journal pins, selected readers’ access, teleport destinations, encounter links, and optional roster placement, control and sight on the starting level. Optional expectations predict token visibility or direct sight and movement collisions on the currently viewed GM level. Never verifies the player view.",
     inputSchema: readinessInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "check_scene_readiness", ...input }));
   live("list_chat_recipients", {

@@ -17,10 +17,10 @@ export interface Adapter {
   probes?: Record<string, () => boolean>;
   available?(op: Operation): boolean;
   start?(dispose: (cleanup: () => void) => void, checks: string[]): void;
-  actor?(subject: string, actor: SheetActor): Data;
-  inventory?(item: SheetItem): Data;
-  participant?(actor: Doc | null): Data;
-  encounter?(): Data;
+  actor?(subject: string, actor: SheetActor, report: ReportIssue): Data;
+  inventory?(item: SheetItem, report: ReportIssue): Data;
+  participant?(actor: Doc | null, report: ReportIssue): Data;
+  encounter?(report: ReportIssue): Data;
   html?(field: string): boolean;
   itemFields?: Record<string, (value: unknown) => void>;
   prepareItem?(system: Data, options: Data): void;
@@ -87,14 +87,29 @@ export function activeFeatures() {
   if (!current || !active) return [];
   return current.contract.features.filter(key => active?.checks.includes(key));
 }
-export function extensions(read: (adapter: Adapter) => Data | undefined) {
+// Keep exception text, native field values and stacks out of bridge diagnostics.
+const remedies = {
+  unreadable: "Inspect the affected fields on the native sheet.",
+  missing_reference: "Inspect the missing link on the native sheet before use.",
+  cyclic_reference: "Inspect the circular link on the native sheet before use."
+};
+export type ReportIssue = (field: string, code: keyof typeof remedies, index?: number) => void;
+type Scope = "actor" | "inventory" | "participant" | "encounter";
+export function extensions(scope: Scope, subjectUuid: string, read: (adapter: Adapter, report: ReportIssue) => Data | undefined) {
   if (!current) return {};
   const id = current.contract.id;
+  const issues: Data[] = [];
+  const report: ReportIssue = (field, code, index) => {
+    issues.push({ adapter: id, scope, subjectUuid, field: /^[a-zA-Z][\w.]{0,63}$/.test(field) ? field : scope,
+      ...(Number.isSafeInteger(index) && { index }), code, guidance: remedies[code] });
+  };
   try {
-    const data = read(current);
-    return data && { extensions: { [id]: data } };
+    const data = read(current, report);
+    return { ...(data && { extensions: { [id]: data } }), ...(issues.length && { extensionIssues: issues }) };
   } catch {
-    return { extensionError: "Unable to interpret " + id + " fields. Inspect native data." };
+    report(scope, "unreadable");
+    return { extensionError: "Unable to interpret " + id + " " + scope + " for " + subjectUuid + ". Inspect native data.",
+      extensionIssues: issues };
   }
 }
 export class NotStarted extends Error {}

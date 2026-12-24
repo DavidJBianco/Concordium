@@ -20,7 +20,16 @@ export const stageInput = z.object({
   sceneUuid: uuid, key: stagingKey.describe("Stable encounter key in this scene. Reuse the same key and placements after an interruption."),
   name: z.string().trim().min(1).max(160), placements: z.array(placement).min(1).max(50)
 });
+const endpoint = z.union([uuid, z.strictObject({ x: z.number(), y: z.number(), elevation: z.number().optional() })])
+  .describe("Exact target token UUID or canvas pixel point, optionally with elevation in scene units.");
+const expectation = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("visibility"), fromTokenUuid: uuid, to: uuid,
+    expected: z.enum(["visible", "obscured"]) }),
+  z.strictObject({ kind: z.enum(["sight", "movement"]), fromTokenUuid: uuid, to: endpoint,
+    expected: z.enum(["clear", "blocked"]) })
+]);
 export const readinessInput = z.object({
+  expectations: z.array(expectation).max(80).optional().describe("GM predictions on the viewed level. Visibility checks hidden state and basic sight. Sight and movement test one direct segment."),
   sceneUuid: uuid, levelId: uuid.optional(),
   roster: z.array(z.object({
     userId: uuid, subjectUuid: uuid.describe("Expected actor or exact scene token, including companions."),

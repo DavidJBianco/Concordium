@@ -1,3 +1,4 @@
+import type { ReportIssue } from "../../module/adapters.js";
 import { actorEffects, type Effect } from "../../module/sheet.js";
 import type { Doc } from "../../module/documents.js";
 
@@ -21,6 +22,7 @@ export interface AttackRoll {
   parent?: { uuid: string; system?: { evaluatedTargets?: { token: string; ac: number | null; isMiss: boolean }[] } };
 }
 export interface Activity {
+  activity?: { id?: string };
   id: string; name: string; type: string; canUse: boolean; canScale: boolean;
   requiresSpellSlot: boolean; requiresConcentration: boolean; uses?: Uses;
   labels?: Data; activation?: Data; duration?: Data; range?: Data;
@@ -96,17 +98,47 @@ function activityRange(item: SheetItem, activity: Activity) {
     reach: reach ?? null, units: units ?? range?.units, override: false };
 }
 
-export function inventoryItem(item: SheetItem, dnd = false) {
+// Forward activities retain their own activation and costs. The referenced
+// activity supplies mechanics. Never read inherited duration getters on a forward.
+export function describeActivity(item: SheetItem, source: Activity, index: number, report?: ReportIssue) {
+  let id: string | undefined, type: string | undefined;
+  const fail = (code: Parameters<ReportIssue>[1]) => {
+    report?.("activities", code, index);
+    return { id, type, requiresNative: true, interpretation: code };
+  };
+  try {
+    id = source.id;
+    type = source.type;
+    let a = source;
+    const seen = new Set<string>();
+    while (a.type === "forward") {
+      if (seen.has(a.id)) return fail("cyclic_reference");
+      seen.add(a.id);
+      const link = a.activity?.id;
+      const next = link && item.system.activities?.contents.find(candidate => candidate.id === link);
+      if (!next) return fail("missing_reference");
+      a = next;
+    }
+    const forwarded = source !== a;
+    return {
+      id, name: source.name, type, canUse: source.canUse, uses: uses(source.uses),
+      ...(forwarded && { forwardsTo: source.activity!.id, effectiveActivityId: a.id, effectiveType: a.type,
+        requiresNative: true, resourceTargets: source.consumption.targets.length }),
+      activation: source.activation, range: activityRange(item, a), duration: a.duration,
+      concentration: a.requiresConcentration, consumesSlot: !forwarded && !!(a.requiresSpellSlot && a.consumption.spellSlot),
+      toHit: a.labels?.toHit, damage: a.labels?.damages, save: saveDetails(a)
+    };
+  } catch {
+    return fail("unreadable");
+  }
+}
+
+export function inventoryItem(item: SheetItem, dnd = false, report?: ReportIssue) {
   const s = item.system;
   return { rules: s.source?.rules ?? null, quantity: s.quantity ?? null, equipped: s.equipped ?? null,
     ...(dnd && { uses: uses(s.uses), properties: s.properties ? [...s.properties] : undefined,
       attackModes: options(s.attackModes), ammunition: options(s.ammunitionOptions),
-      activities: s.activities?.contents.map(a => ({
-        id: a.id, name: a.name, type: a.type, canUse: a.canUse, uses: uses(a.uses),
-        activation: a.activation, range: activityRange(item, a), duration: a.duration,
-        concentration: a.requiresConcentration, consumesSlot: !!(a.requiresSpellSlot && a.consumption.spellSlot),
-        toHit: a.labels?.toHit, damage: a.labels?.damages, save: saveDetails(a)
-      })) }) };
+      activities: s.activities?.contents.map((a, i) => describeActivity(item, a, i, report)) }) };
 }
 function trait(value: unknown) {
   if (!value || typeof value !== "object") return value;

@@ -145,7 +145,7 @@ export const adapter: Adapter = {
     dispose(() => Hooks.off("preCreateChatMessage", hook));
   },
   actor: (_, actor) => sheet(actor as Actor),
-  inventory: item => inventoryItem(item as Item, true),
+  inventory: (item, report) => inventoryItem(item as Item, true, report),
   participant(doc) {
     const actor = doc as BattleActor | null;
     return { hp: hpValue(actor), concentrating: !!actor?.concentration?.effects.size,

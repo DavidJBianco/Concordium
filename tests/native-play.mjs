@@ -444,3 +444,124 @@ test("known simple utilities complete, derived attacks retain target binding and
   activity.roll.formula="1d4";
   assert.equal((await invoke()).execution.status,"pending");
 });
+
+test("MCP distinguishes forwarded casting costs and isolates invalid activities and adapter failures", async (t) => {
+  const { address, connect } = await startNative(t);
+  const client = await connect("forwarded");
+  await openGMTab(t, address);
+  const { input, activity, item, actor, calls, targets } = fixture();
+  const { worldContext } = (await client.callTool({ name: "describe_capabilities", arguments: {} })).structuredContent;
+  const request = (name, args) => client.callTool({ name, arguments: { worldContext, ...args } });
+  const inspect = async () => (await request("inspect_actor", { subjectUuid: input.subjectUuid })).structuredContent;
+  Object.assign(activity, {
+    type: "utility",
+    duration: { concentration: false },
+    range: { value: 60 },
+    requiresConcentration: false,
+    requiresSpellSlot: true,
+    consumption: { spellSlot: true, targets: [] },
+  });
+  const forward = {
+    id: "free",
+    type: "forward",
+    activity: { id: activity.id },
+    canUse: true,
+    activation: { type: "reaction" },
+    consumption: { spellSlot: true, targets: [{}] },
+    get requiresConcentration() {
+      throw Error("PRIVATE getter");
+    },
+    use() {
+      calls.push("free");
+    },
+  };
+  item.system.activities.contents.push(forward);
+  const [normal, grant] = (await inspect()).inventory[0].extensions.dnd5e.activities;
+  assert.equal(normal.consumesSlot, true);
+  assert.equal(grant.consumesSlot, false);
+  assert.equal(grant.requiresNative, true);
+  assert.equal(grant.forwardsTo, activity.id);
+  assert.equal(grant.activation.type, "reaction");
+  assert.deepEqual(
+    [grant.duration, grant.range, grant.concentration, grant.resourceTargets],
+    [normal.duration, normal.range, false, 1],
+  );
+  for (const args of [{}, { activityId: forward.id }]) {
+    const result = await request("use_activity", { ...input, ...args });
+    assert.equal(result.structuredContent.execution.status, "not_started");
+  }
+  assert.equal(calls.length, 0);
+  assert.deepEqual(
+    [...targets].map((t) => t.id),
+    ["c"],
+  );
+  forward.canUse = false;
+  assert.equal((await request("use_activity", input)).structuredContent.execution.status, "not_started");
+  assert.equal(calls.length, 0);
+  forward.canUse = true;
+  const faulty = {
+    id: "bad",
+    type: "utility",
+    get canUse() {
+      throw Error("PRIVATE token and stack");
+    },
+  };
+  const link = (id, to) => ({ id, type: "forward", activity: { id: to } });
+  item.system.activities.contents.push(
+    faulty,
+    link("lost", "missing"),
+    link("first", "second"),
+    link("second", "first"),
+  );
+  const partial = await inspect();
+  assert.doesNotMatch(JSON.stringify(partial), /PRIVATE/);
+  const row = partial.inventory[0];
+  assert.deepEqual(row.extensions.dnd5e.activities.slice(0, 2), [normal, grant]);
+  assert.deepEqual(
+    row.extensionIssues.map((i) => [i.index, i.code]),
+    [
+      [2, "unreadable"],
+      [3, "missing_reference"],
+      [4, "cyclic_reference"],
+      [5, "cyclic_reference"],
+    ],
+  );
+  assert.ok(
+    row.extensionIssues.every(
+      (i) =>
+        i.adapter === "dnd5e" &&
+        i.scope === "inventory" &&
+        i.field === "activities" &&
+        i.subjectUuid === item.uuid &&
+        i.guidance,
+    ),
+  );
+  const check = async (activityId) =>
+    (
+      await request("query_system", {
+        operation: "dnd5e.use_activity",
+        revision: 1,
+        eligibility: true,
+        input: { ...input, activityId },
+      })
+    ).structuredContent.result;
+  assert.equal((await check("lost")).eligible, false);
+  assert.equal((await check(activity.id)).eligible, true);
+  Object.defineProperty(actor.system, "attributes", {
+    get() {
+      throw Error("PRIVATE sheet");
+    },
+  });
+  Object.defineProperty(item.system, "quantity", {
+    get() {
+      throw Error("PRIVATE cost");
+    },
+  });
+  const broken = await inspect();
+  assert.doesNotMatch(JSON.stringify(broken), /PRIVATE/);
+  assert.equal(broken.extensionIssues[0].subjectUuid, input.subjectUuid);
+  assert.equal(broken.extensionIssues[0].scope, "actor");
+  assert.equal(broken.inventory[0].extensionIssues[0].scope, "inventory");
+  assert.equal(broken.inventory[0].uuid, item.uuid);
+  assert.match(broken.inventory[0].extensionError, /inventory/);
+});

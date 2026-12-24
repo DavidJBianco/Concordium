@@ -21,6 +21,8 @@ The build used Foundry 14.371, D&D 5e 6.1.2 with 2024 defaults, Concordium modul
 
 ## Limitations and operator decisions
 
+These observations describe the initial build. The [follow-up checks](showcase-checks.md) verified the Feather Fall and scene readiness fixes on separate copies and document which native choices remain.
+
 - No extra GM clarifications were required. The brief delegated ordinary character choices. Native advancement choices included the backgrounds, class skills, expertise, languages, weapon mastery, average HP, subclasses, ability improvements, Human traits and Sage spells. These remain interactive. The preparation test did not bypass MCP by writing Foundry documents from browser scripts.
 - The inventory extension for **Feather Fall** returned an interpretation error. Its owned item detail and native sheet independently confirmed a first-level, always-prepared spell. Its activities were present. No cast was attempted. The other required spells and the third-level Hold Person setup were verified.
 - Scene readiness alone missed the opaque cell. The original walls hid Orin. Concordium updates made the bars transparent to sight and light while preserving movement blocking and the lock. Rechecked both views.
