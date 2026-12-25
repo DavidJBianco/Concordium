@@ -28,7 +28,9 @@ declare const foundry: { data: { BaseShapeData: { TYPES: Record<string, ShapeCla
   show(doc: Handout, options: { force: boolean; users: string[] }): Promise<Handout | void>;
 } } } };
 interface Encounter extends Doc {
-  round: number; turn: number | null; started: boolean;
+  round: number; turn: number | null; started: boolean; active: boolean;
+  scene: Doc | null;
+  activate(): Promise<Doc>;
   turns: (Doc & { initiative: number | null })[];
   combatant?: Doc;
   rollInitiative(ids: string[]): Promise<Doc>;
@@ -234,7 +236,8 @@ export async function handleWorldCommand(command: WorldCommand): Promise<{ data:
     const op = command.operation;
     uuid = op.op === "create" ? op.parentUuid : op.uuid;
   }
-  const lockedUuid = command.action === "set_document_ownership" ? command.uuid :
+  const lockedUuid = command.action === "invoke_action" ? command.combatUuid :
+    command.action === "set_document_ownership" ? command.uuid :
     uuid?.startsWith("RollTable.") ? uuid.split(".").slice(0, 2).join(".") : undefined;
   if (!lockedUuid) return dispatchWorld(command);
   if (busyDocuments.has(lockedUuid)) throw new Error("Another action is running on this document.");
@@ -397,11 +400,23 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
         const ids = command.combatantIds ?? combat.turns.filter(t => t.initiative === null).map(t => t.id);
         if (ids.some(id => !combat.turns.some(t => t.id === id))) throw new Error("Unknown combatant ID.");
         if (ids.length) await combat.rollInitiative(ids);
-      } else if (command.name === "combat.start" && !combat.started) await combat.startCombat();
-      else if (command.name === "combat.next_turn" && combat.started) await combat.nextTurn();
-      else if (command.name === "combat.previous_turn" && combat.started) await combat.previousTurn();
-      else throw new Error("Action unavailable in the current combat state.");
-      return { data: { uuid: combat.uuid, round: combat.round, turn: combat.turn, current: combat.combatant?.uuid ?? null, turns: combat.turns.map(t => ({ uuid: t.uuid, name: t.name, initiative: t.initiative })) } };
+      } else {
+        // Foundry 14 starts round one and activates an encounter in separate updates.
+        const onScene = () => !combat.scene || combat.scene.uuid === canvas.scene?.uuid;
+        if (!onScene()) throw new Error("View the encounter’s scene before starting or advancing combat.");
+        if (command.name === "combat.start") {
+          if (combat.started) throw new Error("Combat already started. Inspect the encounter before advancing.");
+          if (!combat.active) await combat.activate();
+          if (!combat.active || !onScene() || combat.started) throw new Error("Encounter changed during activation. Inspect the tracker before starting.");
+          await combat.startCombat();
+          if (!combat.active || !combat.started) throw new Error("Combat start unconfirmed. Inspect the tracker before retrying.");
+        } else {
+          if (!combat.active || !combat.started) throw new Error("Select an active, started encounter before advancing turns.");
+          if (command.name === "combat.next_turn") await combat.nextTurn();
+          else await combat.previousTurn();
+        }
+      }
+      return { data: { uuid: combat.uuid, active: combat.active, started: combat.started, round: combat.round, turn: combat.turn, current: combat.combatant?.uuid ?? null, turns: combat.turns.map(t => ({ uuid: t.uuid, name: t.name, initiative: t.initiative })) } };
     }
   }
 }

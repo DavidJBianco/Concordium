@@ -119,3 +119,29 @@ test("recognize save-compatible activities and migrated choices without leaking 
   activateFixture();
   assert.equal((await inspect()), undefined);
 });
+
+test("shared checks preserve exact token, actor, author and audience boundaries", async () => {
+  const actor = actorWith([]);
+  actor.system.skills = { ste: {} };
+  actor.rollSkill = actor.rollSavingThrow = async () => [{ formula: "1d20", total: 13 }];
+  const token = { documentName: "Token", uuid: "Scene.s.Token.t", actor, name: "Scout" };
+  const scene = { documentName: "Scene", getEmbeddedCollection: () => new Map([["t", token]]) };
+  game.collections.set("Scene", new Map([["s", scene]]));
+  game.users = new Map([["gm", { id: "gm", isGM: true }]]);
+  game.users.contents = [...game.users.values()];
+  const messages = [];
+  globalThis.foundry = { utils: { escapeHTML: text => text } };
+  globalThis.ChatMessage = { getSpeaker: o => ({ alias: (o.token ?? o.actor).name }) };
+  CONFIG.ChatMessage.documentClass.create = async data => {
+    messages.push(data);
+    return { uuid: "ChatMessage.x", whisper: data.whisper };
+  };
+  const roll = input => invokeSystem({ action: "system_operation", operation: "dnd5e.roll_actor_check",
+    revision: 1, readOnly: false, input });
+  await roll({ subjectUuid: token.uuid, kind: "skill", key: "ste", audience: { kind: "public" } });
+  await roll({ subjectUuid: actor.uuid, kind: "save", key: "wis", audience: { kind: "gm" } });
+  await roll({ subjectUuid: actor.uuid, kind: "save", key: "wis" });
+  assert.deepEqual(messages.map(m => [m.speaker.alias, m.whisper]), [["Scout", []], ["Test caster", ["gm"]]]);
+  assert.ok(messages.every(m => !("author" in m)));
+  assert.ok(!messages[0].content.includes(actor.name));
+});

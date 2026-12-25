@@ -21,6 +21,7 @@ export function coreOffer(): CoreOffer {
     try {
       if (Object.hasOwn(contract?.coreRestrictions ?? {}, id)) return [];
       const type = id === "set_condition" ? CONFIG.Actor : CONFIG.Combat;
+      if (id === "combat.start" && typeof type?.documentClass?.prototype?.activate !== "function") return [];
       return typeof type?.documentClass?.prototype?.[method] === "function" ? [id] : [];
     } catch {
       return [];

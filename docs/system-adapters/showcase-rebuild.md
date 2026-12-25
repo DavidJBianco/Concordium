@@ -2,7 +2,7 @@
 
 [Brief](bell-at-broken-watchtower.md) · [First build](showcase-build.md) · [Character review](character-review.md) · [Advancement decision](native-advancement.md)
 
-**Ready for observed play.** Built in an isolated, newly created local world. Preserved the prior rehearsal and its backups. Used the original brief, reusable authoring steps and vector drawing code. Recreated every actor, placement, item grant, scene, note, page and encounter. Rendered ten fresh PNGs with new procedural variations and clear door thresholds. No prior documents, uploaded files, compendium index or manifest supplied starting data.
+**Historical build.** Observed play stopped in round two. See the [replacement build and checks](showcase-five.md) for the current world. Built in an isolated, newly created local world. Preserved the prior rehearsal and its backups. Used the original brief, reusable authoring steps and vector drawing code. Recreated every actor, placement, item grant, scene, note, page and encounter. Rendered ten fresh PNGs with new procedural variations and clear door thresholds. No prior documents, uploaded files, compendium index or manifest supplied starting data.
 
 The installed test package was the extracted 0.8.0.1 ZIP compared with the current build, adapter 1.4.0, Foundry 14.371 and D&D5e 6.1.2 with 2024 defaults. The local operator used a private companion profile, a paired headless GM and a separate player. Each session began with `describe_capabilities`. No hosted work or human play. The private handoff, call log, media and worlds stay outside Git.
 

@@ -1,11 +1,11 @@
 import { reviewCharacter, supportsReview } from "./review.js";
 import { guardAdvancements, buildCharacter, characterSummary, checkBuilder, supportsAdvancement } from "./character.js";
 import { actorFor, chat, recipients, exclusive } from "../../module/session.js";
-import type { Doc } from "../../module/documents.js";
+import { resolve, type Doc } from "../../module/documents.js";
 import type { Adapter } from "../../module/adapters.js";
 import type { Data } from "../../shared/systems.js";
 import { contract, type Command } from "./contract.js";
-import { bindAttackDamage, prepareActivity, useActivity } from "./activity.js";
+import { bindAttackDamage, prepareActivity, subjectSpeaker, useActivity } from "./activity.js";
 import { combatDetails, inventoryItem, type SheetActor, type SheetItem as Item } from "./sheet.js";
 
 declare const game: { system: {id:string}; settings?: { get(scope:string,key:string): unknown } };
@@ -97,19 +97,17 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
     }
     case "roll_actor_check": {
       const whisper = command.audience ? recipients(command.audience) : undefined;
-      let rolls: Rolled[];
-      let label: string;
-      {
-        const actor = actorFor(command.subjectUuid) as unknown as Actor;
-        const skill = command.kind === "skill";
-        if (!Object.hasOwn((skill ? actor.system.skills : actor.system.abilities) ?? {}, command.key)) throw new Error("Unknown check key for this actor.");
-        const method = skill ? actor.rollSkill : command.kind === "save" ? actor.rollSavingThrow : actor.rollAbilityCheck;
-        rolls = await method.call(actor, { [skill ? "skill" : "ability"]: command.key }, { configure: false }, { create: false }) ?? [];
-        if (!rolls.length) throw new Error("The game system cancelled the roll.");
-        label = actor.name + " — " + command.kind + " (" + command.key + ")";
-      }
+      const actor = actorFor(command.subjectUuid) as unknown as Actor;
+      const subject = resolve(command.subjectUuid);
+      const speaker = whisper ? subjectSpeaker(subject, actor) : undefined;
+      const skill = command.kind === "skill";
+      if (!Object.hasOwn((skill ? actor.system.skills : actor.system.abilities) ?? {}, command.key)) throw new Error("Unknown check key for this actor.");
+      const method = skill ? actor.rollSkill : command.kind === "save" ? actor.rollSavingThrow : actor.rollAbilityCheck;
+      const rolls = await method.call(actor, { [skill ? "skill" : "ability"]: command.key }, { configure: false }, { create: false }) ?? [];
+      if (!rolls.length) throw new Error("The game system cancelled the roll.");
+      const label = (speaker?.alias ?? actor.name) + " — " + command.kind + " (" + command.key + ")";
       return { data: { rolls: rolls.map(r => ({ formula: r.formula, total: r.total })),
-        ...(whisper && valid() && await chat(whisper, label, rolls)) } };
+        ...(whisper && valid() && await chat(whisper, label, rolls, speaker)) } };
     }
   }
 }

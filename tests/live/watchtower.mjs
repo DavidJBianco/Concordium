@@ -78,6 +78,29 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
     const combatantUuid = placements[0].combatantUuid;
     await call("set_initiative", { combatantUuid, initiative: 11 });
     assert.equal(await gm.evaluate((id) => fromUuidSync(id).initiative, combatantUuid), 11);
+    assert.equal(roster.started, false);
+    assert.equal(roster.active, false);
+    const started = await call("invoke_action", { name: "combat.start", combatUuid });
+    assert.deepEqual([started.active, started.started, started.round], [true, true, 1]);
+    const tracked = await call("inspect_encounter", { combatUuid });
+    assert.deepEqual([tracked.sceneUuid, tracked.viewed, tracked.current], [seed.scene, true, started.current]);
+    for (const p of [gm, player]) {
+      await p.waitForFunction(({ id, current }) => {
+        const tracker = ui.combat.viewed;
+        return tracker?.uuid === id && tracker.active && tracker.round === 1 && tracker.combatant?.uuid === current;
+      }, { id: combatUuid, current: tracked.current }, { timeout: 6000 });
+    }
+    const shared = await call("roll_actor_check", {
+      subjectUuid: gate, kind: "save", key: "wis", audience: { kind: "public" },
+    });
+    const author = await gm.evaluate(() => game.user.id);
+    for (const p of [gm, player]) {
+      await p.waitForFunction(id => fromUuidSync(id)?.isContentVisible, shared.messageUuid, { timeout: 6000 });
+      assert.deepEqual(await p.evaluate(id => {
+        const message = fromUuidSync(id);
+        return [message.speaker.alias, message.speaker.token, message.author.id];
+      }, shared.messageUuid), ["Gate", gate.split(".").at(-1), author]);
+    }
     for (const active of [true, false]) {
       await call("set_condition", { subjectUuid: gate, condition: "prone", active });
       const states = await gm.evaluate(

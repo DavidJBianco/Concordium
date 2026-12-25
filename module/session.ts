@@ -266,9 +266,9 @@ export function recipients(audience: Audience) {
   if (!ids.length || ids.some(id => !game.users.get(id))) throw new Error("Select an existing nonempty chat audience.");
   return ids;
 }
-export async function chat(whisper: string[], text: string, rolls?: Rolled[]) {
+export async function chat(whisper: string[], text: string, rolls?: Rolled[], speaker?: Data) {
   const content = foundry.utils.escapeHTML(text).replaceAll("\n", "<br>");
-  const message = await CONFIG.ChatMessage.documentClass.create({ content, whisper, ...(rolls && { rolls }) });
+  const message = await CONFIG.ChatMessage.documentClass.create({ content, whisper, ...(rolls && { rolls }), ...(speaker && { speaker }) });
   if (!message) throw new Error("Foundry cancelled chat creation.");
   return { messageUuid: message.uuid, recipientIds: message.whisper };
 }

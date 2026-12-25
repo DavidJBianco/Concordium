@@ -256,7 +256,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: documentInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "read_document", ...input }));
   live("invoke_action", {
-    description: "Perform a native combat action on the specified encounter. combat.end opens Foundry confirmation and leaves scene and tokens intact. Initiative defaults to all unrolled combatants; combatantIds selects specific rolls.",
+    description: "Perform a native combat action on the specified encounter. View its scene first. combat.start activates the encounter and begins round one. combat.end opens Foundry confirmation and leaves scene and tokens intact. Initiative defaults to all unrolled combatants; combatantIds selects specific rolls.",
     inputSchema: actionInput, annotations: { readOnlyHint: false, idempotentHint: false }
   }, input => runTool({ action: "invoke_action", ...input }));
   live("use_roll_table", {
@@ -368,7 +368,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: usePreviewInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "use_update_preview", ...input }));
   live("inspect_encounter", {
-    description: "Read initiative order, current combatant, status, system details and changes observed this round by the GM tab.",
+    description: "Read the encounter scene, started and active flags, whether the GM tracker is viewing it, initiative order, current combatant, status, system details and changes observed this round by the GM tab.",
     inputSchema: overviewInput, annotations: { readOnlyHint: true }
   }, input => runTool({ action: "inspect_encounter", ...input }));
   live("set_initiative", {

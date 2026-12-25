@@ -124,9 +124,13 @@ export function prepareActivity(command: Use, checks?: string[]) {
   return { actor, item, a, subject, plan };
 }
 
+export function subjectSpeaker(subject: { documentName: string }, actor: object) {
+  return ChatMessage.getSpeaker(subject.documentName === "Token" ? { token: subject } : { actor });
+}
+
 export async function useActivity(command: Use, valid = () => true, checks?: string[]): Promise<Data> {
   const { actor, item, a, subject, plan } = prepareActivity(command, checks);
-  const speaker = ChatMessage.getSpeaker(subject.documentName === "Token" ? { token: subject } : { actor });
+  const speaker = subjectSpeaker(subject, actor);
   const dialog = plan?.dialog ?? true;
   // D&D5e normally starts follow-up rolls without awaiting them. Keep explicit control of
   // the first attack and leave damage, saves and effect application on the native card.

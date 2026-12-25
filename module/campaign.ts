@@ -11,7 +11,7 @@ interface BattleActor extends Doc {
   toggleStatusEffect(id: string, options: { active: boolean }): Promise<unknown>;
 }
 interface Participant extends Doc { actor: BattleActor | null; token: Doc | null; initiative: number | null; hidden: boolean; defeated: boolean; parent: Battle }
-interface Battle extends Doc { round: number; turn: number | null; turns: Participant[]; combatant?: Participant; setInitiative(id: string, n: number): Promise<void> }
+interface Battle extends Doc { active: boolean; started: boolean; scene: Doc | null; round: number; turn: number | null; turns: Participant[]; combatant?: Participant; setInitiative(id: string, n: number): Promise<void> }
 interface Sound extends Doc { playing: boolean; parent: Playlist }
 interface Playlist extends Doc {
   playing: boolean; sounds: { contents: Sound[] }; playSound(s: Sound): Promise<unknown>; stopSound(s: Sound): Promise<unknown>;
@@ -22,11 +22,13 @@ interface Scene extends Doc {
   activate(options: object): Promise<Scene>; view(options: object): Promise<unknown>
 }
 declare const CONFIG: { statusEffects: { id: string; name?: string }[] };
-declare const game: { system: { id: string }; combats: { get(id: string): Battle | undefined }; i18n: { localize(key: string): string } };
+declare const game: { system: { id: string }; combats: { viewed?: Battle | null; get(id: string): Battle | undefined }; i18n: { localize(key: string): string } };
 declare const Hooks: { on(name: string, cb: () => void): unknown; off(name: string, id: unknown): void };
 declare const canvas: { scene: Scene | null; level: Doc | null };
 function combatState(battle: Battle) {
   return {
+    started: battle.started, active: battle.active, sceneUuid: battle.scene?.uuid ?? null,
+    viewed: game.combats.viewed?.uuid === battle.uuid,
     round: battle.round, turn: battle.turn, current: battle.combatant?.uuid ?? null,
     roster: battle.turns.map(c => ({
       uuid: c.uuid, name: c.name, actorUuid: c.actor?.uuid ?? null, tokenUuid: c.token?.uuid ?? null,
