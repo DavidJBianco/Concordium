@@ -2,7 +2,7 @@
 
 **Next up — verify module installation and updates** for the private 0.8.0 build. Stage version-specific manifests for the installer ZIPs and exercise Foundry Setup in an isolated local world. Keep the system-adapter research separate. A [direct tester handoff](releases.md#direct-handoff-to-a-tester) can precede public hosting once licensing and installation checks are complete.
 
-**Next combat priority — protect successful defenders from ineligible effects.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) confirmed a manual safeguard. Resume the [guide selection check](desktop-checks.md#guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
+**Combat follow-up.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) exposed the manual safeguard now covered by a reviewed D&D5e workflow. Keep native checks for other spells. Resume the [guide selection check](desktop-checks.md#guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
 
 Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap analysis](skill-gaps.md) for existing capabilities and missing operations, and the [acceptance scenarios](skill-gaps.md#recommended-implementation-order) for verification. The order below is recommended. Follow the GM's current priorities.
 
@@ -19,9 +19,23 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 **Verified and stopped for review.** All 177 source tests passed. All 33 ZIP entries matched the build. The packaged [NPC Fireball test](../tests/live/templates.mjs) passed on local Foundry 14.371 and D&D5e 6.1.2 with both the 2014 and 2024 compendiums. The GM and player saw the same Regions. With Mira between the guards, the caster without Sculpt Spells could safely hit only a subset. The eligible caster automatically protected Mira and the native damage card retained all three guards. Strict exclusion still prevented that shot. See [architecture, evidence and limits](system-adapters/templates.md). No hosted work or showcase launch. Next, review before starting the paused two-scene showcase on a matching build.
 
+#### B.7 · Live rescue follow-up
+
+The party escaped with Orin and the ledger after the alarm. Both clients confirmed the key, ledger and silk. A guessed ledger icon failed to load. The replacement book icon loaded on both clients. The shared content guide now asks for a suitable verified inventory icon.
+
+- [x] Interrupt a real move after one waypoint. Return the saved position and distance to goal, stop the batch and require reconciliation. The test injects the failure because the original native exception is intermittent.
+- [x] Resume Hold Person on its original card. Verify split saves, both failed, repeat saves, precise release, rejected stale steps and explicit concentration cleanup. Keep other spells and special reactions under native GM control.
+- [x] Join Orin at release. Remove a departing combatant without skipping the next turn. Remove linked tokens and hide unlinked backing tokens. Check effects and concentration across an exit.
+- [x] Verify named skill cards and in-character dialogue on both clients. Keep private rolls private and preserve GM authorship. Check inventory artwork and correct broken references in place.
+- [x] Pair lantern art with illumination and mark the exits through scene Tiles. Keep chat open with the carousel. Test active hero vision, the NPC overview and GM-only Epic cue starts. Separate recording and interactive pacing in the [brief](system-adapters/bell-at-broken-watchtower.md).
+
+**Local evidence.** 182 source tests passed. The [presentation, save and rescue checks](system-adapters/demonstration.md#verification) passed on Foundry 14.371 with D&D5e 6.1.2 and 2024 rules, alongside Fireball and the original Watchtower regression. All 33 module ZIP entries matched the build. Two consecutive packaged showcase checks passed after waiting for both clients’ movement animations. Both caster exit variants retained the original start time and 60 seconds at the same round. The private opening was checked on a fresh copy. No hosted work.
+
+**Next on the GM’s cue.** Listen to the GM recording level, review one-screen legibility and time an uninterrupted run. Validate any unplayed attack, healing or reaction branch separately. Keep the private baseline and completed playthrough intact.
+
 #### B.7 · Five priorities verified
 
-**[Replacement showcase ready for review](system-adapters/showcase-five.md).** The local world is closed at the paused Copper Kettle. Use the [two-scene brief](system-adapters/bell-at-broken-watchtower.md). Wait for the GM’s explicit start cue. The observed run and debrief remain open.
+**[Replacement showcase ready for review](system-adapters/showcase-five.md).** The local world is closed at the paused Copper Kettle. Use the [two-scene brief](system-adapters/bell-at-broken-watchtower.md). Wait for the GM’s explicit start cue. The subsequent observed run and debrief are recorded above.
 
 - [x] **Active combat.** Start activates the encounter. Both clients agreed on the first and next turn. One guard kept the same token, combatant and condition across the new arch.
 - [x] **Character attribution.** Shared D&D checks show the chosen speaker with the GM as author. Verified public, GM-only and unposted checks.

@@ -1,3 +1,4 @@
+import { carousel, installCarousel, configurePresentation, scenarioBrowsers, gmOnly } from "./presentation.mjs";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -13,7 +14,7 @@ import assert from "node:assert/strict";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
 const root = process.env.FOUNDRY_APP_PATH || "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app";
 const data = process.env.FOUNDRY_DATA_PATH || path(homedir(), "Library/Application Support/FoundryVTT");
-const world = "concordium-local-test";
+const worldId = fixture => fixture.watchtower ? "bell-watchtower-five" : "concordium-local-test";
 
 async function loopbackPort() {
   const probe = createServer();
@@ -25,7 +26,8 @@ async function loopbackPort() {
 }
 
 // Never accept a server URL. Only a fresh process we started may receive a browser session.
-async function launch(t, fixture) {
+async function launch(t, fixture, presentation) {
+  const world = worldId(fixture);
   const systemDir = fixture.directory ?? path(data, "Data", "systems", fixture.id);
   const system = JSON.parse(await readFile(path(systemDir, "system.json"), "utf8"));
   assert.equal(system.id, fixture.id);
@@ -50,6 +52,11 @@ async function launch(t, fixture) {
         }
       }
     }
+    // Preserve only an explicitly requested observed run. Never copy config, modules or license.
+    if (fixture.watchtower && fixture.archive && child?.pid) {
+      await cp(path(dir,"Data","worlds",world), path(fixture.archive,"worlds",world),
+        {recursive:true,force:false,errorOnExist:true});
+    }
     await rm(dir, { recursive: true, force: true });
   });
   const config = path(dir, "Config");
@@ -61,7 +68,11 @@ async function launch(t, fixture) {
     path(config, "options.json"),
     JSON.stringify({ dataPath: dir, port, world, upnp: false, telemetry: false, hostname: "127.0.0.1" }),
   );
-  await writeFile(
+  if (fixture.watchtower) {
+    const base = "Data/watchtower-five/baseline/Data";
+    for (const name of ["worlds", "campaign-assets-bell-watchtower-five"])
+      await cp(path(base, name), path(dir, "Data", name), { recursive: true });
+  } else await writeFile(
     path(folder, "world.json"),
     JSON.stringify({
       id: world,
@@ -76,6 +87,7 @@ async function launch(t, fixture) {
   await cp(process.env.TEST_MODULE_PATH || "dist/module", path(dir, "Data", "modules", "concordium"), {
     recursive: true,
   });
+  if (presentation) await installCarousel(dir);
   child = spawn(
     process.execPath,
     [
@@ -102,23 +114,14 @@ async function launch(t, fixture) {
   return { origin: "http://127.0.0.1:" + port, version: system.version };
 }
 
-export async function runWorld(t, fixture, scenario, { positionWindow } = {}) {
-  const { origin, version } = await launch(t, fixture);
+export async function runWorld(t, fixture, scenario, { positionWindow, presentation = !!positionWindow, single = !!positionWindow && gmOnly() } = {}) {
+  const world = worldId(fixture);
+  const { origin, version } = await launch(t, fixture, presentation);
   const { address, connect } = await startNative(t, { origin });
   const client = await connect("adapter-test");
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || undefined,
-    headless: !positionWindow,
-    args: [
-      "--enable-unsafe-swiftshader",
-      "--disable-background-networking",
-      ...(positionWindow ? ["--mute-audio", "--disable-renderer-backgrounding"] : []),
-    ],
-  });
-  t.after(() => browser.close());
+  const openPage = await scenarioBrowsers(t, chromium, positionWindow, presentation, single);
   async function join(role) {
-    const page = await browser.newPage({ viewport: positionWindow ? null : { width: 1400, height: 900 } });
-    if (positionWindow) await positionWindow(page, role === "Gamemaster");
+    const page = await openPage(role === "Gamemaster");
     await page.route("**/*", (r) =>
       r
         .request()
@@ -149,13 +152,13 @@ export async function runWorld(t, fixture, scenario, { positionWindow } = {}) {
   }
   const gm = await join("Gamemaster");
   const reload = await gm.evaluate(
-    async ({ settings, world }) => {
+    async ({ settings, world, modules }) => {
       if (game.world.id !== world || !game.user.isGM) throw Error("Expected disposable local GM");
-      const enabled = game.modules.get("concordium")?.active;
+      const enabled = modules.every(id => game.modules.get(id)?.active);
       if (!enabled)
         await game.settings.set("core", "moduleConfiguration", {
           ...game.settings.get("core", "moduleConfiguration"),
-          concordium: true,
+          ...Object.fromEntries(modules.map(id => [id, true])),
         });
       let changed = false;
       for (const [key, value] of Object.entries(settings)) {
@@ -165,7 +168,7 @@ export async function runWorld(t, fixture, scenario, { positionWindow } = {}) {
       }
       return changed || !enabled;
     },
-    { settings: fixture.settings ?? {}, world },
+    { settings: fixture.settings ?? {}, world, modules: presentation ? ["concordium", carousel] : ["concordium"] },
   );
   if (reload) {
     await gm.reload();
@@ -202,13 +205,17 @@ export async function runWorld(t, fixture, scenario, { positionWindow } = {}) {
   assert.match(caps.foundryVersion, /^14\./);
   assert.equal(caps.system, fixture.id);
   console.log("Local", caps.foundryVersion, caps.system, caps.systemVersion, caps.adapter.support);
-  const user = await gm.evaluate(async () => {
+  const user = fixture.watchtower ? "Watchtower player" : await gm.evaluate(async () => {
     const name = "Fixture " + Date.now();
     await User.create({ name, role: 1 });
     return name;
   });
   const player = await join(user);
+  if (presentation) {
+    await configurePresentation(gm, true);
+    await configurePresentation(player, false);
+  }
   const refresh = async () =>
     assert.equal((await control(address, "compatibility")).bridge.compatibilityReport, caps.compatibilityReport);
-  await scenario({ gm, player, caps, call, refresh, join });
+  await scenario({ gm, player, caps, call, refresh, join, client });
 }

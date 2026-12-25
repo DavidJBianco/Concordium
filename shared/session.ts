@@ -41,7 +41,9 @@ const audience = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("public") }).strict(), z.object({ kind: z.literal("gm") }).strict(),
   z.object({ kind: z.literal("whisper"), userIds: z.array(uuid).min(1) }).strict()
 ]);
-export const chatInput = z.object({ text: z.string().trim().min(1).max(12000), audience });
+export const chatInput = z.strictObject({ text: z.string().trim().min(1).max(12000), audience,
+  speakerUuid: z.string().regex(/^(Actor\.[^.]+|Scene\.[^.]+\.Token\.[^.]+)$/).optional()
+    .describe("Optional exact token or world actor for in-character speech. The connected GM remains the author.") });
 export const diceInput = z.object({ formula: z.string().trim().min(1).max(200), audience: audience.optional() });
 export type SessionCommand =
   | ({ action: "inspect_actor" } & z.infer<typeof sheetInput>)

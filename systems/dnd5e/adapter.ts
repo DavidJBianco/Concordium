@@ -1,3 +1,4 @@
+import { inspectSaves, resolveStep, supportsFollowup } from "./saves.js";
 import { previewTemplate, castTemplate, checkTemplate, supportsTemplates, clearPlans } from "./templates.js";
 import { reviewCharacter, supportsReview } from "./review.js";
 import { guardAdvancements, buildCharacter, characterSummary, checkBuilder, supportsAdvancement } from "./character.js";
@@ -9,12 +10,12 @@ import { contract, type Command } from "./contract.js";
 import { bindAttackDamage, prepareActivity, subjectSpeaker, useActivity } from "./activity.js";
 import { combatDetails, inventoryItem, type SheetActor, type SheetItem as Item } from "./sheet.js";
 
-declare const game: { system: {id:string}; settings?: { get(scope:string,key:string): unknown } };
+declare const game: { i18n?: { format(key: string, data: Data): string }; system: {id:string}; settings?: { get(scope:string,key:string): unknown } };
 declare const Hooks: { on(name:"preCreateChatMessage", fn:typeof bindAttackDamage): number;
   on(name:"dnd5e.applyDamage", fn:(actor:BattleActor, amount:number, options:Data)=>void): number; off(name:string, id:number): void };
 declare const CONFIG: {
-  ChatMessage: { documentClass: { prototype: { getAssociatedRolls?: unknown; getOriginatingMessage?: unknown } } };
-  DND5E: { activityTypes: { attack: { documentClass: { prototype: { rollAttack?: unknown } } }; save: unknown }; spellcasting: Data; damageTypes: Data; healingTypes: Data };
+  ChatMessage: { dataModels?: Record<string, unknown>; documentClass: { prototype: { getAssociatedRolls?: unknown; getOriginatingMessage?: unknown } } };
+  DND5E: { skills?: Record<string, {label: string; ability: string}>; abilities?: Record<string, {label:string}>; activityTypes: { attack: { documentClass: { prototype: { rollAttack?: unknown } } }; save: unknown }; spellcasting: Data; damageTypes: Data; healingTypes: Data };
   Actor: { documentClass: { prototype: Actor & BattleActor } };
   Item: { documentClass: { prototype: Item; schema: { getField: unknown } } };
 };
@@ -24,7 +25,7 @@ type CheckMethod = (config: Data, dialog: { configure: false }, message: { creat
 interface Actor extends SheetActor {
   type: string; items: List<Item>;
   system: SheetActor["system"] & { attributes?: { hp?: { value: number; max: number; temp?: number; tempmax?: number }; ac?: { value: number }; senses?: { ranges?: Data; units?: string; special?: string } };
-    abilities?: Data; skills?: Record<string, { passive?: number }> };
+    abilities?: Data; skills?: Record<string, { passive?: number; ability?: string }> };
   rollSkill: CheckMethod; rollAbilityCheck: CheckMethod; rollSavingThrow: CheckMethod;
 }
 interface BattleActor extends Doc {
@@ -55,6 +56,8 @@ function sheet(actor: Actor) {
 
 async function execute(command: Command, valid: () => boolean, checks: string[]) {
   switch (command.action) {
+    case "inspect_save_card": return {data: inspectSaves(command.messageUuid)};
+    case "resolve_save_step": return {data: await resolveStep(command, valid)};
     case "preview_template": return { data: previewTemplate(command, valid, checks) };
     case "cast_template": return exclusive("canvas-activity", async () => ({ data: await castTemplate(command, valid, checks) }));
     case "review_character": return {data:await reviewCharacter(command,valid)};
@@ -109,8 +112,19 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
       const rolls = await method.call(actor, { [skill ? "skill" : "ability"]: command.key }, { configure: false }, { create: false }) ?? [];
       if (!rolls.length) throw new Error("The game system cancelled the roll.");
       const label = (speaker?.alias ?? actor.name) + " — " + command.kind + " (" + command.key + ")";
+      // Reuse the evaluated native dice. Keep the explicit audience, including arbitrary whispers.
+      const config = CONFIG.DND5E;
+      const ability = skill ? actor.system.skills?.[command.key]?.ability ?? config?.skills?.[command.key]?.ability : command.key;
+      const title = skill ? "Skill" : command.kind === "save" ? "Save" : "Ability";
+      const flavor = game.i18n?.format("DND5E." + title + "PromptTitle", {
+        skill: config?.skills?.[command.key]?.label ?? command.key,
+        ability: ability && config?.abilities?.[ability]?.label || ability || ""
+      }) ?? label;
+      const type = command.kind === "save" ? "save" : "check";
+      const card = CONFIG.ChatMessage?.dataModels?.[type] ? { flavor, type,
+        system: { ability, ...(skill && { skill: command.key }) } } : { flavor };
       return { data: { rolls: rolls.map(r => ({ formula: r.formula, total: r.total })),
-        ...(whisper && valid() && await chat(whisper, label, rolls, speaker)) } };
+        ...(whisper && valid() && await chat(whisper, label, rolls, speaker, card)) } };
     }
   }
 }
@@ -122,6 +136,7 @@ export const adapter: Adapter = {
     return { rulesVersion: rules ?? null, edition: rules === "legacy" ? "2014" : rules === "modern" ? "2024" : null };
   },
   probes: {
+    save_followup: supportsFollowup,
     area_templates: supportsTemplates,
     character_review: supportsReview,
     character_setup: () => typeof CONFIG.Actor.documentClass.prototype.update === "function" && typeof CONFIG.Item.documentClass.prototype.update === "function",
@@ -181,6 +196,7 @@ export const adapter: Adapter = {
     try {
       const cmd = { ...input, action: op.tool } as Command;
       if (cmd.action === "configure_character" || cmd.action === "advance_character") return checkBuilder(cmd);
+      if (cmd.action === "inspect_save_card" || cmd.action === "resolve_save_step") return { status: "eligible" };
       const actor = actorFor(cmd.subjectUuid) as unknown as Actor & BattleActor;
       switch (cmd.action) {
         case "cast_template": checkTemplate(cmd,checks); break;

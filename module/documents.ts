@@ -21,7 +21,7 @@ interface Handout extends Doc {
   testUserPermission(user: Player, level: "OBSERVER"): boolean;
 }
 declare function _replace(value: Data): unknown; // Foundry v14 whole-field replacement operator.
-declare const canvas: { ready: boolean; scene?: Doc; fog: { reset(): Promise<void> } };
+declare const canvas: { grid?: { measurePath(points: Data[]): {distance: number} }; ready: boolean; scene?: Doc; fog: { reset(): Promise<void> } };
 declare const CONST: { FOG_EXPLORATION_MODES: Record<string, number> };
 interface ShapeClass { schema: { getField(path: string, options?: { source: Data }): Field | undefined } }
 declare const foundry: { data: { BaseShapeData: { TYPES: Record<string, ShapeClass> } }; documents: { collections: { Journal: {
@@ -91,7 +91,7 @@ const scopes: Record<DocumentType, Scope> = {
   JournalEntryPage: { parent: "JournalEntry", write: [], read: ["name", "type", "sort", "ownership", "src", "image.caption"], readOnly: true },
   CombatantGroup: { parent: "Combat", updateOnly: true, write: editableAssets.CombatantGroup },
   Drawing: { parent: "Scene", updateOnly: true, write: editableAssets.Drawing },
-  Tile: { parent: "Scene", updateOnly: true, write: editableAssets.Tile },
+  Tile: { parent: "Scene", write: [...editableAssets.Tile, "x", "y", "width", "height", "levels", "locked", "hidden"] },
   AmbientSound: { parent: "Scene", updateOnly: true, write: editableAssets.AmbientSound },
   Macro: { updateOnly: true, write: editableAssets.Macro },
   Cards: { updateOnly: true, write: editableAssets.Cards },
@@ -228,6 +228,47 @@ export function checkWrite(type: DocumentType, data: Data, existing?: Doc) {
     }
   }
 }
+// Foundry can commit movement waypoints before an update rejects. Never replay the write here.
+async function updatePosition(doc: Doc, data: Data): Promise<Data> {
+  const prior = doc.toObject();
+  const before = { x: prior.x, y: prior.y };
+  const requested = { x: data.x ?? before.x, y: data.y ?? before.y };
+  let error: string | undefined;
+  try {
+    const updated = await doc.update(structuredClone(data));
+    if (!updated) {
+      const fields = summary(resolve(doc.uuid), Object.keys(data)).fields as Data;
+      if (!Object.entries(data).every(([key, value]) => JSON.stringify(fields[key]) === JSON.stringify(value)))
+        error = "Foundry did not confirm the requested update.";
+    }
+  }
+  catch (e) { error = e instanceof Error ? e.message : "Movement interrupted"; }
+  let saved: Doc, actual: Data;
+  try {
+    saved = resolve(doc.uuid);
+    actual = saved.toObject();
+  } catch {
+    return { movement: { uuid: doc.uuid, before, requested, status: "unknown", retrySafe: false,
+      error: "Token unavailable after movement. Inspect the scene before continuing." } };
+  }
+  const position = { x: actual.x, y: actual.y };
+  if (!error && requested.x === position.x && requested.y === position.y)
+    return summary(saved, Object.keys(data));
+  let distanceToGoal: number | undefined;
+  if (typeof canvas !== "undefined" && canvas.scene?.id === doc.uuid.split(".")[1] && canvas.grid) {
+    try {
+      const distance = canvas.grid.measurePath([position, requested]).distance;
+      if (Number.isFinite(distance)) distanceToGoal = distance;
+    } catch { /* Never infer remaining speed from a grid measurement. */ }
+  }
+  const changed = before.x !== position.x || before.y !== position.y;
+  const reached = requested.x === position.x && requested.y === position.y;
+  return { movement: { uuid: doc.uuid, before, requested, position, distanceToGoal,
+    status: changed && !reached ? "partial" : "unknown", retrySafe: false,
+    error: error || "Movement did not reach the requested square.",
+    guidance: "Recheck position, movement history, other fields and available movement before continuing. Distance to goal is not remaining speed." } };
+}
+
 export async function handleWorldCommand(command: WorldCommand): Promise<{ data: Data }> {
   // Weight-only creation, normalization and draws all derive writes from the current results.
   let uuid: string | undefined;
@@ -238,6 +279,7 @@ export async function handleWorldCommand(command: WorldCommand): Promise<{ data:
   }
   const lockedUuid = command.action === "invoke_action" ? command.combatUuid :
     command.action === "set_document_ownership" ? command.uuid :
+    uuid?.includes(".Token.") ? uuid :
     uuid?.startsWith("RollTable.") ? uuid.split(".").slice(0, 2).join(".") : undefined;
   if (!lockedUuid) return dispatchWorld(command);
   if (busyDocuments.has(lockedUuid)) throw new Error("Another action is running on this document.");
@@ -370,6 +412,8 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
       }
       checkWrite(doc.documentName, op.data, doc);
       // Foundry adds _id and may expand dotted paths on the input object.
+      if (doc.documentName === "Token" && ("x" in op.data || "y" in op.data))
+        return { data: await updatePosition(doc, op.data) };
       const updated = await doc.update(structuredClone(op.data));
       const saved = summary(resolve(doc.uuid), Object.keys(op.data));
       if (!updated) {

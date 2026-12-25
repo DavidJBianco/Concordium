@@ -231,6 +231,14 @@ Call `describe_capabilities` to identify the connected world and game system. Us
 3. Create a `Combat` using the scene ID, then create `Combatant` documents under its UUID. Each linked participant takes the actor ID, token ID, and scene ID. Use `invoke_action` on the combat UUID to roll initiative, start combat, or advance one turn. Foundry and the installed game system handle the rolls and turn transitions.
 4. A batch runs in input order and stops at the first error. Its indexed results identify completed operations and their UUIDs, failures, and operations that never started. If the GM tab disconnects or times out during a write, that operation is marked `unknown`. Inspect the world before retrying. A new GM connection requires a new request.
 
+If a token stops partway, the batch can report `partial` with the observed position and, on the viewed grid, distance to the requested destination. Verify movement spent before continuing. A rejected move may already have changed the map.
+
+For visible props like a lantern, create a scene `Tile` with `texture.src`, position, dimensions and level IDs. Pair a change to the light with an update of the tile image. Check both results if the batch stops.
+
+For character dialogue, ask “Have Nessa say ‘Hurry, Orin!’ in public chat.” The assistant can use `post_chat` with her token as `speakerUuid`. The GM remains the author. D&D skill rolls can show the named skill and character together.
+
+After a D&D Hold Person cast, ask “Check the original card and show who still needs a save.” Where available, `inspect_save_card` reads each target’s progress. The GM can authorize one `resolve_save_step` at a time, including a repeat save and removal of the matching paralysis. Confirm each result before advancing.
+
 ## Light a multi-level scene
 
 Create a scene and use its UUID to list its default level or create additional `Level` documents. Set the elevation bounds on a level with `elevation.bottom` and `elevation.top`. Use a level ID in a token’s `level` or in a light or region’s `levels` array. Scene fields include darkness, global illumination, weather, fog mode, and explored and unexplored colors. `describe_capabilities` reports the world’s fog and vision modes. `describe_document_type` for `Token` lists the detection modes registered by the game system and modules. Change one range with a dotted field such as `detectionModes.feelTremor.range`.

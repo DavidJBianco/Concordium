@@ -344,7 +344,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     annotations: { readOnlyHint: true }
   }, () => runTool({ action: "list_chat_recipients" }));
   live("post_chat", {
-    description: "Post plain text to an explicit public, GM or selected-user whisper audience. Whispers can be addressed to offline users.",
+    description: "Post plain text to an explicit public, GM or selected-user whisper audience. Set speakerUuid for in-character dialogue as a token or actor. The GM remains the author. Whispers can reach offline users.",
     inputSchema: chatInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "post_chat", ...input }));
   live("roll_dice", {
@@ -403,7 +403,11 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
       try {
         const reply = await bridge.run({ action: "mutate_document", operation }, session);
         if (!("data" in reply)) throw new DeliveryError("Unexpected mutation response.", "unknown");
-        results.push({ index, status: "completed", document: reply.data });
+        const movement = reply.data.movement as Record<string, unknown> | undefined;
+        if (movement && (movement.status === "partial" || movement.status === "unknown")) {
+          stopped = true;
+          results.push({ index, status: movement.status, error: movement.error, movement });
+        } else results.push({ index, status: "completed", document: reply.data });
       } catch (error) {
         stopped = true;
         results.push({ index, status: error instanceof DeliveryError ? error.outcome : "failed",

@@ -192,11 +192,19 @@ Branch `feature/system-adapters` starts at `dev` commit `0b5528eb7f740aec87b5756
 
 ## B.7 · Observed play
 
-Reuse local test provisioning for a separate, operator-paced demonstration. A game fixture owns its content, system checks and expected outcomes. Presentation code owns the two visible clients, timing and narration cues. Use bounded, verified transitions with explicit human pauses. Keep narrative delivery independent of input control and never give the narrator a write capability. Keep private facts out of the player view. The [checkpoint](demonstration.md) precedes full adventure production.
+Reuse local test provisioning for a separate, operator-paced demonstration. A game fixture owns its content, system checks and expected outcomes. Presentation code owns the GM and player clients, timing and narration cues. Recording mode keeps the player client in the background. Use bounded, verified transitions with explicit human pauses. Keep narrative delivery independent of input control and never give the narrator a write capability. Keep private facts out of the player view. The [checkpoint](demonstration.md) precedes full adventure production.
 
 The observed checkpoint exposed a separate preparation need. The D&D adapter owns the typed sheet changes, native advancement manager and skill instructions. Shared Foundry operations still create the actor record, assign ownership, transfer equipment and place linked tokens. Native choices remain visible to the GM. See the [test record](demonstration.md#character-authoring) and [standalone build and play brief](bell-at-broken-watchtower.md).
 
 The [showcase checks and advancement review](showcase-checks.md) place scene predictions in Foundry core, partial interpretation diagnostics at the adapter boundary and forwarded activities in D&D5e. Player-side verification is deferred. B.8 describes the shared review pattern. Advancement behavior is unchanged.
+
+### Rescue follow-up
+
+The [observed rescue](demonstration.md#after-the-observed-rescue) exposed three separate responsibilities.
+
+- Foundry core provides movement evidence from the saved token, scene Tile edits and an optional speaker for explicitly addressed dialogue. A partial or unconfirmed move stops its batch. Preserve the remaining requests for review and never infer speed spent from displacement.
+- The D&D5e adapter supplies skill and save card metadata. Its optional `save_followup` capability depends on linked card, structured save and actor roll support. The missing operation was resuming a spent Hold Person without recasting or removing every effect with the same condition. Use `inspect_save_card` on the original message after `use_activity`. The reviewed state includes the native targets, roll records, turn, concentration clock and effect identities. `resolve_save_step` validates that state, performs one requested step and reads back the result. Use only an eligible step. A capability probe checks the system’s version-sensitive native effect helper. Missing support, nonstandard effects and unresolved reactions go to the GM. Other spells keep their native workflows.
+- The showcase owns the local carousel, illumination and artwork pairing, exit policy and camera. It verifies both clients independently. A GM may use the same underlying tools without opting into any display behavior or token retirement policy.
 
 ## B.8 · Reviewed workflows
 

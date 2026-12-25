@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 // Cocoa uses a bottom-left origin. Chrome measures down from the primary display.
 export function displays() {
+  const single = process.env.SHOWCASE_VIEW === "gm";
   const spec = execFileSync(
     "swift",
     [
@@ -23,7 +24,7 @@ export function displays() {
     .trim()
     .split("\n")
     .map((line) => line.split(" ").map(Number));
-  assert.equal(screens.length, 2, "Connect two displays before running the observed check.");
+  if (!single) assert.equal(screens.length, 2, "Connect two displays before running the observed check.");
   const windows = new Set();
   return async (page, gm) => {
     const [left, top, width, height] = screens[gm ? 0 : 1];
@@ -34,7 +35,7 @@ export function displays() {
       windows.add(windowId);
       await session.send("Browser.setWindowBounds", {
         windowId,
-        bounds: { left, top, width: gm && width >= 1800 ? width - 400 : width, height },
+        bounds: { left, top, width: !single && gm && width >= 1800 ? width - 400 : width, height },
       });
       await page.waitForFunction(
         ([x, y, w, h]) => {

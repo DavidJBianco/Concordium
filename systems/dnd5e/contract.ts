@@ -1,3 +1,4 @@
+import { saveOperations } from "./save-contract.js";
 import { templateOperations } from "./template-contract.js";
 import { reviewInput, reviewOutput } from "./review-contract.js";
 import { compatibility, checks, restrictions } from "./compatibility.js";
@@ -58,10 +59,10 @@ export const advanceInput = z.strictObject({
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 2, version: "1.5.0", guide: "dnd5e",
+  id: "dnd5e", api: 2, version: "1.6.0", guide: "dnd5e",
   compatibility, checks, restrictions,
   observedModules: ["midi-qol", "dae", "dfreds-convenient-effects", "tidy5e-sheet"],
-  dependencies: { area_templates: ["spell_slots", "structured_saves", "linked_damage"], advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
+  dependencies: { save_followup: ["target_cards", "structured_saves", "save"], area_templates: ["spell_slots", "structured_saves", "linked_damage"], advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
   tested: "Foundry 14.371 with D&D5e 5.3.3 (partial), 6.0.6, 6.1.0 and 6.1.2",
   profileLabel: profile => profile.edition === "2014" ? "2014 rules" : profile.edition === "2024" ? "2024 rules" : "Unknown rules setting",
   features: ["structured_saves", "attack_details", "linked_damage"],
@@ -69,6 +70,7 @@ export const contract = {
   itemOptions: z.strictObject({ quantity: z.number().int().positive().optional(), equipped: z.boolean().optional() }),
   operations: [
     ...templateOperations,
+    ...saveOperations,
     { id:"dnd5e.review_character", tool:"review_character", revision:1, readOnly:true, requiresAny:["character_review"],
       input:reviewInput,output:reviewOutput,audience:"GM only via MCP",
       description:"Read-only world PC review. Plan new class, background and species grants and estimate ability scores from proposed allocations. Verify the original goals against the current sheet with no proposal. Inspect first. No advancement, corrections or dialogs." },
@@ -110,7 +112,7 @@ export const contract = {
           : result.followUpKind === "save" ? "linked_saves" : "review_card";
         const instruction = unconfirmed ? "Check the existing card for an attack before continuing."
           : id === "review_damage" ? "Verify the hit, reactions and recipients before applying damage once."
-          : id === "linked_saves" ? "Resolve saves on the linked card. Verify effect recipients separately."
+          : id === "linked_saves" ? "Resolve saves on the linked card. For Hold Person, use inspect_save_card when available. Verify effect recipients separately."
           : "Review the native card for any remaining rolls, damage and effects.";
         return { status: unconfirmed ? "partial" : "pending", completedSteps, remainingSteps: [instruction],
           pendingSteps: [{ id, sourceUuid, decisionMaker: id === "linked_saves" ? "participant" : "gm", instruction }] };

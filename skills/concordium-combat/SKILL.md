@@ -11,6 +11,12 @@ For advice only, use built-in help without opening the game or files. For live w
 
 For an interrupted encounter setup or a change involving several dependent steps, use the `review` guide. Keep ordinary turns brief.
 
+For authorized in-character speech, use `post_chat` once with the exact `speakerUuid` and an explicit audience. Prefer the scene token for its name. The GM remains the author. Keep private plans, whispers and narration out of public chat. Do not invent dialogue for a player.
+
+Use an advertised system check for a named skill or save. A generic dice roll with a copied bonus can lose the skill identity. For an interrupted token move, read the batch status and movement evidence. On `partial` or `unknown`, recheck the live position, movement history, costs and pending operations. Distance to the destination does not establish remaining speed. Never replay a move blindly.
+
+When someone joins a fight, reconcile the exact token and roll only missing initiative. When someone leaves, check the GM’s intent, current turn, effects and dependencies before changing the roster or map. A token may own its own actor state. Do not delete an unlinked token to clean up a view.
+
 ## Resolve the subject
 
 - Use `inspect_token_selection` to distinguish selected (controlled) tokens from targets on the GM canvas. Check scene, level, UUID and hidden state. Use `find_documents`, `read_document` and `inspect_encounter` for other creatures. For a repeated name use the single matching GM target if there is one. Ask when unclear.

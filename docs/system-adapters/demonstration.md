@@ -48,6 +48,31 @@ The [standalone showcase brief](bell-at-broken-watchtower.md) drove the [local b
 - On local Foundry 14.371, D&D5e 6.1.2 and 2024 defaults, the rogue progressed to level four and then five. Nessa had Thief, Human, 38 HP, Dexterity 18, Investigation +8, a +7 shortbow and 12 arrows. Ivo had Evoker, Human, 32 HP, Intelligence 18 and Investigation +7. Both gained Skilled. A separate player client selected both tokens. A stale edit, duplicate advancement and over-capacity slot proposal were rejected. The wizard’s third-level capacity was two with zero initially available. Explicit setup filled the available slots. A third-level Hold Person on two test tokens spent one slot and left saves pending. No effects were applied.
 - The full suite passed 154 tests. The original Watchtower and new character tests passed in fresh temporary worlds using the compiled module and companion server. The new workflow has live evidence on the above pair only. Other system releases, 2014 advancement, background-specific prompts, multiclass builds, optional modules and a complete rules audit are outside this evidence. No native GM choice is inferred from a class name. Do not assume that a named character or a completed feature grant means every optional decision has been made.
 
+## After the observed rescue
+
+The observed run ended with Orin and the ledger safe. The alarm sounded. Nobody was injured. The branching adventure took much longer than the proposed recording, including questions. Keep interactive play open-ended. For a recording use the [brief](bell-at-broken-watchtower.md) and time the narration separately from troubleshooting.
+
+### Local presentation
+
+The [harness](../../tests/live/harness.mjs) starts an isolated world on loopback and calls `describe_capabilities` before play. The [presentation helper](../../tests/live/presentation.mjs) installs the pinned Carousel Combat Tracker 5.1.0 release by theripper93 in that world’s temporary data folder, verifies its checksum and keeps the archive in the local showcase cache. Normal system tests do not need this download. The default visible mode uses two displays. Set `SHOWCASE_VIEW=gm` for one visible GM window with a separate headless player. The player has no combat theme. The GM uses Epic and half interface volume. Combat starts, next-up reminders and GM turns follow Foundry ownership rules.
+
+Start with chat open. Suppress staged portraits until combat begins. On each harness-driven turn check both trackers without changing sidebar tabs. In recording mode use the active PC token for vision. Release selection on NPC turns and fit the whole scene beside the sidebar. This deliberately exposes GM knowledge. Review the footage for private information. Never share the GM recording as a player view.
+
+The [Watchtower helper](../../tests/live/showcase.mjs) takes a copy of the pre-play manifest and the paired session. Use its `call` for MCP operations so a light change also updates its tile. Use `say` for approved dialogue with an explicit audience, `freeOrin` at the unlocked cell and `leave` after a confirmed exit. A reaction exit leaves the current turn alone. A departing current combatant advances once. For unlinked actors, hide the original token and suppress its GM ghost to retain synthetic actor data. Preserve the effect clock separately and check remaining duration with the GM. The exit policy belongs to this rehearsal.
+
+The local operator launcher uses `Data/watchtower-five/baseline` and the current build. It saves each observed run under a fresh private directory and leaves the baseline unchanged. The launcher, maps, saved world and manifest stay local. The headless fixture test requires the same private baseline. The generic save and presentation tests create their own actors and maps.
+
+### Verification
+
+With local Foundry 14, D&D5e, Playwright and Chrome configured, run these from the worktree root.
+
+```sh
+npm test
+node --test --test-concurrency=1 tests/live/presentation-check.mjs tests/live/save-followup.mjs tests/live/showcase-check.mjs
+```
+
+The presentation test checks three native sound starts on the GM, silence on the player, both carousels and PC → NPC → PC vision. The showcase check injects a rejection after a real waypoint, checks the stopped batch on both clients, toggles the lamp and verifies roster changes. Foundry may commit token coordinates before it starts animating. Wait for both rendered positions to settle before announcing arrival. The save check forces contrasting bonuses in a disposable world, exercises the original spell card through MCP, and rejects stale requests. These are regression fixtures. Use natural rolls in demonstrations. Speaker volume, pacing and intelligibility still require a human listening pass.
+
 ## Beyond the checkpoint
 
 B.7.2 refines controls and timing. B.7.3 prepares a complete illustrated adventure. B.7.4 is a private rehearsal, B.7.5 the observed adventure and B.7.6 a debrief. The adventure was prepared early to test the authoring workflow. Keep the original snapshot and use the separately verified copy with the matching module. Keep observed play on the GM’s cue.

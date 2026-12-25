@@ -27,6 +27,7 @@ interface Scene extends Doc { tokenVision: boolean; initialLevel?: Doc; tokens: 
 interface Combatant extends Doc { tokenId: string | null; actorId: string | null; sceneId: string | null }
 interface Combat extends Doc { scene: Scene | null; started: boolean; combatants: List<Combatant>;
   getFlag(scope: string, key: string): unknown; createEmbeddedDocuments(type: "Combatant", data: Data[]): Promise<Combatant[]> }
+declare const CONST: { CHAT_MESSAGE_STYLES: { IC: number } };
 interface Message extends Doc { whisper: string[] }
 declare const game: { system: { id: string }; users: List<User>; combats: List<Combat>; scenes: List<Scene>; actors: List<Actor> };
 declare const CONFIG: {
@@ -266,9 +267,9 @@ export function recipients(audience: Audience) {
   if (!ids.length || ids.some(id => !game.users.get(id))) throw new Error("Select an existing nonempty chat audience.");
   return ids;
 }
-export async function chat(whisper: string[], text: string, rolls?: Rolled[], speaker?: Data) {
+export async function chat(whisper: string[], text: string, rolls?: Rolled[], speaker?: Data, card?: Data) {
   const content = foundry.utils.escapeHTML(text).replaceAll("\n", "<br>");
-  const message = await CONFIG.ChatMessage.documentClass.create({ content, whisper, ...(rolls && { rolls }), ...(speaker && { speaker }) });
+  const message = await CONFIG.ChatMessage.documentClass.create({ ...card, content, whisper, ...(rolls && { rolls }), ...(speaker && { speaker }) });
   if (!message) throw new Error("Foundry cancelled chat creation.");
   return { messageUuid: message.uuid, recipientIds: message.whisper };
 }
@@ -312,7 +313,16 @@ export async function handleSession(command: SessionCommand): Promise<{ data: Da
     case "stage_encounter": return { data: await stage(command) };
     case "check_scene_readiness": return { data: checkScene(command) };
     case "list_chat_recipients": return { data: { users: game.users.contents.map(u => ({ id: u.id, name: u.name, isGM: u.isGM, active: u.active, disabled: u.isBanned })) } };
-    case "post_chat": return { data: await chat(recipients(command.audience), command.text) };
+    case "post_chat": {
+      const whisper = recipients(command.audience);
+      if (!command.speakerUuid) return { data: await chat(whisper, command.text) };
+      const doc = resolve(command.speakerUuid), actor = actorFor(doc.uuid);
+      const token = doc.documentName === "Token";
+      const speaker = { actor: actor.id, alias: doc.name || actor.name,
+        ...(token && { scene: doc.uuid.split(".")[1], token: doc.id }) };
+      const posted = await chat(whisper, command.text, undefined, speaker, { style: CONST.CHAT_MESSAGE_STYLES.IC });
+      return { data: { ...posted, speakerUuid: doc.uuid } };
+    }
     case "roll_dice": {
       const whisper = command.audience ? recipients(command.audience) : undefined;
       const rolls = [await foundry.dice.Roll.create(command.formula).evaluate({ allowInteractive: false })];
