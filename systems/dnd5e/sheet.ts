@@ -21,7 +21,12 @@ export interface AttackRoll {
   options?: { attackMode?: string };
   parent?: { uuid: string; system?: { evaluatedTargets?: { token: string; ac: number | null; isMiss: boolean }[] } };
 }
+export interface ActivityUse {
+  message?: { id: string; uuid: string; system?: {targets?: {token:string; actor:string}[]}; getFlag?(scope:string, key:string):unknown };
+  templates?: import("../../module/area.js").TemplateRegion[];
+}
 export interface Activity {
+  uuid?: string;
   activity?: { id?: string };
   id: string; name: string; type: string; canUse: boolean; canScale: boolean;
   requiresSpellSlot: boolean; requiresConcentration: boolean; uses?: Uses;
@@ -33,12 +38,13 @@ export interface Activity {
   effects?: { _id?: string; uuid?: string; onSave?: boolean }[];
   consumption: { spellSlot?: boolean; scaling?: { allowed: boolean }; targets: unknown[] };
   target?: { template?: { type?: string } };
-  use(config: Data, dialog: Data, message: Data): Promise<{ message?: { id: string; uuid: string } } | undefined>;
+  use(config: Data, dialog: Data, message: Data): Promise<ActivityUse | undefined>;
   rollAttack?(config: Data, dialog: Data, message: Data): Promise<AttackRoll[] | null>;
 }
 export interface SheetItem extends Doc {
+  _stats?: { compendiumSource?: string };
   type: string; effects?: Iterable<Effect>;
-  system: Model & { source?: {rules?: string}; quantity?: number; equipped?: boolean; prepared?: number; method?: string; level?: number;
+  system: Model & { identifier?: string; school?: string; source?: {rules?: string}; quantity?: number; equipped?: boolean; prepared?: number; method?: string; level?: number;
     properties?: Set<string>; uses?: Uses; range?: Data; duration?: Data; activation?: Data;
     activities?: { contents: Activity[] }; attackModes?: Option[]; ammunitionOptions?: Option[]; masteryOptions?: Option[] };
   getFlag?(scope: string, key: string): unknown;

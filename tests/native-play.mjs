@@ -216,6 +216,23 @@ test("linked damage uses the attack snapshot even after restoration, clearing, o
   assert.equal(updates.length, 3);
 });
 
+test("area damage refuses edited recipients and never falls back to the current selection", () => {
+  const { actor } = local();
+  const target = id => ({ token: "Scene.s.Token." + id, actor: actor.uuid });
+  const usage = { getFlag: (_, key) => key === "areaTargets" ? ["Scene.s.Token.b"] : undefined,
+    system: { targets: [target("b")] } };
+  const updates = [];
+  const damage = { type: "damage", getOriginatingMessage: () => usage, updateSource: d => updates.push(d) };
+  globalThis.ui = { notifications: { warn() {} } };
+  bindAttackDamage(damage);
+  assert.deepEqual(updates, [{ "system.targets": [target("b")] }]);
+  for (const edited of [[], [target("c")], [target("b"), target("c")]]) {
+    usage.system.targets = edited;
+    assert.equal(bindAttackDamage(damage), false);
+  }
+  assert.equal(updates.length, 1);
+});
+
 test("damage follows the latest linked attack and rejects the whole preview if one target is stale", async () => {
   const { actor, use, calls } = local();
   await use({ ammunitionId: "arrow" });

@@ -296,6 +296,8 @@ export async function handleSession(command: SessionCommand): Promise<{ data: Da
       delete data._id;
       delete data.folder;
       delete data.ownership;
+      // Foundry cannot infer the pack from a plain object copied into an actor.
+      if (source.uuid.startsWith("Compendium.")) data._stats = { ...(data._stats as Data), compendiumSource: source.uuid };
       const system = data.system as Data;
       if (command.overrides !== undefined) {
         const adapter = itemAdapter();

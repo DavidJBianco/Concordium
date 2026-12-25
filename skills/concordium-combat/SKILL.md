@@ -28,6 +28,11 @@ For an interrupted encounter setup or a change involving several dependent steps
 1. For a named group, resolve each PC independently. For “everyone,” include every actively controlled PC, including one explicitly played by a GM. Skip absent uncontrolled PCs in that collective request. For an explicitly named absent PC, ask what to do.
 2. Use `list_chat_recipients` and `get_document_ownership` for availability and permissions. Prefer the assigned player, then a designated substitute. Ask about uncertain assignments. Ownership or GM privileges alone do not establish control. One person playing two PCs needs two prompts.
 3. The bridge lacks verified character-specific prompts for checks, initiative and item use. Ask whether the GM wants to use the native interface or send a plain reminder via `post_chat` to identified recipients. A whisper is text only. Do not substitute an automated roll. Do not track responses or send follow-ups.
+
+## Area placement
+
+Default to GM placement when no location or tactical goal was given. Consult the active adapter guide for directed placement. Resolve exact tokens, identities and allies first. Review the area, bystanders and any rule-based protections privately. A private chat card can still place a public map object. Treat card creation, template placement and effect resolution as separate outcomes. Check the existing card and map before taking further action.
+
 ## Combat lifecycle
 
 | GM request | Operation |

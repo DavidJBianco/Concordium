@@ -10,6 +10,15 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
+#### B.9 · Area templates before the next rehearsal
+
+- [x] Keep GM placement as the default. Report card and placement separately.
+- [x] Preview an exact point, a token-relative offset or a constrained search. Recheck the reviewed area before spending a slot.
+- [x] Automatically consider Sculpt Spells when the GM asks to spare creatures. Prefer keeping them outside when hits and collateral tie. Honor strict exclusions, check sight and feature limits, and verify the protected set before spending a slot.
+- [x] Exercise NPC Fireball through MCP in a disposable local world with a GM and player. Leave the showcase closed for review.
+
+**Verified and stopped for review.** All 177 source tests passed. All 33 ZIP entries matched the build. The packaged [NPC Fireball test](../tests/live/templates.mjs) passed on local Foundry 14.371 and D&D5e 6.1.2 with both the 2014 and 2024 compendiums. The GM and player saw the same Regions. With Mira between the guards, the caster without Sculpt Spells could safely hit only a subset. The eligible caster automatically protected Mira and the native damage card retained all three guards. Strict exclusion still prevented that shot. See [architecture, evidence and limits](system-adapters/templates.md). No hosted work or showcase launch. Next, review before starting the paused two-scene showcase on a matching build.
+
 #### B.7 · Five priorities verified
 
 **[Replacement showcase ready for review](system-adapters/showcase-five.md).** The local world is closed at the paused Copper Kettle. Use the [two-scene brief](system-adapters/bell-at-broken-watchtower.md). Wait for the GM’s explicit start cue. The observed run and debrief remain open.

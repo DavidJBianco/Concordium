@@ -1,4 +1,6 @@
-# System adapters • Milestones B.1–B.8
+# System adapters • Milestones B.1–B.9
+
+**B.9** adds [reviewed area templates](templates.md) before the next showcase.
 
 **B.8 review point.** See the [core scene review](scene-review.md), [D&D5e character pilot](character-review.md) and [native advancement decision](native-advancement.md). The foundation, fictional test package and D&D5e adapter are implemented. CoC7 remains a proposal for C. Full cross-system testing follows in D.
 

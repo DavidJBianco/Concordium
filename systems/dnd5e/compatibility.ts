@@ -19,6 +19,7 @@ export function restrictions(version: string): Record<string, string> {
 }
 
 export const checks = {
+  area_templates: "Reviewed sphere placement unavailable. Use native GM placement.",
   character_review: "Character review unavailable. Inspect the sheet and sources manually.",
   character_setup: "Character edits unavailable. Use the native sheet.",
   advancement: "Advancement manager unavailable. Use native class and level controls.",

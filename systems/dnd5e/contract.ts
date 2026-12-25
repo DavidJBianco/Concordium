@@ -1,3 +1,4 @@
+import { templateOperations } from "./template-contract.js";
 import { reviewInput, reviewOutput } from "./review-contract.js";
 import { compatibility, checks, restrictions } from "./compatibility.js";
 import { z } from "zod";
@@ -57,16 +58,17 @@ export const advanceInput = z.strictObject({
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 2, version: "1.4.0", guide: "dnd5e",
+  id: "dnd5e", api: 2, version: "1.5.0", guide: "dnd5e",
   compatibility, checks, restrictions,
   observedModules: ["midi-qol", "dae", "dfreds-convenient-effects", "tidy5e-sheet"],
-  dependencies: { advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
+  dependencies: { area_templates: ["spell_slots", "structured_saves", "linked_damage"], advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
   tested: "Foundry 14.371 with D&D5e 5.3.3 (partial), 6.0.6, 6.1.0 and 6.1.2",
   profileLabel: profile => profile.edition === "2014" ? "2014 rules" : profile.edition === "2024" ? "2024 rules" : "Unknown rules setting",
   features: ["structured_saves", "attack_details", "linked_damage"],
   itemCapability: "item_overrides",
   itemOptions: z.strictObject({ quantity: z.number().int().positive().optional(), equipped: z.boolean().optional() }),
   operations: [
+    ...templateOperations,
     { id:"dnd5e.review_character", tool:"review_character", revision:1, readOnly:true, requiresAny:["character_review"],
       input:reviewInput,output:reviewOutput,audience:"GM only via MCP",
       description:"Read-only world PC review. Plan new class, background and species grants and estimate ability scores from proposed allocations. Verify the original goals against the current sheet with no proposal. Inspect first. No advancement, corrections or dialogs." },
@@ -86,13 +88,22 @@ export const contract = {
       output:z.strictObject({subjectUuid:uuid,completed:z.boolean(),sourceUuid:uuid,steps:z.number().int(),targetLevel:z.number().nullable()}) },
     { id: "dnd5e.use_activity", tool: "use_activity", requiresAny: ["activity"], revision: 1, input: activityInput,
       readOnly: false, eligibility: true, interactive: true, audience: "self by default, temporary targets broadcast",
-      description: "Use a D&D5e weapon, spell or consumable with GM authority. May spend resources. Inspect first. Check range and situational advantage or disadvantage before attacking. Supply activityId or use the dialog. Temporary targeting broadcasts. Audience covers the usage card and supported attack. Check attackRolls for actual mode, d20, critical, fumble and targets. Verify damage recipients on the linked card. Never repeat an unconfirmed use.",
+      description: "Use a D&D5e weapon, spell or consumable with GM authority. May spend resources. Templates default to GM placement. Use preview_template for directed spheres. Inspect first. Check range and situational advantage or disadvantage before attacking. Supply activityId or use the dialog. Temporary targeting broadcasts. Audience covers the usage card and supported attack. Check attackRolls for actual mode, d20, critical, fumble and targets. Verify damage recipients on the linked card. Never repeat an unconfirmed use.",
       progress(result: Record<string, unknown>): Progress {
         const sourceUuid = result.messageUuid;
         const completedSteps = typeof sourceUuid === "string" ? ["usage_card"] : [];
         if (result.attack === "rolled") completedSteps.push("attack");
         if (result.status !== "used" || typeof sourceUuid !== "string" || result.temporaryTargets === "unknown")
           return { status: "unknown", completedSteps, remainingSteps: ["Inspect chat, targets and resources before any retry."] };
+        if (result.placement === "unconfirmed" || result.placement === "placed") {
+          const placed = result.placement === "placed";
+          if (placed) completedSteps.push("template");
+          const instruction = placed
+            ? "Review Region coverage and actual recipients separately from pre-cast targets before resolving the card."
+            : "Inspect the map and use the existing card to place a missing template. Do not recast.";
+          return {status:placed ? "pending" : "partial", completedSteps, remainingSteps:[instruction],
+            pendingSteps:[{id:"review_template",sourceUuid,decisionMaker:"gm",instruction}]};
+        }
         if (result.followUpKind === "none") return { status: "complete", completedSteps, remainingSteps: [] };
         const unconfirmed = result.attack === "not_confirmed";
         const id = unconfirmed ? "verify_attack" : result.attack === "rolled" ? "review_damage"

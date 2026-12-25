@@ -1,3 +1,4 @@
+import { included, type AreaToken } from "../../module/area.js";
 import { type Token, same, viewed, onCanvas, withTargets } from "../../module/play.js";
 import type { Command } from "./contract.js";
 import { resolve } from "../../module/documents.js";
@@ -23,21 +24,26 @@ interface RollCard {
 }
 
 /** D&D5e builds a new damage card from the live canvas targets. Use the same
- * linked attack that the native Damage button uses for mode and criticals.
+ * linked attack as the native Damage button, or the reviewed sphere recipients.
  * Never change the canvas, apply damage or touch unrelated cards here. */
 export function bindAttackDamage(card: RollCard) {
   if (game.system.id !== "dnd5e" || card.type !== "damage") return;
   const usage = card.getOriginatingMessage();
-  if (usage === card || usage.getFlag("concordium", "attackTargets") !== true) return;
-  const attack = usage.getAssociatedRolls("attack").at(-1);
-  if (!attack) return;
-  const targets = attack.system?.targets;
-  if (!targets?.length || !canvas.ready || !targets.every(t => {
+  if (usage === card) return;
+  const recipients = usage.getFlag("concordium", "areaTargets");
+  const area = Array.isArray(recipients);
+  if (!area && usage.getFlag("concordium", "attackTargets") !== true) return;
+  const origin = area ? usage : usage.getAssociatedRolls("attack").at(-1);
+  if (!origin) return;
+  const targets = origin.system?.targets;
+  if (!targets?.length || !canvas.ready ||
+      (area && (targets.length !== recipients.length || !recipients.every(id => targets.some(t => t.token === id)))) ||
+      !targets.every(t => {
     const token = t.token && canvas.tokens.get(t.token.split(".").at(-1)!)?.document;
     return token && token.uuid === t.token && token.actor?.uuid === t.actor;
   })) {
     // The system otherwise falls back to a different linked token or to selection.
-    ui.notifications.warn("Concordium could not verify the attack targets. Damage card cancelled. Check the scene and attack before continuing.");
+    ui.notifications.warn("Concordium could not verify the recorded targets. Damage card cancelled. Check the scene and card before continuing.");
     return false;
   }
   card.updateSource({ "system.targets": targets.map(t => ({ ...t })) });
@@ -147,6 +153,19 @@ export async function useActivity(command: Use, valid = () => true, checks?: str
         : await item.use({ ...usage, chooseActivity: true }, { configure: true }, message) as Awaited<ReturnType<Activity["use"]>>;
       if (!result?.message?.id) return { ...info, status: "unknown", message: "Cancelled, blocked or no usage card. Inspect before retrying." };
       info.messageUuid = result.message.uuid;
+      if (a?.target?.template?.type || result.templates?.length) {
+        info.placement = "unconfirmed";
+        const regions = result.templates ?? [];
+        if (regions.length && valid()) {
+          const scene = viewed();
+          info.templates = regions.map(region => {
+            if (!region.uuid.startsWith(scene.uuid + ".Region.")) throw new Error("Inspect placement on the original scene.");
+            return { regionUuid: region.uuid, inside: included(scene.tokens.contents as unknown as AreaToken[], region),
+              shapes: region.shapes.map(({type,x,y,radius}) => ({type,x,y,radius})) };
+          });
+          info.placement = "placed";
+        }
+      }
       if (!a) return { ...info, status: "used", attack: "not_confirmed",
         followUp: "Activity chosen in Foundry. Check the usage card for any attack or follow-up before rolling." };
       if (plan?.attack) {

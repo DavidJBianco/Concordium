@@ -1,3 +1,4 @@
+import { previewTemplate, castTemplate, checkTemplate, supportsTemplates, clearPlans } from "./templates.js";
 import { reviewCharacter, supportsReview } from "./review.js";
 import { guardAdvancements, buildCharacter, characterSummary, checkBuilder, supportsAdvancement } from "./character.js";
 import { actorFor, chat, recipients, exclusive } from "../../module/session.js";
@@ -54,6 +55,8 @@ function sheet(actor: Actor) {
 
 async function execute(command: Command, valid: () => boolean, checks: string[]) {
   switch (command.action) {
+    case "preview_template": return { data: previewTemplate(command, valid, checks) };
+    case "cast_template": return exclusive("canvas-activity", async () => ({ data: await castTemplate(command, valid, checks) }));
     case "review_character": return {data:await reviewCharacter(command,valid)};
     case "configure_character": case "advance_character": return {data:await buildCharacter(command,valid)};
     case "use_activity": return exclusive("canvas-activity", async () => ({ data: await useActivity(command, valid, checks) }));
@@ -119,6 +122,7 @@ export const adapter: Adapter = {
     return { rulesVersion: rules ?? null, edition: rules === "legacy" ? "2014" : rules === "modern" ? "2024" : null };
   },
   probes: {
+    area_templates: supportsTemplates,
     character_review: supportsReview,
     character_setup: () => typeof CONFIG.Actor.documentClass.prototype.update === "function" && typeof CONFIG.Item.documentClass.prototype.update === "function",
     advancement: supportsAdvancement,
@@ -140,6 +144,7 @@ export const adapter: Adapter = {
     }
   },
   start(dispose, checks) {
+    dispose(clearPlans);
     if (checks.includes("advancement")) guardAdvancements(dispose);
     if (!checks.includes("linked_damage")) return;
     const hook = Hooks.on("preCreateChatMessage", bindAttackDamage);
@@ -178,6 +183,7 @@ export const adapter: Adapter = {
       if (cmd.action === "configure_character" || cmd.action === "advance_character") return checkBuilder(cmd);
       const actor = actorFor(cmd.subjectUuid) as unknown as Actor & BattleActor;
       switch (cmd.action) {
+        case "cast_template": checkTemplate(cmd,checks); break;
         case "use_activity": prepareActivity(cmd, checks); break;
         case "set_actor_hp": {
           const hp = hpValue(actor);
