@@ -2,7 +2,19 @@ import type { z } from "zod";
 import type { Adapter } from "../../module/adapters.js";
 import { actorFor, exclusive } from "../../module/session.js";
 import type { Data } from "../../shared/systems.js";
-import { contract, id, setup, itemInput, stats, contents, roll, health, reward, advancement } from "./contract.js";
+import {
+  contract,
+  id,
+  setup,
+  itemInput,
+  stats,
+  contents,
+  roll,
+  health,
+  reward,
+  advancement,
+  maneuvers,
+} from "./contract.js";
 
 type Entry = { name: string; uuid?: string };
 interface DocumentRef {
@@ -20,6 +32,8 @@ interface Row extends DocumentRef {
     mark?: boolean;
     stat?: string;
     checkType?: string;
+    opposedStat?: string;
+    derived?: { skillBonus?: number };
     claimed?: boolean;
     contents?: Entry[];
     tier?: string;
@@ -33,6 +47,8 @@ interface Row extends DocumentRef {
   setFlag(scope: string, key: string, value: boolean): Promise<unknown>;
 }
 interface Card {
+  check?: { total: number; dice: unknown[] };
+  ctx?: { name?: string; dc?: { value: number }; result?: string };
   message: { uuid: string; whisper: string[]; rolls: { formula: string; total: number }[] };
 }
 interface Crawler extends DocumentRef {
@@ -45,6 +61,8 @@ interface Crawler extends DocumentRef {
     mobWhisper?: boolean;
     speed?: number;
     drivingTarget?: number;
+    drivingMode?: (typeof maneuvers)[number];
+    driveSkill?: string;
     healthBarSlots: number;
     damageResistance: number;
     healthConstitutionModifier: number;
@@ -63,12 +81,15 @@ interface Crawler extends DocumentRef {
   healSlots(n: number): Promise<unknown>;
   rollSkill(row: Row, o: Data): Promise<Card | null>;
   rollAttack(row: Row, which: string, o: Data): Promise<Card | null>;
+  clone(data: Data, opts: Data): Crawler;
+  rollUntrainedSkill(row: Data, o: Data): Promise<Card | null>;
   rollDriving(o: Data): Promise<Card | null>;
   rollRace(o: Data): Promise<Card | null>;
   rollRam(o: Data): Promise<Card | null>;
   createEmbeddedDocuments(t: string, data: Data[], opts?: Data): Promise<Row[]>;
 }
 declare const game: {
+  i18n: { localize(key: string): string; format(key: string, data: Data): string };
   settings: { get(scope: string, key: string): unknown };
   user: { targets: Set<unknown> };
   items: { contents: Row[]; fromCompendium(i: Row, o: Data): Data };
@@ -190,8 +211,9 @@ function validate(i: Input) {
       demand(a.type === "vehicle", "Choose a vehicle.");
       const driver = a.system.resolveDriver().actor;
       demand(driver && driver.uuid === act.driverUuid, "Review the current driver.");
+      if (act.kind === "drive") drivingMode(a, act);
       privacy = driver;
-    } else {
+    } else if ("itemUuid" in act) {
       const item = owned(a, act.itemUuid);
       demand(
         a.type !== "vehicle" && item && item.type === (act.kind === "skill" ? "skill" : "attack"),
@@ -208,6 +230,7 @@ function validate(i: Input) {
         "Use the native sheet for passive or linked actions.",
       );
     }
+    if (act.kind === "skill" || act.kind === "untrained" || act.kind === "stat") planCheck(a, act, i.audience);
   }
   const m = mode();
   demand(m === "gm" || m === "public" || m === "ic", "Use public or GM message mode.");
@@ -262,6 +285,157 @@ async function grant(a: Crawler, i: z.infer<typeof reward>, valid: () => boolean
   );
   return { itemUuid: i.itemUuid, grants: added.map((r) => r.uuid) };
 }
+type RollRequest = z.infer<typeof roll>;
+type Check = Extract<RollRequest["action"], { kind: "skill" | "stat" | "untrained" }>;
+type Drive = Extract<RollRequest["action"], { kind: "drive" }>;
+
+function planCheck(a: Crawler, action: Check, audience: RollRequest["audience"]) {
+  const { opponent, difficulty } = action;
+  const row = action.kind === "skill" ? owned(a, action.itemUuid) : undefined;
+  if (row?.system.checkType === "evade") {
+    demand(!opponent && difficulty === undefined, "Use the native Evade procedure.");
+    return;
+  }
+  if (action.kind !== "skill" || opponent) demand(a.type === "pc", "Select the rolling crawler.");
+  if (action.kind !== "skill") {
+    demand(Number.isInteger(a.system.stats?.[action.stat]?.modifier), "Missing stat modifier.");
+    if (action.kind === "untrained") {
+      demand(
+        !a.items.contents.some((x) => x.type === "skill" && x.name.trim().toLowerCase() === action.name.toLowerCase()),
+        "Use the owned skill instead.",
+      );
+    }
+  }
+  const floor = a.system.floor;
+  demand(Number.isSafeInteger(floor) && floor > 0, "Review the current floor.");
+  if (!opponent) {
+    demand(row?.system.checkType !== "opposed", "Inspect the opponent and supply its defending stat.");
+    const raw = action.kind === "stat";
+    return { type: raw ? "stat" : "unopposed", floor, difficulty: difficulty ?? 10 + (raw ? floor : 2 * floor) };
+  }
+  demand(difficulty === undefined, "Opposition determines difficulty. Remove the manual difficulty.");
+  const defender = review(opponent);
+  demand(defender !== a && defender.type !== "vehicle", "Choose a different crawler or mob.");
+  demand(
+    audience === "gm" || (!fromUuidSync(opponent.subjectUuid)?.hidden && !defender.system.mobWhisper),
+    "Use GM visibility for a hidden or whispering opponent.",
+  );
+  const { subjectUuid, stat } = opponent;
+  demand(!row?.system.opposedStat || row.system.opposedStat === stat, "Review the skill's defending stat.");
+  const modifier = defender.system.stats?.[stat]?.modifier;
+  demand(typeof modifier === "number" && Number.isSafeInteger(modifier), "Missing defending modifier.");
+  return { type: "opposed", floor, opponent: { subjectUuid, stat, modifier }, difficulty: 10 + modifier + floor };
+}
+
+const native = (path: string) => import(foundry.utils.getRoute("systems/" + id + "/module/" + path + ".mjs"));
+
+async function rollCheck(i: RollRequest, action: Check, options: Data, valid: () => boolean) {
+  const [cards, combat, items, rules] = await Promise.all([
+    native("rolls/card"),
+    native("rules/combat"),
+    native("rules/items"),
+    native("rules/check-options"),
+  ]);
+  demand(valid());
+  validate(i);
+  const a = actor(i.subjectUuid);
+  const plan = planCheck(a, action, i.audience);
+  if (!plan) {
+    demand(action.kind === "skill");
+    return { card: await a.rollSkill(owned(a, action.itemUuid)!, options) };
+  }
+  const { difficulty, opponent } = plan;
+  const opts = { ...options, checkOptions: { mode: "normal", modifier: 0, difficulty } };
+  const checkType = opponent ? "opposed" : "unopposed";
+  const tag = items.checkTypeLabel(checkType, opponent?.stat, (key: string) => game.i18n.localize(key));
+  let card: Card | null;
+  if (action.kind === "untrained") {
+    // Supply the active skill fields directly. No embedded Item or advancement mark.
+    card = await a.rollUntrainedSkill(
+      {
+        name: action.name,
+        type: "skill",
+        system: { stat: action.stat, checkType, opposedStat: opponent?.stat },
+      },
+      opts,
+    );
+  } else if (action.kind === "stat") {
+    const bonus = a.system.stats![action.stat].modifier;
+    const name = game.i18n.localize("DCC.Stat." + action.stat);
+    card = await cards.postCard(
+      a,
+      { name, tag: opponent ? tag : undefined },
+      { roll: combat.checkFormula(bonus) },
+      opts,
+    );
+  } else {
+    const row = owned(a, action.itemUuid)!;
+    // For situational opposition, use Carl's derived bonus and native renderer.
+    // Never rewrite a trained skill's default type for a single contest.
+    if (opponent && row.system.checkType !== "opposed") {
+      const bonus = row.system.derived?.skillBonus;
+      demand(Number.isFinite(bonus), "Missing native skill bonus.");
+      card = await cards.postCard(a, { name: row.name, tag }, { roll: combat.checkFormula(bonus) }, opts);
+    } else card = await a.rollSkill(row, opts);
+  }
+  const natural = cards.naturalD20(card?.check?.dice);
+  demand(
+    card?.check &&
+      card.ctx?.dc?.value === difficulty &&
+      Number.isInteger(natural) &&
+      card.message?.rolls[0]?.total === card.check.total,
+  );
+  const degree = rules.checkDegree(card.check.total, natural, difficulty);
+  demand(card.ctx.result === game.i18n.localize("DCC.RollOptions.Degree." + degree));
+  return { card, check: { ...plan, natural, degree } };
+}
+
+function drivingMode(a: Crawler, op: Drive) {
+  const mode = op.maneuver ?? a.system.drivingMode;
+  demand(mode && maneuvers.includes(mode), "Select a supported driving maneuver.");
+  return mode;
+}
+
+async function drive(i: RollRequest, op: Drive, options: Data, valid: () => boolean) {
+  const rules = await native("rules/vehicle");
+  demand(valid());
+  validate(i);
+  const a = actor(i.subjectUuid);
+  const maneuver = drivingMode(a, op);
+  // The native method reads its mode from the vehicle. Use an unsaved clone so
+  // a one-off stop cannot overwrite the GM's selection or another sheet edit.
+  const vehicle = maneuver === a.system.drivingMode ? a : a.clone({ "system.drivingMode": maneuver }, { keepId: true });
+  const s = vehicle.system;
+  demand(
+    s.drivingMode === maneuver &&
+      s.resolveDriver().actor?.uuid === op.driverUuid &&
+      s.speed === a.system.speed &&
+      s.drivingTarget === a.system.drivingTarget &&
+      s.floor === a.system.floor,
+    "Review the maneuver, speed and assigned driver.",
+  );
+  const { fields } = rules.drivingCheck(
+    {
+      mode: maneuver,
+      speed: s.speed,
+      floor: s.floor,
+      target: s.drivingTarget,
+      driveSkill: s.driveSkill,
+    },
+    (key: string, data: Data) => game.i18n.format(key, data),
+  );
+  const card = await vehicle.rollDriving(options);
+  demand(
+    card &&
+      card.ctx &&
+      card.ctx.name === fields.name &&
+      card.ctx.dc?.value === fields.dc &&
+      card.check &&
+      card.message?.rolls[0]?.total === card.check.total,
+  );
+  return { card, driving: { maneuver, driverUuid: op.driverUuid, difficulty: fields.dc } };
+}
+
 async function run(i: Input, valid: () => boolean): Promise<Data> {
   demand(valid());
   validate(i);
@@ -346,17 +520,16 @@ async function run(i: Input, valid: () => boolean): Promise<Data> {
         ...(subjectUuid.startsWith("Scene.") && { token: fromUuidSync(subjectUuid) }),
       }),
     };
-  let card: Card | null;
-  if ("driverUuid" in op)
-    card = await (op.kind === "race" ? a.rollRace(o) : op.kind === "drive" ? a.rollDriving(o) : a.rollRam(o));
-  else {
-    const row = owned(a, op.itemUuid)!;
-    card = await (op.kind === "skill"
-      ? a.rollSkill(row, o)
-      : a.rollAttack(row, op.kind === "attack" ? "toHit" : "damage", o));
-  }
-  demand(card?.message?.uuid && !!card.message.whisper.length === (i.audience === "gm"));
+  let card: Card | null, check, driving;
+  if (op.kind === "drive") ({ card, driving } = await drive(i, op, o, valid));
+  else if (op.kind === "skill" || op.kind === "stat" || op.kind === "untrained")
+    ({ card, check } = await rollCheck(i, op, o, valid));
+  else if ("driverUuid" in op) card = await (op.kind === "race" ? a.rollRace(o) : a.rollRam(o));
+  else card = await a.rollAttack(owned(a, op.itemUuid)!, op.kind === "attack" ? "toHit" : "damage", o);
+  demand(valid() && card?.message?.uuid && !!card.message.whisper.length === (i.audience === "gm"));
   return {
+    check,
+    driving,
     subjectUuid,
     messageUuid: card.message.uuid,
     rolls: card.message.rolls.map(({ formula, total }) => ({ formula, total })),
@@ -372,8 +545,8 @@ export const adapter: Adapter = {
   probes: {
     preparation: methods("update", "createEmbeddedDocuments"),
     health: methods("applyDamage", "healSlots"),
-    checks: methods("rollSkill", "rollAttack"),
-    vehicles: methods("rollDriving", "rollRace", "rollRam"),
+    checks: methods("rollSkill", "rollUntrainedSkill", "rollAttack"),
+    vehicles: methods("clone", "rollDriving", "rollRace", "rollRam"),
     rewards: () => typeof game.items.fromCompendium === "function",
     advancement: () => !screen() && methods("advancementGate", "endSession", "endFloor")(),
   },
@@ -397,6 +570,7 @@ export const adapter: Adapter = {
       mobWhisper: s.mobWhisper,
       speed: s.speed,
       drivingTarget: s.drivingTarget,
+      drivingMode: s.drivingMode,
       driverUuid: a.type === "vehicle" ? s.resolveDriver().actor?.uuid : undefined,
       independent: a.type === "pc" && !screen() && !a.advancementGate().linked,
       messageMode: mode(),
@@ -409,6 +583,7 @@ export const adapter: Adapter = {
       rank,
       stat,
       checkType,
+      opposedStat: row.system.opposedStat,
       mark,
       claimed,
       contents: contents?.map(({ name, uuid }) => ({ name, uuid })),

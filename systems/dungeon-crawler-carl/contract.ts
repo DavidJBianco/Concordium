@@ -86,12 +86,34 @@ export const itemInput = z.strictObject({
     }),
   ]),
 });
+const itemUuid = z.string().min(1);
+const opposition = z
+  .strictObject({ ...subject, stat })
+  .describe(
+    "Exact reviewed opponent and defending stat. The crawler rolls once against 10 + defending modifier + crawler floor.",
+  );
+const check = {
+  opponent: opposition.optional(),
+  difficulty: z.int().min(1).max(1000).optional().describe("Optional GM difficulty for checks without an opponent."),
+};
+export const maneuvers = ["accelerate", "stop", "longhaul"] as const;
 export const roll = z.strictObject({
   ...subject,
   audience,
   action: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.enum(["skill", "attack", "damage"]), itemUuid: z.string().min(1) }),
-    z.strictObject({ kind: z.enum(["drive", "race", "ram"]), driverUuid: worldActor }),
+    z.strictObject({ kind: z.literal("skill"), itemUuid, ...check }),
+    z.strictObject({ kind: z.literal("stat"), stat, ...check }),
+    z.strictObject({ kind: z.literal("untrained"), name: text, stat, ...check }),
+    z.strictObject({ kind: z.enum(["attack", "damage"]), itemUuid }),
+    z.strictObject({
+      kind: z.literal("drive"),
+      driverUuid: worldActor,
+      maneuver: z
+        .enum(maneuvers)
+        .optional()
+        .describe("Specify the intended maneuver. Omission uses the reviewed sheet setting."),
+    }),
+    z.strictObject({ kind: z.enum(["race", "ram"]), driverUuid: worldActor }),
   ]),
 });
 export const health = z.strictObject({
@@ -147,15 +169,31 @@ const action = op(
   "roll_carl_action",
   "checks",
   roll,
-  "Make a native skill, standalone attack, damage, driving, ram or race card. Requires exact subject and no active targets. No automatic damage.",
-  z.object({ messageUuid: ref, subjectUuid: ref, rolls: z.array(z.object({ formula: ref, total: z.number() })) }),
+  "Roll a native stat, untrained (disadvantage), owned skill, standalone attack, damage, driving, ram or race card. Supply opponent for opposed checks and maneuver for driving. Clear targets first. No automatic damage.",
+  z.object({
+    messageUuid: ref,
+    subjectUuid: ref,
+    rolls: z.array(z.object({ formula: ref, total: z.number() })),
+    check: z
+      .object({
+        type: z.enum(["opposed", "unopposed", "stat"]),
+        difficulty: z.int(),
+        floor: z.int(),
+        natural: z.int(),
+        degree: ref,
+        opponent: z.object({ subjectUuid: ref, stat, modifier: z.int() }).optional(),
+      })
+      .optional(),
+    driving: z.object({ maneuver: z.enum(maneuvers), driverUuid: worldActor, difficulty: z.int() }).optional(),
+  }),
   true,
 );
+action.revision = 2;
 action.capabilityFor = (i) => ("driverUuid" in (i.action as object) ? "vehicles" : "checks");
 export const contract: Contract = {
   id,
   guide: id,
-  version: "1.0.0",
+  version: "1.1.0",
   api: 2,
   compatibility(version, foundry) {
     if (!/^14\.[1-9]\d*$/.test(foundry)) return;

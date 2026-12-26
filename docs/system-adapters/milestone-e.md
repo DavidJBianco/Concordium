@@ -20,6 +20,16 @@ The GM uses ordinary content tools to create world Actors and copy an earned ach
 | Reward a rescue | Grant the achievement, resolve the claim, then open the resulting box in the saferoom. Validate world Item links and names before issuing grants. Unlinked names create plain gear. | Confirm eligibility and saferoom separately. Read grants and inventory before continuing. |
 | Finish a checkpoint | Run native session or floor advancement and verify affected rows and counters. A rank-four mark clears at session and a rank-five mark waits for floor. | The book's two-hour cadence on p. 169 differs from a button that also adds a pending level. A short demo never silently earns a session. Keep undo and level-up on the native sheet. |
 
+### Observed session follow-up
+
+The [Carl procedure tests](../../tests/live/carl.mjs) exercised the packaged module through the local companion in a disposable 14.371 world with Carl 2.0.0. GM and player clients checked the public cards. A GM-only check stayed private.
+
+- Use the native card renderer for a stat and the system's untrained skill method for an active skill without training. In the test, dice of 15 and 5 kept the 5 and added 2. Neither procedure added a skill or changed advancement marks.
+- Opposed checks bind the exact defender and revision. The target is 10 plus the defending modifier plus the crawler's floor. An unlinked token changed the target from 13 to 14 without changing its base mob. The tests cover equality, near misses, critical results, an unopposed skill used in a contest, and refusals for stale, hidden or whispering opposition. The GM still chooses the appropriate stat and stakes.
+- For a single Driving roll, request acceleration, stopping or long-distance travel. An unsaved vehicle clone carries a different mode when needed. The system's native cards showed difficulties 12, 13 and 16 respectively with the same driver. The stored mode and speed did not change. Requests without a maneuver retain the reviewed sheet mode.
+
+The prior arm-wrestling result and the played character sheet are unchanged. Resuming that save requires a GM ruling on the existing rank-zero entry before treating the same skill as untrained. No rehearsal or scenario changes are included.
+
 ### Recovery
 
 Review revisions bind to an exact Actor or token reference, the observed document and relevant driver and reward data. Re-inspect after changes and after reconnecting. A changed revision blocks the old request. Another GM can still edit the document during an operation.
@@ -30,7 +40,7 @@ The [live procedure test](../../tests/live/carl.mjs) covers missing links, stale
 
 ## Showcase build and evidence
 
-[The Prize Is Probably Safe](prize.md) targets 45–60 minutes. Timing and live narration await GM review. The [builder](../../tests/live/prize.mjs) consumes the cast, placement data, player pages and private brief directly. Other mechanics are encoded in the build recipe. The checked-in [atlas](../../tests/live/prize-cast.png) was generated for this original adventure. The [renderer](../../tests/live/prize-art.mjs) draws four maps, two control states, ticket and tool. No rulebook text, licensed compendium assets, Foundry installation, license or saved world is distributed.
+[The Prize Is Probably Safe](prize.md) targets 45–60 minutes. Observed play paused in Dispatch before braking. The [builder](../../tests/live/prize.mjs) consumes the cast, placement data, player pages and private brief directly. Other mechanics are encoded in the build recipe. The checked-in [atlas](../../tests/live/prize-cast.png) was generated for this original adventure. The [renderer](../../tests/live/prize-art.mjs) draws four maps, two control states, ticket and tool. No rulebook text, licensed compendium assets, Foundry installation, license or saved world is distributed.
 
 - The blank build used the companion's MCP entry point for uploads, seven Actors, inventory, rewards, permissions, journal pages, scenes, level backgrounds, tokens, walls, doors, lighting and controls. Each scene has one functional shutter and two boundary walls to prevent bypassing it through signage. Controls are a tile, light and door changed together by GM instruction. Only a GM operation changes their state.
 - Native harness setup covers disposable local launch, module enablement, account creation, character assignment, prototype token art and nameplate preferences, removal of the default welcome scene, pause and archive. Browser clients independently checked asset decoding, ownership, visible names, hidden actors, reward links, handouts, private notes and reopened editable Markdown.

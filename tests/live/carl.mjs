@@ -68,6 +68,121 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
       assert.equal(await player.evaluate((u) => !!fromUuidSync(u)?.isContentVisible, card.messageUuid), false);
     }
     for (const kind of ["drive", "race", "ram"]) assert.ok((await roll(car, { kind, driverUuid: pc })).rolls.length);
+    const opponent = { ...(await ref(mob)), stat: "strength" };
+    const arm = { kind: "stat", stat: "strength" };
+    const untrained = { kind: "untrained", name: "Arm Wrestling", stat: "strength" };
+    const before = await gm.evaluate((u) => fromUuidSync(u).toObject(), pc);
+    const refuse = async (subject, action, reason) => {
+      const count = await gm.evaluate(() => game.messages.size);
+      assert.match(await call("roll_carl_action", { ...subject, action, audience: "public" }, true), reason);
+      assert.equal(await gm.evaluate(() => game.messages.size), count);
+    };
+    const checkCard = async ({ messageUuid }, pattern) => {
+      for (const page of [gm, player]) {
+        await page.waitForFunction((u) => fromUuidSync(u)?.isContentVisible, messageUuid);
+        const text = await page.evaluate(
+          (u) =>
+            new DOMParser().parseFromString(fromUuidSync(u).content, "text/html").body.textContent.replace(/\s+/g, " "),
+          messageUuid,
+        );
+        assert.match(text, pattern);
+      }
+    };
+    await refuse(await ref(pc), { ...untrained, name: " REPAIR 4 " }, /owned skill/i);
+    await refuse(await ref(pc), { ...arm, opponent }, /whisper/i);
+    await refuse(await ref(pc), { ...arm, opponent: { ...(await ref(pc)), stat: "strength" } }, /different/i);
+    await act("configure_carl_actor", mob, {
+      build: { type: "mob", stats: basic, level: 1, armor: 2, floor: 1, mobWhisper: false },
+    });
+    await refuse(await ref(pc), { ...arm, opponent }, /stale/i);
+    Object.assign(opponent, await ref(mob));
+    await refuse(await ref(pc), { ...arm, opponent, difficulty: 10 }, /manual difficulty/i);
+    // Fix only each disposable world's next d20(s). A high first die must lose to a lower second die.
+    const faces = async (...values) =>
+      gm.evaluate((ds) => {
+        const original = CONFIG.Dice.randomUniform;
+        CONFIG.Dice.randomUniform = () => {
+          const value = ds.shift();
+          if (!ds.length) CONFIG.Dice.randomUniform = original;
+          return 1 - (value - 0.5) / 20;
+        };
+      }, values);
+    await faces(15, 5);
+    const first = await roll(pc, { ...untrained, opponent });
+    assert.equal(first.rolls.length, 1);
+    assert.equal(first.rolls[0].total, 7);
+    assert.match(first.rolls[0].formula, /2d20kl/);
+    assert.deepEqual(first.check, {
+      type: "opposed",
+      difficulty: 13,
+      floor: 1,
+      natural: 5,
+      degree: "failure",
+      opponent: { subjectUuid: mob, stat: "strength", modifier: 2 },
+    });
+    await checkCard(first, /Arm Wrestling.*Opposed.*DC\s*13/i);
+    for (const [die, degree] of [
+      [11, "success"],
+      [10, "nearMiss"],
+      [1, "criticalFailure"],
+      [20, "criticalSuccess"],
+    ]) {
+      await faces(die);
+      const raw = await roll(pc, { ...arm, opponent });
+      assert.equal(raw.check.natural, die);
+      assert.equal(raw.check.degree, degree);
+      assert.equal(raw.rolls[0].total, die + 2);
+      await checkCard(raw, /Strength.*Opposed.*DC\s*13/i);
+    }
+    assert.equal((await roll(pc, arm)).check.difficulty, 11);
+    const contest = await roll(pc, { kind: "skill", itemUuid: skills[0], opponent });
+    await checkCard(contest, /Repair 4.*Opposed.*DC\s*13/i);
+    assert.equal(contest.rolls[0].total, contest.check.natural + 6);
+    assert.equal((await roll(pc, { kind: "skill", itemUuid: skills[0], difficulty: 16 })).check.difficulty, 16);
+    assert.deepEqual(await gm.evaluate((u) => fromUuidSync(u).toObject(), pc), before);
+    const talk = await item(pc, "Talk", img, {
+      type: "skill",
+      stat: "charisma",
+      rank: 4,
+      mark: false,
+      checkType: "opposed",
+    });
+    await refuse(await ref(pc), { kind: "skill", itemUuid: talk }, /opponent/i);
+    await checkCard(await roll(pc, { kind: "skill", itemUuid: talk, opponent }), /Talk.*Opposed.*DC\s*13/i);
+    await gm.evaluate(() => game.settings.set("core", "messageMode", "gm"));
+    const privateCard = await roll(pc, { ...untrained, opponent }, "gm");
+    assert.equal(await player.evaluate((u) => !!fromUuidSync(u)?.isContentVisible, privateCard.messageUuid), false);
+    await gm.evaluate(() => game.settings.set("core", "messageMode", "public"));
+    const drive = { kind: "drive", driverUuid: pc };
+    const carRef = await ref(car);
+    await refuse(carRef, { ...drive, driverUuid: mob, maneuver: "stop" }, /driver/i);
+    await gm.evaluate(
+      (u) =>
+        fromUuidSync(u)
+          .update({ "system.speed": 3 })
+          .then(() => true),
+      car,
+    );
+    await refuse(carRef, { ...drive, maneuver: "stop" }, /stale/i);
+    const v = await look(car);
+    assert.equal(v.drivingMode, "accelerate");
+    for (const [maneuver, dc, pattern] of [
+      ["stop", 13, /stop.*DC\s*13/i],
+      ["longhaul", 16, /Long-distance.*DC\s*16/i],
+      ["accelerate", 12, /accelerate.*DC\s*12/i],
+    ]) {
+      const result = await roll(car, { ...drive, maneuver });
+      assert.deepEqual(result.driving, { maneuver, driverUuid: pc, difficulty: dc });
+      await checkCard(result, pattern);
+      assert.deepEqual(await look(car), v);
+    }
+    await gm.evaluate(
+      (u) =>
+        fromUuidSync(u)
+          .update({ "system.mobWhisper": true })
+          .then(() => true),
+      mob,
+    );
     // A hit against an unlinked placed mob cannot touch the base Actor.
     const sceneUuid = await create("Scene", { name: "Loading bay", tokenVision: false });
     await call("switch_scene", { sceneUuid, operation: "activate" });
@@ -82,6 +197,24 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
       y: 500,
       hidden: false,
     });
+    // An unlinked token can have different stats and privacy from its base mob.
+    await gm.evaluate(async (u) => {
+      const t = fromUuidSync(u);
+      await t.actor.update({ "system.stats.strength.base": 8, "system.mobWhisper": false });
+      await t.update({ hidden: true });
+    }, tokenUuid);
+    const vsToken = async () => ({ ...arm, opponent: { ...(await ref(tokenUuid)), stat: "strength" } });
+    await refuse(await ref(pc), await vsToken(), /hidden/i);
+    await gm.evaluate(async (u) => {
+      await fromUuidSync(u).update({ hidden: false });
+    }, tokenUuid);
+    const placed = await roll(pc, await vsToken());
+    assert.equal(placed.check.opponent.subjectUuid, tokenUuid);
+    assert.equal(placed.check.difficulty, 14);
+    assert.equal((await look(mob)).stats.strength.modifier, 2);
+    await gm.evaluate(async (u) => {
+      await fromUuidSync(u).actor.update({ "system.mobWhisper": true });
+    }, tokenUuid);
     const clone = await sheet(tokenUuid);
     const copyAttack = clone.inventory.find((row) => row.name === "Tongs").uuid;
     const card = await roll(tokenUuid, { kind: "attack", itemUuid: copyAttack }, "gm");

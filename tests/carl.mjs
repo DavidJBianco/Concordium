@@ -55,3 +55,30 @@ test("Carl • scoped discovery and driver dependency", () => {
     false,
   );
 });
+
+test("Carl • separate raw stats, untrained skills, reviewed opponents and driving modes", () => {
+  const accepts = (action) => roll.safeParse({ ...ref, audience: "public", action }).success;
+  const opponent = { subjectUuid: "Scene.A.Token.Jo", expectedRevision: "seen", stat: "strength" };
+  const arm = { kind: "stat", stat: "strength", opponent };
+  const untrained = { ...arm, kind: "untrained", name: "Arm Wrestling" };
+  const drive = { kind: "drive", driverUuid: "Actor.Mira" };
+  for (const action of [
+    arm,
+    untrained,
+    { kind: "skill", itemUuid: "Actor.One.Item.Talk", opponent },
+    ...["stop", "accelerate", "longhaul"].map((maneuver) => ({ ...drive, maneuver })),
+  ])
+    assert.ok(accepts(action));
+  for (const action of [
+    { ...arm, opponent: { ...opponent, expectedRevision: undefined } },
+    { ...arm, opponent: { ...opponent, stat: "speed" } },
+    { ...arm, opponent: { ...opponent, modifier: 4 } },
+    { ...arm, itemUuid: "Item.fake" },
+    { ...untrained, rank: 1 },
+    { ...untrained, name: " " },
+    { ...drive, maneuver: "brake" },
+    { ...drive, kind: "ram", maneuver: "stop" },
+    { ...drive, opponent },
+  ])
+    assert.equal(accepts(action), false);
+});

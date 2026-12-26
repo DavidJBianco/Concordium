@@ -188,9 +188,13 @@ For an injured patient with positive HP and no active conditions, `apply_coc7_fi
 
 Use the [Carl guide](systems/dungeon-crawler-carl/guide.md) for independent worlds. Concordium has been tested with Carl 2.0.0 on Foundry 14.371. Other stable 2.x versions offer inspection only. Check the current operations when connecting.
 
-> Prepare a delivery van with Mira as driver. Show me who is at the wheel before we roll a public Driving check.
+> Prepare a delivery van with Mira as driver. Show me who is at the wheel before we roll a public Driving check to stop.
 
 Use `inspect_actor` for the current sheet and revision. The adapter can set starting stats, create skills and attacks, assign a driver to an empty vehicle and roll native action cards. You decide hits and consequences. Give damage in points before resistance, one hit at a time. Give healing in whole Health Bar slots.
+
+> Have Mira use Strength against Jo’s Strength. Show me how Jo sets the difficulty.
+
+Carl handles raw stats, untrained skills and trained skills separately. Untrained checks keep the lower of two dice without adding a skill to the sheet. For an opposed check, only the crawler rolls. The card shows the difficulty. You can also choose acceleration, stopping or long-distance driving for one check without changing the vehicle’s settings.
 
 > Kit earned the rescue achievement. Check the prepared rewards and claim the box. Leave it closed until I confirm the party is in a saferoom.
 

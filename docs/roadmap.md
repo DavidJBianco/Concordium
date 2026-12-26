@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — verify module installation and updates** for the private 0.8.0 build. Stage version-specific manifests for the installer ZIPs and exercise Foundry Setup in an isolated local world. The adapter baseline is on dev. Review the paused [Carl showcase](system-adapters/prize.md) on its feature branch before observed play. A [direct tester handoff](releases.md#direct-handoff-to-a-tester) can precede public hosting once licensing and installation checks are complete.
+**Next up — verify module installation and updates** for the private 0.8.0 build. Stage version-specific manifests for the installer ZIPs and exercise Foundry Setup in an isolated local world. The [Carl showcase](system-adapters/prize.md) has a separate mid-session save. The original opening remains available. A [direct tester handoff](releases.md#direct-handoff-to-a-tester) can precede public hosting once licensing and installation checks are complete.
 
 **Combat follow-up.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) exposed the manual safeguard now covered by a reviewed D&D5e workflow. Keep native checks for other spells. Resume the [guide selection check](desktop-checks.md#guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
 
@@ -19,15 +19,16 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 [Implementation and verification](system-adapters/milestone-e.md) · [Adventure brief](system-adapters/prize.md)
 
-All 188 source tests passed. The packaged module passed the Carl procedures, both rehearsal paths and the six-world switching matrix on local Foundry 14.371.
+The initial packaged module passed the Carl procedures, both rehearsal paths and the six-world switching matrix on local Foundry 14.371. After the observed session, all 189 source tests and the expanded Carl procedures passed with the adapter fixes.
 
-**Next step** — Review the paused opening before launching an observed session. Use a copy. The supplied installation supports independent advancement. The [experimental GM Screen test](system-adapters/milestone-e.md#optional-gm-screen-test) passed in isolation. Native Foundry handles linked advancement. The opening remains independent.
+**Next step** — Continue development on dev. Keep the paused Dispatch save separate from the unplayed opening. The supplied installation supports independent advancement. The [experimental GM Screen test](system-adapters/milestone-e.md#optional-gm-screen-test) passed in isolation. Native Foundry handles linked advancement. The opening remains independent.
 
 - [x] E.1. Branch from integrated dev. Compare the supplied rules with the installed system. Verify what an ordinary world supports without a purchased compendium or configured GM screen.
 - [x] E.2. Add a peer adapter for crawler, mob and vehicle sheets, character and item preparation, native actions, Health Bar, achievements, rewards and advancement. Separate conditional features and GM decisions. Test stale requests and interruption.
 - [x] E.3. Expand *The Prize Is Probably Safe* into an original 45–60 minute showcase. Author a standalone brief and assets for connected locations, hazards, rival rescue, vehicle encounter, saferoom and floor exit.
 - [x] E.4. Build from the brief in a blank local world through Concordium. Verify uploads, maps, walls, permissions, distinctive portraits, linked rewards, private clues and player handouts. Report any native setup separately.
 - [x] E.5. Rehearse diverging choices as GM and players in copies of the exact build. Verify mechanics, inventories and progression. Hold the fresh opening for the GM's review before observed play. Keep Alien core-only.
+- [x] E follow-up. [Verify raw and untrained checks, opposed difficulty and driving maneuvers](system-adapters/milestone-e.md#observed-session-follow-up) with the packaged module. Leave the adventure, prior results and rehearsal controls unchanged.
 
 #### C · Call of Cthulhu 7th Edition
 
