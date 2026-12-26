@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { readBrief } from "../../showcases/prize/inputs.mjs";
 import { runWorld } from "./harness.mjs";
 import { tools, fixture } from "./carl-tools.mjs";
 for (const rescue of [true, false])
@@ -9,12 +9,7 @@ for (const rescue of [true, false])
     const baseline = process.env.PRIZE_BASELINE;
     assert.ok(baseline, "Set PRIZE_BASELINE to a paused opening folder.");
     const m = JSON.parse(await readFile(baseline + "/manifest.json", "utf8"));
-    assert.equal(
-      m.brief,
-      createHash("sha256")
-        .update(await readFile("docs/system-adapters/prize.md"))
-        .digest("hex"),
-    );
+    assert.equal(m.brief, (await readBrief()).hash, "Rebuild the opening after editing the Prize brief.");
     await runWorld(t, { ...fixture, baseline }, async ({ gm, player, call, join, caps }) => {
       assert.equal(caps.systemVersion, m.system);
       const kit = await join("Kit Rusk"),

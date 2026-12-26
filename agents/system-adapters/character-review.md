@@ -1,6 +1,6 @@
 # B.8.4 · D&D5e character review
 
-[Workflow design](reviewed-workflows.md) · [Built-in D&D guide](../../systems/dnd5e/guide.md#plan-and-verify-a-character) · [Roadmap](../roadmap.md#system-adapters)
+[Workflow design](../../docs/system-adapters/reviewed-workflows.md) · [Built-in D&D guide](../../systems/dnd5e/guide.md#plan-and-verify-a-character) · [Roadmap](../../docs/roadmap.md#system-adapters)
 
 ## Why a read operation
 
@@ -58,7 +58,7 @@ A changed actor revision, replacement actor or expired session invalidates the r
 
 - All 162 automated source tests passed. [Pilot tests](../../tests/character-review.mjs) include the read channel, invalid inputs, exact item references, optional grants, a newly introduced choice, stale session and actor, missing data and a throwing field. All 32 files in the extracted module ZIP matched the build output.
 - The [isolated native test](../../tests/live/character-review.mjs) used loopback MCP on Foundry 14.371 and D&D5e 6.1.2 with 2024 sources. It saw the unresolved Intelligence allocation, projected 20 from base 16 and 18 from base 14, and confirmed the actual sheet still differed. Snapshots included the actor, dialog count and chat count. An explicit setup edit invalidated the initial revision. The test started a separate native wizard advancement, checked that verification stayed unresolved, then cancelled it. The prior score of 16 remained and no class level was saved.
-- On an isolated copy of the [authored showcase](showcase-build.md), all 23 goals per PC matched, including ability scores, level, maximum HP, AC, skill ranks, progression and gear. Ivo’s prepared spells and available third-level slot and Nessa’s equipped gear and ammunition were checked. Deliberately wrong and missing goals returned different and unverified. Both native actor records, scene, pause state, chat and dialog counts remained unchanged.
+- On an isolated copy of the [Watchtower adventure](../../showcases/watchtower/brief.md), all 23 goals per PC matched, including ability scores, level, maximum HP, AC, skill ranks, progression and gear. Ivo’s prepared spells and available third-level slot and Nessa’s equipped gear and ammunition were checked. Deliberately wrong and missing goals returned different and unverified. Both native actor records, scene, pause state, chat and dialog counts remained unchanged.
 - The packaged two-character and original combat regressions ran on separate fixtures. The new review operation has live evidence only on the pair above. Other versions, 2014 source choices and third-party automation remain unverified. No hosted server or observed demonstration was used.
 
 The subsequent [independent core exercise](scene-review.md) retained separate implementations. See the [native advancement decision](native-advancement.md) for the limits on automating choices.

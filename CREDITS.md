@@ -23,7 +23,7 @@ These tools and assets stay outside the companion and module packages.
 
 - The [live Foundry harness](tests/live/harness.mjs) uses Playwright and Chromium to operate GM and player clients.
 - The [source tests](docs/desktop-checks.md#build-and-test) use rclone to simulate S3 storage locally. [Repository privacy checks](docs/desktop-checks.md#local-privacy-checks) use Gitleaks.
-- The [system switching tests](docs/system-adapters/milestone-d.md) use ALIEN to check how Concordium works without a dedicated adapter.
+- The [system switching tests](agents/system-adapters/milestone-d.md) use ALIEN to check how Concordium works without a dedicated adapter.
 
 ### Showcase artwork, audio and add-ons
 
@@ -35,7 +35,7 @@ These tools and assets stay outside the companion and module packages.
 
 These sources inform development and GM guidance. They require no installation.
 
-- The [system study](docs/system-adapters/study.md#evidence-and-scope) cites the Foundry implementations and rulebook passages consulted for the three adapters and the ALIEN comparison. The [Keeper procedures](docs/system-adapters/milestone-c.md) document additional Call of Cthulhu references.
+- The [system study](agents/system-adapters/study.md#evidence-and-scope) cites the Foundry implementations and rulebook passages consulted for the three adapters and the ALIEN comparison. The [Keeper procedures](agents/system-adapters/milestone-c.md) document additional Call of Cthulhu references.
 - Foundry Virtual Tabletop’s [Backups and Snapshots](https://foundryvtt.com/article/backups/) explains the world backup and recovery options used in the [campaign storage skill](skills/concordium-storage/SKILL.md#backups-and-recovery).
 
 <!-- For roleplaying articles, credit the original source alongside the affected skill.

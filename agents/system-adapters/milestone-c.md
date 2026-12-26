@@ -1,8 +1,8 @@
 # Milestone C • A second game system
 
-[Architecture](README.md) · [Acceptance cases](scenarios.md#call-of-cthulhu--the-last-broadcast) · [Keeper brief](last-broadcast.md) · [Roadmap](../roadmap.md#system-adapters)
+[Architecture](../../docs/system-adapters/README.md) · [Acceptance cases](scenarios.md#call-of-cthulhu--the-last-broadcast) · [Keeper brief](../../showcases/last-broadcast/brief.md) · [Roadmap](../../docs/roadmap.md#system-adapters)
 
-**Review point.** The same development build offers D&D 5e or Call of Cthulhu 7th Edition when the corresponding world connects. The CoC7 proof of concept covers inspection, authorized checks, standby prompts and reading native results. The first observed playthrough is complete. The revised opening is paused separately. Milestone D remains pending review.
+**Review point.** The same development build offers D&D 5e or Call of Cthulhu 7th Edition when the corresponding world connects. The CoC7 proof of concept covers inspection, authorized checks, standby prompts and reading native results. The first observed playthrough is complete. The revised opening is paused separately. See [Milestone D](milestone-d.md) for the subsequent switching tests.
 
 ## Architecture decision
 
@@ -58,18 +58,15 @@ All 184 source tests and the macOS companion checks passed. All 33 entries of th
 
 ## Reproduction and handoff
 
-Use the [local harness](../../tests/live/harness.mjs) with a licensed local Foundry installation. Set `COC7_PATH` to an extracted CoC7 system directory containing `system.json`. Use the existing Chrome and Playwright environment overrides when needed. Run these separately, using each system version for the procedures and 9.2 for preparation.
+Use the [local harness](../../tests/live/harness.mjs) with a licensed local Foundry installation. Set `COC7_PATH` to an extracted CoC7 system directory containing `system.json`. Use the existing Chrome and Playwright environment overrides when needed. Run the procedure tests separately with each supported system version.
 
 ```sh
 npm test
 npm run package:module
 node --test tests/live/coc7.mjs
 node --test tests/live/watchtower.mjs
-node --test tests/live/broadcast.mjs
 ```
 
-The last command builds a **new** paused opening in an ignored `Data/last-broadcast/opening-*` directory. Its manifest identifies the cast, maps, door, radios and journals. A future rehearsal can pass that opening directory as `fixture.baseline` with `broadcast: true` to the local harness. Use a copy and keep the original untouched.
+For preparation and handoff, follow [The Last Broadcast](../../showcases/README.md#the-last-broadcast). The builder creates a new opening for the five-client rehearsal.
 
 Concordium created the Actors, scenes, tokens, locked wall, uploaded artwork, inventory props, ownership and editable journal pages. Fixture code supplied native characteristics, skills, token prototypes and local player accounts. The authoring check verified both backgrounds, token counts, the locked door, distinct radios, skill values, journal editor sources, player access to Tomas and the chart, denial of the log, pause, zero chat and no combat. The first party rescued three crew members and shut down the quay loudspeakers and transmitter. A battery receiver still carried the voice. This account supplements the original archive without rewriting it.
-
-After preparation, set `BROADCAST_BASELINE` to the new opening path printed by the preparation test and run `node --test tests/live/broadcast-check.mjs`. This checks a copy and discards its test rolls and log. For an observed run, pass a new private session directory to `keeperLog` and use the [operator helpers](../../tests/live/broadcast-controls.mjs) with the copied world. Use the local harness with presentation disabled for this investigation. A visible session can still supply window positioning. Never point the archive destination at an opening or a previous session.

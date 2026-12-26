@@ -21,19 +21,34 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
 | Manage a campaign | “Check which scenes still reference the old map folder. List the proposed repairs before changing any links.” |
 
-The companion includes guides for common GM tasks and adapters for **D&D 5e**, **Call of Cthulhu 7th Edition** and **Dungeon Crawler Carl**. Available actions depend on the installed versions and your world. Other systems can still use supported core features such as journals, scenes and ordinary dice. See [game systems and compatibility](docs/usage.md#game-systems-and-switching-worlds).
+## How it works
+
+Your **AI client** (such as ChatGPT or Claude Desktop) uses the Model Context Protocol (MCP) to access tools and guides from the **Concordium companion** on your Mac. The companion sends game requests to the **Foundry module** in your open GM browser tab, even when Foundry is hosted remotely.
+
+The module handles common tasks like editing journals and setting up scenes. For [supported systems](docs/usage.md#game-systems-and-switching-worlds), Concordium automatically selects a **game system adapter** to handle game-specific rules and mechanics. If there’s no adapter for your system, you can still use Concordium for core tasks and handle game mechanics directly in Foundry.
+
+This release includes adapters for the following game systems.
+
+- D&D 5e
+- Call of Cthulhu 7th Edition (*Experimental*)
+- Dungeon Crawler Carl (*Experimental*)
 
 ## Quickstart
 
-This prerelease targets **Foundry VTT v14** and **Apple Silicon Macs running macOS 15 or later**. You need GM access to a world and an AI client that supports the Model Context Protocol (MCP), such as ChatGPT or Claude Desktop.
+You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 
-1. **Install the matching pair.** If you have a DMG and module ZIP, follow the [Quick Start](docs/quick-start.md). To run a development build, follow the [source checkout instructions](docs/usage.md#development-checkout).
-2. **Connect your AI app** in the Mac companion. Open the world as GM, enable the module and [pair the browser](docs/usage.md#4-connect-the-gm-tab). Keep the companion running and the GM tab open.
-3. **Try a read-only request.** “Which world and game system are connected? Tell me what you can do without changing anything.”
+1. **Install the companion.** Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) and expand **Assets** for the latest release. Download and open the `.dmg`, drag **Concordium** into **Applications**, then launch it.
+2. **Connect your AI client.** In the companion’s **AI Apps** tab, choose your client, click **Configure**, then quit and reopen the client.
+3. **Install the Foundry module.** Under **Assets** on the same release, right-click `module.json` and copy its link address. In Foundry Setup, open **Add-on Modules → Install Module**, paste the link into **Manifest URL**, and click **Install**.
+4. **Pair your GM tab.** Open the world as GM, enable **Concordium** under **Settings → Manage Modules**, and save. Verify the site, world, and GM in the companion, then enter the code shown in Foundry. Keep the companion running and the GM tab open.
 
-The companion runs the MCP server on your Mac. The module acts through your GM browser tab, even if Foundry is hosted elsewhere. **Connected clients can use your GM permissions.** Use a trusted client, keep pairing codes out of chat, and start with a backed-up test world. Your AI provider may receive material the assistant reads.
+Try a read-only request in your AI client.
 
-The [usage guide](docs/usage.md) has worked examples, storage options, player access checks and recovery steps.
+> Which world and game system are connected? Tell me what you can do without changing anything.
+
+**Connected clients can use your GM permissions.** Use a trusted client, keep pairing codes out of chat, and start with a backed-up test world. Your AI provider may receive material the assistant reads.
+
+The [Quick Start](docs/quick-start.md) walks through installation and pairing. The [usage guide](docs/usage.md) has worked examples, storage options, player access checks and recovery steps.
 
 ## Bridge updates
 
@@ -41,8 +56,11 @@ Use the companion and module from the same build. If the connection fails after 
 
 ## For Developers
 
+- [CLI reference](docs/cli.md) covers profiles, client registration, named targets and storage commands.
+- [Build from source](docs/desktop-checks.md#run-from-a-checkout) to run the companion and module from a local checkout.
 - [Architecture](docs/architecture.md) follows a request from the AI client to the GM tab.
 - [How to create a game system adapter](docs/system-adapters/create-an-adapter.md) walks through a tested example.
+- [Showcases](showcases/README.md) include three example adventures and their local rehearsal instructions.
 - [Contributing](CONTRIBUTING.md) covers development on `dev`, [builds and tests](docs/desktop-checks.md#build-and-test) and the [roadmap](docs/roadmap.md).
 - [Security](SECURITY.md) explains how to report a vulnerability privately.
 

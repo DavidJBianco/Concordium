@@ -1,6 +1,8 @@
 # Four game systems in Foundry 14
 
-[Design review](README.md) · [Acceptance scenarios](scenarios.md)
+[Design review](../../docs/system-adapters/README.md) · [Acceptance scenarios](scenarios.md)
+
+This study records the original research. See [adapter compatibility](../../docs/system-adapters/compatibility.md) for current support.
 
 **Phase 1 finding.** “Can this world do X?” has at least three answers. The system may implement X, the current world may have configured it, and the particular target may be eligible right now. A fourth question matters for automation. Can Concordium invoke it with the intended audience and verify the result? A sheet button alone establishes very little.
 
@@ -10,7 +12,7 @@ For the subsequent CoC7 runtime checks and Keeper Rulebook review, see [Mileston
 
 | System ID (case sensitive) | Primary sample | Additional comparison | Local rules evidence |
 | --- | --- | --- | --- |
-| `dnd5e` | [6.1.2 manifest](https://github.com/foundryvtt/dnd5e/blob/75750bf1b8bd79f8448af40495c8bb5c99f49551/system.json), release-6.1.2 | [6.0.6 activity implementation](https://github.com/foundryvtt/dnd5e/blob/87e94dbd9f930135e0694cd7e7d49f210603cd2c/module/documents/activity/mixin.mjs) | Existing [6.1.2 GM checks](../desktop-checks.md#live-save-verification) and [mixed outcomes](../combat-072-results.md#split-decision-on-072). No new live checks. |
+| `dnd5e` | [6.1.2 manifest](https://github.com/foundryvtt/dnd5e/blob/75750bf1b8bd79f8448af40495c8bb5c99f49551/system.json), release-6.1.2 | [6.0.6 activity implementation](https://github.com/foundryvtt/dnd5e/blob/87e94dbd9f930135e0694cd7e7d49f210603cd2c/module/documents/activity/mixin.mjs) | Existing [6.1.2 GM checks](../combat-test-plan.md#inspect-native-saves) and [mixed-save regression](../combat-test-plan.md#saving-throws-after-retargeting). No new live checks. |
 | `CoC7` | [9.2 registration](https://github.com/Miskatonic-Investigative-Society/CoC7-FoundryVTT/blob/6c7b549d670ed888d9d115d65e9bf6a76dd16a1c/coc7/hooks/init.js), tag 9.2 | [8.18 checks](https://github.com/Miskatonic-Investigative-Society/CoC7-FoundryVTT/blob/d85cc4fa5ec47db9c73a2480d8be5745eef73c22/coc7/apps/check.js), tag 8.18 | *Call of Cthulhu 7th Edition Quick-Start Rules* (CHA23131), pp. 10–14 |
 | `alienrpg` | [4.1.21 manifest](https://github.com/pwatson100/alienrpg/blob/22eea35c5a0beb714ba573233a3ce007de405275/system.json), master snapshot | Compare two rules modes in this same build | *ALIEN Evolved Edition Starter Set Rules Reference* v1.1, both sides |
 | `dungeon-crawler-carl` | [2.0.0 manifest](https://github.com/nextabletop/dungeon-crawler-carl-system/blob/d0e6e16ee87ae2edb172a61ee6007f4f813c756d/system.json), main snapshot | Compare linked and independent progress within this build | *Dungeon Crawler Carl Roleplaying Game Core Rulebook*, pp. 21–23, 93–94, 169, 216, 265, 279–281, 644 |
@@ -96,9 +98,9 @@ Check table presence, ambiguity and outcomes without triggering them. Never emul
 
 | Material | Adequate now | Needed before broader claims |
 | --- | --- | --- |
-| D&D 5e | See [Milestone B](milestone-b.md) for local 6.1.2 coverage. | Check 6.0.6 live before claiming equivalent coverage there. Review each new release separately. No additional book needed for extraction. |
-| CoC7 | Quick-Start covers the initial investigator, skill, push, Sanity and combat cases. | The Keeper Rulebook v1.9 is now available locally. At Milestone C consult it for optional Luck spending, longer-term insanity, chases and detailed edge cases if those enter scope. Confirm enabled variants first. |
+| D&D 5e | See [Milestone B](milestone-b.md) for local 6.1.2 coverage. | Compare the [tested operations by version](../../docs/system-adapters/compatibility.md#dd-coverage) before claiming equivalent coverage. Review each new release separately. No additional book needed for extraction. |
+| CoC7 | Quick-Start covers the initial investigator, skill, push, Sanity and combat cases. | The Keeper Rulebook v1.9 is now available locally. Consult it for optional Luck spending, longer-term insanity, chases and detailed edge cases if those enter scope. Confirm enabled variants first. |
 | Alien | The supplied two-sided reference covers the core roll, action options, stealth sequence and tables for the design study. | Before rules-aware automation, seek Evolved rules for synthetic exceptions, repeated responses, push limits, supplies, creature and ship procedures. Check native table availability separately. A book alone cannot supply missing Foundry data. |
-| Carl | The supplied core book covers the selected mechanics. | Verify native availability of the GM screen and prepared content in an actual installation. No further book needed for these probes. |
+| Carl | The supplied core book covers the selected mechanics. | The [optional GM Screen test](milestone-e.md#optional-gm-screen-test) checked native coordination. Confirm that each world has a configured roster before relying on it. No further book needed for these probes. |
 
 No additional purchase or server login is needed to review the architecture. Use original disposable examples. Keep books, extracted text, and upstream implementation code out of the repository and distribution.

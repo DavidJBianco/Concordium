@@ -1,6 +1,10 @@
 # Milestone D • World changes on one registration
 
-[Roadmap](../roadmap.md#system-adapters) · [Release gates](scenarios.md#release-gates) · [Live sequence](../../tests/live/switching.mjs)
+[Roadmap](../../docs/roadmap.md#system-adapters) · [Release gates](scenarios.md#release-gates) · [Live sequence](../../tests/live/switching.mjs)
+
+### Current switching test
+
+The [live sequence](../../tests/live/switching.mjs) now checks D&D, two CoC7 worlds, Alien, Carl and D&D again. Alien exercises the core-only path. Carl must advertise `change_carl_health` and its own sheet extension. The [Milestone E integration](milestone-e.md) supersedes the historical Carl fallback below.
 
 ### Reproduce locally
 
@@ -23,7 +27,3 @@ All 186 source tests passed. The six disposable worlds passed in order, includin
 | Failure boundaries | [Outage tests](../../tests/world-switching.mjs) interrupted a dispatched write over each transport. The result was unknown, stale writes did not start, and a delayed reply could not replace a subsequent discovery response. Existing protocol, lifecycle, eligibility, version and fictional-adapter tests cover mismatched bundles, cleanup, stale targets and missing APIs. |
 
 No system code, saved games, source PDFs, licensed packs or local configuration ship with this test. This suite checks core-only boundaries and selected native procedures. It does not simulate every branch of the Alien story or a full paired-screen floor advancement. No public release or installation into the GM's regular world is implied.
-
-### Carl after integration
-
-Preserve this core-only baseline when the third adapter lands. The normal installed build should then advertise the Carl guide and tools in the same sequence. Keep Alien as a genuine fallback and retain the fictional system tests. Give Carl its own branch from the integrated development line.

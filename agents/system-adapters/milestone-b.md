@@ -1,14 +1,14 @@
 # Milestone B review
 
-Historical protocol 3 baseline. See [B.1–B.5](compatibility.md) for the current protocol, support matrix, contracts and tests.
+Historical protocol 3 baseline. See [adapter compatibility](../../docs/system-adapters/compatibility.md) for the current protocol, support matrix, contracts and tests.
 
-[Architecture](README.md) · [Acceptance scenarios](scenarios.md) · [Roadmap](../roadmap.md#system-adapters)
+[Architecture](../../docs/system-adapters/README.md) · [Acceptance scenarios](scenarios.md) · [Roadmap](../../docs/roadmap.md#system-adapters)
 
 **Review point.** The development build selects D&D5e in a supported world and offers core functions elsewhere. Call of Cthulhu has no implementation. Review the D&D workflows and support boundaries before starting the Keeper Rulebook review and proof of concept.
 
 ## What changed
 
-The [shared contract](../../shared/systems.ts), [module lifecycle](../../module/adapters.ts), [MCP server](../../server/index.ts) and [D&D5e package](../../systems/dnd5e/) replace the game-specific core dispatch. Native checks, HP correction, typed damage and activity use retain their tool names. The adapter supplies detailed sheets, combat enrichment, Item validation, HTML fallbacks, attack targeting and a [supplement](../../systems/dnd5e/guide.md) to the five common guides. The companion shows the system and adapter status in Help.
+The [shared contract](../../shared/systems.ts), [module lifecycle](../../module/adapters.ts), [MCP server](../../server/index.ts) and [D&D5e package](../../systems/dnd5e) replace the game-specific core dispatch. Native checks, HP correction, typed damage and activity use retain their tool names. The adapter supplies detailed sheets, combat enrichment, Item validation, HTML fallbacks, attack targeting and a [supplement](../../systems/dnd5e/guide.md) to the five common guides. The companion shows the system and adapter status in Help.
 
 - Protocol 3 requires matching builds and a fresh `worldContext` for live calls. Existing campaign paths, storage configuration format, world module ID, placement keys and document flags are unchanged. There is no migration. Reselect the same campaign root if using a separate profile. Do not edit the same files or world concurrently.
 - D&D5e supports exactly 6.0.6 and 6.1.2 on Foundry 14, subject to native method probes. Other releases stay core-only pending review. `legacy` and `modern` select 2014 and 2024 defaults. Document sources can differ or be absent.
@@ -18,7 +18,7 @@ The [shared contract](../../shared/systems.ts), [module lifecycle](../../module/
 
 On Node 24.24.0, `npm run package:module` built the ZIP. All 30 files matched the module directory byte for byte. `npm run test:companion` built the Swift app and passed lifecycle, settings and simulated storage checks. The complete Node suite passed 130 tests with no failures or skips. Run `npm test` for a fresh build and suite.
 
-[Adapter tests](../../tests/adapters.mjs) cover exact ID and version matching, a partial probe, failed hook setup, cross-client and stale requests, old tool removal, unknown systems and invalid access modes. The test copies the build into a temporary checkout, adds [Bellkeepers](../../tests/fixtures/bellkeepers/) and uses the same builder, compiled GM bridge and MCP server. F1–F4 cover a deterministic shared bag, private views, offer/accept tickets, discovery of a newly eligible action, a race over the last stone, interruption and replacement with reused IDs. Privacy here is a simulated per-keeper view through a GM client. The fixture is absent from production registries.
+[Adapter tests](../../tests/adapters.mjs) cover exact ID and version matching, a partial probe, failed hook setup, cross-client and stale requests, old tool removal, unknown systems and invalid access modes. The test copies the build into a temporary checkout, adds [Bellkeepers](../../tests/fixtures/bellkeepers) and uses the same builder, compiled GM bridge and MCP server. F1–F4 cover a deterministic shared bag, private views, offer/accept tickets, discovery of a newly eligible action, a race over the last stone, interruption and replacement with reused IDs. Privacy here is a simulated per-keeper view through a GM client. The fixture is absent from production registries.
 
 ## Local Foundry evidence
 

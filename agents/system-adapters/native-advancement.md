@@ -1,6 +1,6 @@
 # B.8.6 · Native advancement decision
 
-[Workflow](reviewed-workflows.md) · [Character review](character-review.md) · [Initial research](showcase-checks.md#what-advancement-does-today)
+[Workflow](../../docs/system-adapters/reviewed-workflows.md) · [Character review](character-review.md) · [Initial research](../../showcases/watchtower/showcase-checks.md#what-advancement-does-today)
 
 **Keep ability choices in Foundry.** For the proposed “put both points into Intelligence at wizard level four,” Concordium can show the expected score, start authorized advancement, report a pending decision and verify what was saved. The GM or designated player should make the choice in the native flow. The D&D system can continue to apply its own automatic steps. This evaluation changes no production code, permissions, adapter version or compatibility tier.
 
@@ -39,7 +39,7 @@ Require a supported version-specific way to identify the current choice and subm
 
 ## Repeat the checks
 
-Use the [local harness prerequisites](compatibility.md) with Node 24, the installed 6.1.2 system, 2024 defaults and a clean temporary directory for the extracted module. The scene test creates its own minimal system. The tests use separate temporary profiles and worlds.
+Use the [local harness prerequisites](../../docs/system-adapters/compatibility.md) with Node 24, the installed 6.1.2 system, 2024 defaults and a clean temporary directory for the extracted module. The scene test creates its own minimal system. The tests use separate temporary profiles and worlds.
 
 ```sh
 npm test

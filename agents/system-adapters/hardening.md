@@ -1,6 +1,8 @@
 # B.6 · Adapter hardening
 
-[Architecture](README.md) · [Prior evidence](compatibility.md) · [Scenarios](scenarios.md) · [Roadmap](../roadmap.md#system-adapters)
+[Architecture](../../docs/system-adapters/README.md) · [Current compatibility contract](../../docs/system-adapters/compatibility.md) · [Scenarios](scenarios.md) · [Roadmap](../../docs/roadmap.md#system-adapters)
+
+This record covers the transition to protocol 5 before CoC7 and Carl were bundled. Version numbers and test results below describe that milestone.
 
 Keep one module, companion and active adapter. Continue Foundry 14 only. Keep the D&D 14.367 minimum in its own policy. Preserve the restriction on 5.3 activities, provisional inspection on unfamiliar stable 6.x minors, manual resolution and existing campaign storage.
 
@@ -17,7 +19,7 @@ Keep one module, companion and active adapter. Continue Foundry 14 only. Keep th
 
 ## Runtime contract
 
-**Bridge protocol 5, adapter API 2, D&D5e adapter 1.2.0.** Install both halves together. The change affects authenticated confirmation, eligibility and operation progress. The local and Foundry campaign directories, system settings, world flags and journal formats are unchanged. The previous [version matrix](compatibility.md) remains the starting point for D&D family support.
+**Bridge protocol 5, adapter API 2, D&D5e adapter 1.2.0.** Install both halves together. The change affects authenticated confirmation, eligibility and operation progress. The local and Foundry campaign directories, system settings, world flags and journal formats are unchanged. The previous [version matrix](../../docs/system-adapters/compatibility.md) remains the starting point for D&D family support.
 
 ### Core and effective permissions
 
@@ -60,7 +62,7 @@ The [dispatcher](../../module/adapters.ts) awaits deferred checks. An asynchrono
 
 ### Repeating the checks
 
-The [common harness](../../tests/live/harness.mjs) accepts a fixture with a system ID, optional installation directory and system settings. It starts a blank loopback world, pairs a GM, performs discovery, supplies the clients and returns full MCP envelopes. The [D&D5e fixture](../../tests/live/dnd5e.mjs) supplies the edition, seed and independent HP reader. The [Watchtower scenario](../../tests/live/watchtower.mjs) owns game-specific assertions. Use the [local setup instructions](compatibility.md#b3--local-evidence). To run a different local Foundry build, set `FOUNDRY_APP_PATH` to the directory containing its `main.js` and `package.json`. Run the scenarios sequentially.
+The [common harness](../../tests/live/harness.mjs) accepts a fixture with a system ID, optional installation directory and system settings. It starts a blank loopback world, pairs a GM, performs discovery, supplies the clients and returns full MCP envelopes. The [D&D5e fixture](../../tests/live/dnd5e.mjs) supplies the edition, seed and independent HP reader. The [Watchtower scenario](../../tests/live/watchtower.mjs) owns game-specific assertions. Use the [local setup instructions](../../docs/system-adapters/compatibility.md#dd-coverage). To run a different local Foundry build, set `FOUNDRY_APP_PATH` to the directory containing its `main.js` and `package.json`. Run the scenarios sequentially.
 
 ## Verification and stop point
 
@@ -77,6 +79,6 @@ The [common harness](../../tests/live/harness.mjs) accepts a fixture with a syst
 | D&D5e 6.1.0 | Passed | Passed |
 | D&D5e 6.1.2 | Passed | Passed |
 
-All eight runs installed the extracted ZIP in separate temporary worlds. Tests used the local 6.1.2 installation as a source and SHA-256 checked release archives for the other versions. Repeated the [B.5 scenario coverage](compatibility.md) with separate GM and player clients. Also set initiative and verified the native combatant, toggled prone on only one unlinked sentry, verified a full-health heal with no change, cancelled damage through a native pre-application hook and verified unchanged HP independently. On 6.x the manual review and linked save steps pointed to the actual cards. The 6.1.2 modern run also verified manual effect application after removing the successful defender.
+All eight runs installed the extracted ZIP in separate temporary worlds. Tests used the local 6.1.2 installation as a source and SHA-256 checked release archives for the other versions. Repeated the [B.5 scenario coverage](../../docs/system-adapters/compatibility.md) with separate GM and player clients. Also set initiative and verified the native combatant, toggled prone on only one unlinked sentry, verified a full-health heal with no change, cancelled damage through a native pre-application hook and verified unchanged HP independently. On 6.x the manual review and linked save steps pointed to the actual cards. The 6.1.2 modern run also verified manual effect application after removing the successful defender.
 
 **Limits.** Only one local Foundry 14 build was available. Other core builds and optional module combinations were simulated. No real third-party module interoperability, hosted play, desktop client catalog refresh, clean external installation or upgrade was claimed. The UI buttons themselves were not manually exercised. Run the same scenario against a second local Foundry 14 installation when available. The B.6 review precedes any CoC7 work.

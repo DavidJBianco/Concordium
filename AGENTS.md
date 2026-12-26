@@ -50,12 +50,21 @@ Follow the [release procedure](docs/releases.md) for versioning, verification an
 
 Use one product version and build number across the companion, server and module. Generate a four-part numeric Foundry version. Version the bridge protocol independently. Test the packaged downloads and record which installation and upgrade checks ran.
 
-Keep the source repository private until the GM explicitly approves changing visibility. Concordium uses the MIT license. Keep private test builds, evidence and tester details outside this repository and its Actions artifacts, logs and caches. Approve source publication and external build distribution separately with the GM. Publish only approved files to the separate distribution repository. Never replace published artifacts or point stable updates at a prerelease.
+The source repository is public under the MIT license. Keep unpublished release packages, sensitive evidence and personal details outside this repository and its Actions artifacts, logs and caches. Obtain separate maintainer approval for external build distribution and for publishing each [security advisory](SECURITY.md#public-disclosure). Publish approved release files through its GitHub Releases page using the tag for the tested commit. Never replace published artifacts or point stable updates at a prerelease.
 
-Before making source public, repeat the review across all branches, tags, reachable history, deleted files and commit metadata. Check GitHub issues, pull requests, workflow logs, caches and artifacts for unintended disclosure. Verify the default branch, protections, dependency advisories, license notices and release contents. Report any inaccessible material and obtain explicit approval before changing visibility.
+Before release, repeat the review across all branches, tags, reachable history, deleted files and commit metadata. Check GitHub issues, pull requests, workflow logs, caches and artifacts for unintended disclosure. Verify the default branch, protections, dependency advisories, license notices and release contents. Report any inaccessible material and obtain explicit approval before changing visibility.
+
+## Keep documentation separate from run output
+
+- Write `docs/` for humans using, developing or releasing Concordium. Give each topic a primary guide and link to it from related pages.
+- Keep shared coding rules in this file. Put task-specific procedures and implementation notes in [agents/](agents/README.md).
+- Keep adventure briefs, operator instructions and reusable artwork together under [showcases/](showcases/README.md), one directory per adventure. Keep builders, automated checks, fixtures and harnesses in `tests/`. Resolve bundled inputs relative to the importing module.
+- Keep runtime skills in `skills/` and adapters with their runtime guides in `systems/`.
+
+Capture the lasting lesson from a run as a requirement, limitation or regression case. Keep individual run reports, logs, screenshots, generated packages and saved worlds out of Git, even when a report is Markdown. Use a temporary directory or the ignored `test-output/` directory for disposable results. Keep sensitive evidence, personal details and private game data outside the checkout.
 
 ## Finish and hand off
 
-Update the [roadmap](docs/roadmap.md) when work advances. Record verification, remaining limits and the next step there. Keep the README user-facing and update it when a public workflow changes. Keep development plans and test records in `docs/`.
+Update the [roadmap](docs/roadmap.md) when work advances. Summarize verification, remaining limits and the next step there. Keep the README user-facing and update it when a public workflow changes.
 
 Report what the GM can now do, what you verified, and any remaining limits. Specify whether you changed source, built a package, or installed and exercised that build. Keep session progress, local paths, fixture IDs, and tool counts out of these standing instructions.

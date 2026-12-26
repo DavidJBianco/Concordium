@@ -1,23 +1,16 @@
 # Concordium Quick Start
 
-**Private test · 0.8.0-dev build 4 · Foundry module 0.8.0.4**
-
-Concordium lets your chat app work with your open Foundry game. You’ll install two pieces, then pair once for each combination of Foundry site, world, GM account, and browser.
-
-- **The Mac companion (.dmg)** runs a local MCP server that gives your chat app Foundry tools.
-- **The Foundry module (.zip)** connects your Foundry browser tab to the companion running on your computer.
-
-**NOTE: Concordium requires Game Master (GM) access to Foundry. Assistant GMs can use it if a GM grants them permission. Players and Trusted Players cannot connect to Concordium.**
+Concordium lets your chat app work with your open Foundry game. You’ll download the Mac companion and copy the Foundry module’s installation link from the **same GitHub release**. Then you’ll pair your GM browser tab with the companion.
 
 **You’ll need** a Mac with an Apple M-series chip running macOS 15 or later, ChatGPT or Claude Desktop, and GM access to a Foundry VTT v14 world. The examples below include D&D 5e. See the [usage guide](usage.md#game-systems-and-switching-worlds) for other game systems and supported versions.
 
-🚨 **This is a prerelease build of Concordium. Both Concordium and your AI assistant can make mistakes, potentially causing unintended changes to your Foundry world or campaign files. Use a test world and keep current backups of anything important.** 🚨
+**Start in a test world and keep current backups.** Your AI client can use your GM permissions and access local campaign files. Assistant GMs need a GM’s permission to connect. Players and Trusted Players cannot connect.
 
 ## Step 1. Install the Mac companion
 
-1. Open `Concordium-0.8.0-dev-4-macos-arm64.dmg`. Drag the **Concordium** icon into **Applications**, eject the disk image, then open the app from Applications.
-2. This build has no Developer ID signature and hasn’t been notarized by Apple. If macOS blocks it on first launch, verify the source before following [Apple’s instructions](https://support.apple.com/en-us/102445) to open it.
-3. In the Concordium window, look for **Server running** and **Waiting for Foundry**. Closing the window leaves the companion running. Click the anvil in the Mac menu bar and choose **Show Concordium** to reopen the window or **Quit Concordium** to stop the app and its server.
+1. Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) on GitHub. Expand **Assets** under the latest release and download the file ending in `-macos-arm64.dmg`. Keep the release page open for Step 3.
+2. Open the disk image, drag **Concordium** into **Applications**, then eject the disk image. Open Concordium from Applications. If macOS blocks the first launch, verify the download’s source and review [Apple’s instructions](https://support.apple.com/en-us/102445).
+3. Look for **Server running** and **Waiting for Foundry**. Closing the window leaves the companion running. Click the anvil in the Mac menu bar and choose **Show Concordium** to reopen the window or **Quit Concordium** to stop the app and its server.
 
 ## Step 2. Connect your chat app
 
@@ -31,10 +24,9 @@ Try this prompt to check the MCP connection. It works even before you connect Fo
 
 ## Step 3. Install the Foundry module
 
-**Host already installed the module from this DMG’s matching ZIP?** Skip to “Enable the module” below. This system-adapter build uses bridge protocol 5. Another development build can show the same module version and use a different protocol. Confirm the package source with the host before connecting.
-
-1. Close the world. Extract `concordium.zip` into `Data/modules/concordium/` in Foundry’s [User Data directory](https://foundryvtt.com/article/configuration/). For hosted Foundry servers, use the hosting provider’s file manager or ask your administrator.
-2. Check that `module.json` and `bridge.js` sit directly inside `Data/modules/concordium/`. Restart the Foundry server so it discovers the [new module](https://foundryvtt.com/article/modules/).
+1. Return to the GitHub release you used for the companion. Under **Assets**, Control-click `module.json` and choose **Copy Link** or **Copy Link Address**. The link should end in `/module.json`.
+2. In [Foundry Setup](https://foundryvtt.com/article/modules/), open **Add-on Modules → Install Module**. If someone else manages the server, send them the link and ask them to install the module.
+3. Paste the link into **Manifest URL** at the bottom of the window and click **Install**. Foundry downloads and installs the matching module automatically.
 
 **Enable the module.** On your Mac, open the world in your browser and log in as GM. In **Settings → Manage Modules**, enable **Concordium**, save, and allow the world to reload.
 
@@ -66,7 +58,7 @@ Start with this prompt in your chat app.
 
 > Use Concordium to call `describe_capabilities`. Report my world, GM status, Foundry version, game system and version, and Concordium module version.
 
-Check for **your world**, **GM access**, and module **0.8.0.4**. If the world is wrong, switch GM tabs and repeat the check before continuing.
+Confirm **your world** and **GM access**. Check the reported module version against the `version` in the same release’s `module.json`. If the world is wrong, switch GM tabs and repeat the check before continuing.
 
 ### Explore without making changes
 
@@ -98,7 +90,8 @@ Open the page in Foundry’s journal editor to check the result.
 
 ## If you get stuck
 
+- **Module installation failed?** Copy the link directly from the `module.json` asset. The release page address and ZIP download link won’t work in **Manifest URL**.
 - **No code?** If you see **Foundry connected**, you’re already paired. Otherwise, check **Server running**, close other connected GM tabs, and click the outlined anvil in Foundry’s left toolbar.
 - **Pairing failed?** A mistyped or expired code can’t be reused. If Foundry shows **Connection help**, click **Pair this browser**. To start pairing manually, open **Game Settings → Configure Settings → Concordium → Setup and connection help → Pair this browser** in Foundry. Enter the new code in the Mac companion and click **Pair & Connect**.
 - **No Concordium tools?** Check for **Configured** in **AI Apps**. Quit and reopen your chat app while Concordium is running, then retry in a new conversation.
-- **Reporting a problem?** Include the step, expected result, actual result, and versions. Omit pairing codes, credentials, and private campaign details.
+- **Reporting a problem?** Include the step, expected result, actual result, and versions. Omit pairing codes, credentials, and private campaign details. For suspected vulnerabilities, follow the [private reporting instructions](../SECURITY.md#send-a-private-report).

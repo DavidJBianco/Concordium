@@ -16,7 +16,7 @@
 <h1>Connect Foundry to Concordium</h1>
 <p>Run the companion on the computer where you open your GM tab. Foundry can be hosted elsewhere.</p>
 <ol>
-<li>Drag Concordium into Applications, eject the disk image and open the installed app. For a development checkout, use <code>npm run companion</code> instead.</li>
+<li>Open the companion from Applications. For installation, follow the <a href="https://github.com/DavidJBianco/Concordium/blob/main/docs/quick-start.md" target="_blank" rel="noopener noreferrer">Quick Start</a>. Use the companion and module from the same <a href="https://github.com/DavidJBianco/Concordium/releases" target="_blank" rel="noopener noreferrer">GitHub release</a>.</li>
 <li>The companion starts its server automatically. Look for <strong>Waiting for Foundry</strong>. Only connect apps you trust with these files and your GM permissions.</li>
 <li>In <strong>AI Apps</strong>, select ChatGPT or Claude Desktop and click <strong>Configure</strong>. You can also copy the settings for manual setup. Check for <strong>Server running</strong> in Concordium, then quit and reopen your AI app. Keep Concordium running while you use it.</li>
 <li>Open your world as GM with Concordium enabled. For a new pairing, check the site, world and GM in the companion, then enter the six digits shown in Foundry and choose <strong>Pair &amp; Connect</strong>. The code is private and expires after five minutes. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
@@ -35,12 +35,11 @@
 <p>If you’re waiting, open Concordium or choose <strong>Start Server</strong> at the top of any companion panel. Check browser permissions and any other connected GM tabs. After cancelling or declining, click the outlined anvil to try again. For a fresh code, choose <strong>Setup and connection help → Pair this browser</strong>. Disconnecting Foundry leaves campaign file access available. Closing the companion window keeps the server running in the menu bar. Quitting Concordium stops the server and disconnects AI apps. Only the companion can start it again.</p>
 <p>When Foundry restarts, leave the companion and AI app running. Local help and campaign files remain available. Sign back in as the same GM to reconnect automatically. Check the outcome of any interrupted edits before retrying.</p>
 <h2 id="updates">Bridge updates</h2>
-<p>Check <strong>Settings → Module Management</strong> in Foundry and <strong>Help &amp; Troubleshooting → Technical details → Module</strong> in the connected companion. Both module versions should match. The fourth number in a coordinated module version is the build number. Open <strong>Setup and connection help</strong> to check the product label and build. The server can have a different version if the bridge protocols match.</p>
-<p>Uploading files alone can leave an old version on screen. Finish saving and let players know before you restart. <strong>Return to Setup signs everyone out.</strong></p>
+<p>Finish saving, back up the world and warn players before returning to Setup. <strong>Return to Setup signs everyone out.</strong> If someone else runs the server, coordinate the update with them.</p>
 <ol>
-<li>For a development build, run <code>npm run package:module</code> in the same checkout as the companion. Back up the installed module.</li>
-<li>In Foundry, use <strong>Settings → Return to Setup</strong>. While the world is closed, replace the contents of <code>Data/modules/concordium</code> on the host with the contents of the matching <code>concordium.zip</code>. Skip the upload if the new files are already in place.</li>
-<li>Launch the same world from Setup and sign back in as GM. Reopen Concordium and check both module versions. If Foundry still lists the old version, restart Foundry through your host’s controls and reopen the world. If only the GM tab shows an older version, reload it without using cached files.</li>
+<li>Quit Concordium, replace the app in Applications and reopen it from the same location to keep your AI client settings.</li>
+<li>For a stable release, use <strong>Setup → Add-on Modules → Update</strong> for Concordium. For a fresh install, copy the link to <code>module.json</code> under <strong>Assets</strong> on the matching GitHub release. Paste it into <strong>Install Module → Manifest URL</strong> and click <strong>Install</strong>.</li>
+<li>Launch the world as GM. Check the module version in Foundry’s <strong>Module Management</strong> window and in the companion under <strong>Help &amp; Troubleshooting → Technical details → Module</strong>. The fourth number is the build number. Reload a stale GM tab and verify the connected world before editing.</li>
 </ol>
-<p>Quit Concordium before replacing the app in Applications. Reopen it from the same location to keep your AI registrations. For a development checkout, rerun <code>npm run companion</code>. Reconnect your AI app and verify the world before editing.</p>
+<p>See <a href="https://github.com/DavidJBianco/Concordium/blob/main/docs/usage.md#bridge-updates" target="_blank" rel="noopener noreferrer">Bridge updates</a> if the versions disagree.</p>
 </html>

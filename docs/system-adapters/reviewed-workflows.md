@@ -2,13 +2,13 @@
 
 [Architecture](README.md) · [Author templates](review-template.md) · [Built-in Review guide](../../skills/concordium-review/SKILL.md) · [Roadmap](../roadmap.md#system-adapters)
 
-**B.8 complete.** Use the shared review guide and templates with the existing contracts. The [character pilot](character-review.md) and [core scene exercise](scene-review.md) have different conflict and recovery rules. Keep enforcement with the operation that understands the data. [Native choices](native-advancement.md) stay with the GM or designated player.
+**B.8 complete.** Use the shared review guide and templates with the existing contracts. The [character pilot](../../agents/system-adapters/character-review.md) and [core scene exercise](../../agents/system-adapters/scene-review.md) have different conflict and recovery rules. Keep enforcement with the operation that understands the data. [Native choices](../../agents/system-adapters/native-advancement.md) stay with the GM or designated player.
 
 ## B.8.1 · When to use review
 
 Use this pattern when success depends on several operations, the GM can exclude parts, a change has a significant side effect, or the final goal differs from an individual tool’s result. A straightforward read or an explicit single action can stay short. A review need only involve the GM when decisions remain or the task requires explicit confirmation.
 
-The [showcase](showcase-checks.md) exposed the distinction. Each increase to Ivo’s Intelligence succeeded. The resulting 20 missed the requested 18. Even a verified write can leave the overall request unsatisfied.
+The [showcase](../../showcases/watchtower/showcase-checks.md) exposed the distinction. Each increase to Ivo’s Intelligence succeeded. The resulting 20 missed the requested 18. Even a verified write can leave the overall request unsatisfied.
 
 | Record | Question | Retain |
 | --- | --- | --- |
@@ -67,14 +67,14 @@ Use [existing execution semantics](README.md#execution-and-recovery). A refusal 
 
 **Through B.8.3.** Register the reusable guide through existing discovery. Keep protocol 5, adapter API 2, operation revisions, tool list, campaign storage and the Foundry module unchanged. The review and comparison vocabulary can be used in an assistant’s private work summary. A guide cannot lock a subject or enforce approval.
 
-**B.8.4.** Existing sheet inspection covers much of the saved state but omits the proposed compendium choices and costs. A [single read-only D&D operation](character-review.md) supplies native configuration and compares supplied goals. It reuses the operation catalog and typed outputs. The assistant retains the intent and checks the actual result. Existing writes and native decision handling remain unchanged.
+**B.8.4.** Existing sheet inspection covers much of the saved state but omits the proposed compendium choices and costs. A [single read-only D&D operation](../../agents/system-adapters/character-review.md) supplies native configuration and compares supplied goals. It reuses the operation catalog and typed outputs. The assistant retains the intent and checks the actual result. Existing writes and native decision handling remain unchanged.
 
-**B.8.5.** The [core scene exercise](scene-review.md) reused previews, selective apply and undo, document reads and scene checks. A stale selected field blocked its document. An independent edit succeeded. Shared intent and reporting guidance fits both workflows. Neither case requires a shared implementation. An excluded field needs a fresh check, and prerequisites spanning documents need explicit sequencing. A new privilege, durable plan, approval token or resumable write would require separate design and tests.
+**B.8.5.** The [core scene exercise](../../agents/system-adapters/scene-review.md) reused previews, selective apply and undo, document reads and scene checks. A stale selected field blocked its document. An independent edit succeeded. Shared intent and reporting guidance fits both workflows. Neither case requires a shared implementation. An excluded field needs a fresh check, and prerequisites spanning documents need explicit sequencing. A new privilege, durable plan, approval token or resumable write would require separate design and tests.
 
-**B.8.6.** The [native evaluation](native-advancement.md) found no supported path for submitting a chosen allocation and progressing through new decisions on the sampled releases. Keep the native prompts and existing guard. Browser interaction remains test-only.
+**B.8.6.** The [native evaluation](../../agents/system-adapters/native-advancement.md) found no supported path for submitting a chosen allocation and progressing through new decisions on the sampled releases. Keep the native prompts and existing guard. Browser interaction remains test-only.
 
 ## Checkpoint evidence
 
 The Node 24 build and all 157 source tests passed, including offline tool and resource discovery, stale preview and eligibility checks, uncertain updates and selective undo. The TypeScript template type-checked, the JSON example parsed and the macOS companion checks passed. The [desktop runtime test](../../tests/desktop-clients.js) used temporary profiles and a simulated GM. Both Codex and Claude Code read the seven bundled guides through MCP, including Review. Codex also compared the resources. This tests explicit retrieval. [Automatic guide selection](../desktop-checks.md#guide-selection-check) in fresh conversations remains unverified.
 
-[B.8.4](character-review.md#verification) added read-only forecasts and saved goal comparisons. [B.8.5](scene-review.md#observed-results) ran in a world with no adapter. [B.8.6](native-advancement.md#live-evidence-and-recovery) covered normal progression, cancellation, late steps and a stale completion attempt. The final run passed all 162 source tests and four live tests with the extracted package. All 32 module files matched. No hosted world or observed demonstration was used.
+[B.8.4](../../agents/system-adapters/character-review.md#verification) added read-only forecasts and saved goal comparisons. [B.8.5](../../agents/system-adapters/scene-review.md#observed-results) ran in a world with no adapter. [B.8.6](../../agents/system-adapters/native-advancement.md#live-evidence-and-recovery) covered normal progression, cancellation, late steps and a stale completion attempt. The final run passed all 162 source tests and four live tests with the extracted package. All 32 module files matched. No hosted world or observed demonstration was used.

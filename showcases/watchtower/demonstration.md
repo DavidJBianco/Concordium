@@ -1,6 +1,6 @@
 # B.7 · Narrated Foundry demonstration
 
-[Architecture](README.md) · [Scenarios](scenarios.md) · [Roadmap](../roadmap.md#system-adapters)
+[Architecture](../../docs/system-adapters/README.md) · [Scenarios](../../agents/system-adapters/scenarios.md) · [Roadmap](../../docs/roadmap.md#system-adapters)
 
 ## B.7.1 · Feasibility checkpoint
 
@@ -41,7 +41,7 @@ Voice and game operations coexisted, with limits. The observer interrupted durin
 
 ## Character authoring
 
-The [standalone showcase brief](bell-at-broken-watchtower.md) drove the [local build](showcase-build.md). See the [pre-play checks and advancement research](showcase-checks.md). Keep that assessment separate from the narrower automated checks below.
+Build from the [standalone showcase brief](brief.md). See the [pre-play checks and advancement research](showcase-checks.md). Keep that assessment separate from the narrower automated checks below.
 
 - The D&D adapter adds `configure_character` and `advance_character` on eligible 6.x sessions. The former checks the observed actor revision and each expected field before writing either an actor patch or one spell preparation change. The latter starts the system’s advancement manager and reports a native decision as pending. While the adapter is active, a pre-completion hook guards only its own managers against intervening edits. The GM must check the saved sheet after any pending step. General document scope, core commands and other systems are unchanged.
 - Run `npm test` under Node 24, then `node tests/live/characters.mjs` and `node tests/live/watchtower.mjs` with the local prerequisites above. The [character test](../../tests/live/characters.mjs) uses MCP to create two blank world PCs, change reviewed values, start advancement, add gear and spells, set ownership and place linked tokens. The test client fills the real English-language GM dialogs, including skill, HP, subclass, ability and origin feat choices. These UI actions are test-only. A real GM completes pending choices in Foundry.
@@ -50,7 +50,7 @@ The [standalone showcase brief](bell-at-broken-watchtower.md) drove the [local b
 
 ## After the observed rescue
 
-The observed run ended with Orin and the ledger safe. The alarm sounded. Nobody was injured. The branching adventure took much longer than the proposed recording, including questions. Keep interactive play open-ended. For a recording use the [brief](bell-at-broken-watchtower.md) and time the narration separately from troubleshooting.
+The observed run ended with Orin and the ledger safe. The alarm sounded. Nobody was injured. The branching adventure took much longer than the proposed recording, including questions. Keep interactive play open-ended. For a recording use the [brief](brief.md) and time the narration separately from troubleshooting.
 
 ### Local presentation
 

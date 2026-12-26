@@ -1,6 +1,6 @@
 # B.8.5 · Review a scene without a game adapter
 
-[Workflow](reviewed-workflows.md) · [D&D5e comparison](character-review.md) · [Live test](../../tests/live/scene-review.mjs)
+[Workflow](../../docs/system-adapters/reviewed-workflows.md) · [D&D5e comparison](character-review.md) · [Live test](../../tests/live/scene-review.mjs)
 
 ## Request and review
 
@@ -38,4 +38,4 @@ The [loopback harness](../../tests/live/harness.mjs) started a disposable Foundr
 | Recovery | Undo applied fields only while saved values match. | Inspect actual actor and items after completion, cancellation or interruption. No generic undo. |
 | Verification | Fresh documents, directed collision predictions and independent player evidence | Fresh revision and supplied goals, with explicit unknowns |
 
-Keep the [skill and developer templates](review-template.md). Both cases need exact subjects, explicit authority and a fresh comparison with the original intent. They use different evidence, conflict scope and recovery. A common executor or reusable approval token would add no tested protection. The assistant must still track dependencies. When edits depend on one another, split the calls and verify the prerequisite first. A preview cannot lock an excluded field or prevent another user’s subsequent edit. Recheck the lock before a reveal and stop if its state is unknown.
+Keep the [skill and developer templates](../../docs/system-adapters/review-template.md). Both cases need exact subjects, explicit authority and a fresh comparison with the original intent. They use different evidence, conflict scope and recovery. A common executor or reusable approval token would add no tested protection. The assistant must still track dependencies. When edits depend on one another, split the calls and verify the prerequisite first. A preview cannot lock an excluded field or prevent another user’s subsequent edit. Recheck the lock before a reveal and stop if its state is unknown.

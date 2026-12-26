@@ -1,16 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { runWorld } from "./harness.mjs";
 import { tools, basic, fixture, id } from "./carl-tools.mjs";
-import { render } from "./prize-art.mjs";
-import { createHash } from "node:crypto";
+import { readBrief, castImage } from "../../showcases/prize/inputs.mjs";
+import { render } from "../../showcases/prize/art.mjs";
+import { readPortraits } from "./showcase-assets.mjs";
+
 test("Prepare a paused Prize opening in a blank independent world", { timeout: 240000 }, async (t) => {
-  const brief = await readFile("docs/system-adapters/prize.md", "utf8");
-  const { cast, maps } = JSON.parse(brief.split("```json")[1].split("```")[0]);
-  const pages = [...brief.matchAll(/```md\n([\s\S]+?)\n```/g)].map((m) => m[1]);
-  assert.equal(pages.length, 2);
-  pages.push(brief.slice(brief.indexOf("## Private floor manager log")).trim());
+  const { cast, maps, pages, hash } = await readBrief();
   const f = { ...fixture };
   await runWorld(t, f, async ({ gm, player, call, caps, join }) => {
     assert.equal(caps.adapter.id, id);
@@ -28,7 +26,7 @@ test("Prepare a paused Prize opening in a blank independent world", { timeout: 2
     const { create, update, act, item, look } = tools(call);
     const m = {
       system: caps.systemVersion,
-      brief: createHash("sha256").update(brief).digest("hex"),
+      brief: hash,
       actors: [],
       maps: [],
       journals: [],
@@ -42,23 +40,7 @@ test("Prepare a paused Prize opening in a blank independent world", { timeout: 2
         .path;
     };
     const art = async (name, opts) => upload(name, await gm.evaluate(render, opts));
-    const atlas = await readFile(new URL("./prize-cast.png", import.meta.url), "base64");
-    const portraits = await gm.evaluate(async (data) => {
-      const image = new Image();
-      image.src = "data:image/png;base64," + data;
-      await image.decode();
-      const size = image.width / 3;
-      return Array.from({ length: 9 }, (_, i) => {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 320;
-        const c = canvas.getContext("2d");
-        c.beginPath();
-        c.arc(160, 160, 158, 0, Math.PI * 2);
-        c.clip();
-        c.drawImage(image, (i % 3) * size, Math.floor(i / 3) * size, size, size, 0, 0, 320, 320);
-        return canvas.toDataURL().split(",")[1];
-      });
-    }, atlas);
+    const portraits = await readPortraits(gm, castImage);
 
     for (const [j, data] of portraits.entries()) m.assets[j] = await upload("cast-" + j, data);
     for (const icon of ["ticket", "tool", "live", "safe"]) m.assets[icon] = await art(icon, { icon });

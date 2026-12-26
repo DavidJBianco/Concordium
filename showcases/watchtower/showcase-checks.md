@@ -1,6 +1,6 @@
 # B.7.2 · Scene and inventory checks, advancement research
 
-[Build record](showcase-build.md) · [Architecture](README.md) · [Roadmap](../roadmap.md#system-adapters)
+[Adventure brief](brief.md) · [Architecture](../../docs/system-adapters/README.md) · [Roadmap](../../docs/roadmap.md#system-adapters)
 
 The preparation run exposed two inspection gaps. The fixes below use existing tools. The advancement section is research only. No player-side component, workflow engine, automatic casting or new advancement behavior was added.
 
@@ -12,7 +12,7 @@ The preparation run exposed two inspection gaps. The fixes below use existing to
 | Shared module | [Adapter reads](../../module/adapters.ts) can return partial data with `extensionIssues`. Each issue identifies the adapter, scope, exact subject, field, optional zero-based index, code and recovery guidance. A failed extension keeps the core record. | Only report static field labels, enumerated issue codes and fixed guidance. Never use raw exceptions or values as diagnostics. D&D isolates failures per activity. A whole-reader failure still omits that reader’s fields. |
 | Foundry core and companion | [Readiness input](../../shared/session.ts) accepts up to 80 optional directed expectations. The [GM module](../../module/scene-paths.ts) checks the actual viewed scene, level and token identities, then uses native token origins and `checkCollision`. The companion rejects missing prediction results. | This works without a game adapter. The module never switches the scene, moves a token or changes selection. Existing structural checks work on other scenes. |
 
-Use the [worked example](../usage.md#check-sight-and-movement) with a roster to check ownership and control separately. For each exact token pair, `visibility` checks a hidden target, unrestricted scene vision and observer sight, then tests a direct sight segment when applicable. A reserve expected to be GM-only should also have `targetHidden: true`. An opaque wall can hide an otherwise public token. For geometry alone, `sight` and `movement` also accept canvas points. A clear ray cannot establish light, vision range, facing, detection modes, shared vision or a legal route. Each mismatch and unknown is a finding. A missing token, different level, unviewed scene or unavailable collision API cannot pass by omission. Keep `playerViewVerified: false`. An independent player remains a test oracle.
+Use the [worked example](../../docs/usage.md#check-sight-and-movement) with a roster to check ownership and control separately. For each exact token pair, `visibility` checks a hidden target, unrestricted scene vision and observer sight, then tests a direct sight segment when applicable. A reserve expected to be GM-only should also have `targetHidden: true`. An opaque wall can hide an otherwise public token. For geometry alone, `sight` and `movement` also accept canvas points. A clear ray cannot establish light, vision range, facing, detection modes, shared vision or a legal route. Each mismatch and unknown is a finding. A missing token, different level, unviewed scene or unavailable collision API cannot pass by omission. Keep `playerViewVerified: false`. An independent player remains a test oracle.
 
 ## What advancement does today
 
@@ -27,7 +27,7 @@ Use the [worked example](../usage.md#check-sight-and-movement) with a roster to 
 
 ## Proposed reusable review template
 
-The [B.8 design and reuse assessment](reviewed-workflows.md) and [templates](review-template.md) develop this initial proposal. The shared guide is available. The [B.8.4 pilot](character-review.md) implements the read-only character checks. The [B.8.6 release comparison](native-advancement.md) supports retaining native prompts.
+The [B.8 design and reuse assessment](../../docs/system-adapters/reviewed-workflows.md) and [templates](../../docs/system-adapters/review-template.md) develop this initial proposal. The shared guide is available. The [B.8.4 pilot](../../agents/system-adapters/character-review.md) implements the read-only character checks. The [B.8.6 release comparison](../../agents/system-adapters/native-advancement.md) supports retaining native prompts.
 
 Document the pattern now. Extract a small shared helper only after a second workflow demonstrates the same requirements. [Document previews](../../module/update-preview.ts) already implement much of the lifecycle. [System operations](../../shared/systems.ts) already have eligibility, revisions, progress and pending decisions. A document edit can have a reversible field diff. Native advancement can have new choices, embedded documents and side effects. They should share safeguards without promising identical undo or atomicity.
 

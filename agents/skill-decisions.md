@@ -1,9 +1,10 @@
 # Concordium skill decisions
 
-**Design record for the five built-in guides and planned tool support.** This captures the final choices from the GM interview. The [gap analysis](skill-gaps.md) distinguishes existing capabilities from work still needed. The [README](../README.md) describes the running software.
+This record explains the decisions behind six core guides. Five cover specific tasks. Review applies across them. The [usage guide](../docs/usage.md#built-in-foundry-guides) lists the current bundle, including three system supplements. The [gap analysis](skill-gaps.md) records the original baseline. See the [roadmap](../docs/roadmap.md) for open work.
 
 | Guide | Use it for |
 | --- | --- |
+| [Review](../skills/concordium-review/SKILL.md) | Planning, reviewing and verifying related changes, including interrupted work |
 | [Setup](#setup) | Starting a Foundry world or adopting one, with or without existing campaign material |
 | [Content Management](#content-management) | Imports, documents, permissions, tokens, journals and [at-a-glance presentation](#presentation-during-play) |
 | [Maps, Media & Handouts](#maps-media-and-handouts) | Maps, scene setup, images, handouts, playlists and reveals |

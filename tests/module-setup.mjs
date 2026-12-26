@@ -57,6 +57,9 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
   assert.match(setup, /Connect when I open this world/);
   assert.match(setup, /Keep trying to connect/);
   assert.match(setup, /Module Management/);
+  assert.ok(setup.includes("https://github.com/DavidJBianco/Concordium/releases"));
+  assert.match(setup, /module\.json[\s\S]*Manifest URL/);
+  assert.doesNotMatch(setup, /concordium\.zip|npm run|Data\/modules/);
   assert.doesNotMatch(active.innerHTML + setup, /\b(?:Mac|macOS|Windows|Linux|Finder|Xcode|plug)\b|Token Controls/i);
   assert.equal(active.querySelector("a").href, guide);
 });

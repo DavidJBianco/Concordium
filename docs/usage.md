@@ -1,12 +1,12 @@
 # Concordium usage guide
 
-[Overview](../README.md) · [Installer quick start](quick-start.md) · [Connection troubleshooting](#troubleshoot-the-connection)
+[Overview](../README.md) · [Quick Start](quick-start.md) · [CLI reference](cli.md) · [Connection troubleshooting](#troubleshoot-the-connection)
 
 Use the examples as prompts for your AI client. Start in a test world with a current backup. For a first check, ask which world, GM and system are connected and request a read-only inspection. Confirm the world and intended audience before allowing changes.
 
 | What do you want to do? | Start here |
 | --- | --- |
-| Connect | [Mac installer](#install-from-a-private-mac-build) · [Source checkout](#development-checkout) · [AI apps](#first-launch) · [Pair the GM tab](#4-connect-the-gm-tab) · [Server controls](#manage-the-local-server) |
+| Connect | [Quick Start](quick-start.md) · [AI apps](#ai-apps) · [Pair the GM tab](#connect-the-gm-tab) · [Server controls](#manage-the-local-server) |
 | Learn what works in your world | [Game systems](#game-systems-and-switching-worlds) · [CoC7](#call-of-cthulhu-7th-edition) · [Dungeon Crawler Carl](#dungeon-crawler-carl) · [Built-in guides](#built-in-foundry-guides) |
 | Prepare an adventure | [Journals](#journal-pages) · [D&D characters](#build-a-dd-5e-character) · [Scenes](#prepare-a-scene-and-run-an-encounter) · [Lighting](#light-a-multi-level-scene) · [Roll tables](#prepare-and-draw-a-weighted-roll-table) |
 | Check the players’ experience | [Roster and sight lines](#check-a-scene-or-roster) · [Handouts](#show-a-handout-to-selected-players) · [Scene transitions](#duplicate-or-cue-a-scene) |
@@ -14,78 +14,36 @@ Use the examples as prompts for your AI client. Start in a test world with a cur
 | Organize campaign files | [Campaign folders](#manage-campaign-files) · [Named targets](#named-targets) · [Media](#stage-art-handouts-and-maps) · [S3](#use-s3-for-a-campaign) · [Link repairs](#move-assets-and-repair-links) · [Backups](#back-up-and-restore) |
 | Update or reconnect | [Bridge updates](#bridge-updates) · [Connection problems](#troubleshoot-the-connection) |
 
-## Quickstart
+## Using the companion
 
-If you have the Mac installer and Foundry module ZIP, follow the [Concordium Quick Start](quick-start.md) to connect your chat app, pair your GM tab, and try a few sample prompts.
+For installation, client setup and your first connection, follow the [Quick Start](quick-start.md). If you already use Concordium, see [Bridge updates](#bridge-updates) before replacing either component.
 
-Choose the instructions for the files you have. If you used an earlier installation, [recover your private backups](recover-backups.md) before removing it. Quit the previous companion from the menu bar to free port 8765.
+The Mac app includes the server and its runtime. For command-line administration, see the [CLI reference](cli.md).
 
-### Install from a private Mac build
+### Companion settings
 
-Use the DMG and `concordium.zip` supplied together. The app targets Apple Silicon and macOS 15 or later. It includes Node.js, the local server, six core guides and supplements for D&D 5e, CoC7 and Dungeon Crawler Carl. You still need an AI client and access to a Foundry v14 world.
+**General Settings** opens on first launch. Choose **System Default**, **Light** or **Dark** under **Appearance**. Turn on **Start with the window closed** to launch in the background. Click the menu bar anvil and choose **Show Concordium** to reopen the window. You can also [change the campaign folder](#change-the-campaign-folder).
 
-1. Open the DMG, drag **Concordium** to **Applications**, then eject the disk image. Open the copy in Applications. This build has no Developer ID signature or notarization. If macOS blocks the first launch, verify the source and follow [Apple's guidance](https://support.apple.com/en-us/102445) only if you trust the download.
-2. With the world closed, [install the matching ZIP](#2-install-the-module-where-foundry-runs) on the Foundry host. Use the ZIP beside the DMG. This private build requires file access to the host.
-3. Continue with [General Settings and AI Apps](#first-launch), then [connect the GM tab](#4-connect-the-gm-tab). Skip the checkout commands below.
+**Help & Troubleshooting** shows the server log and connection fixes. Expand **Technical details** for the CLI, guides, profile, protocol and connections. **About Concordium** shows version, compatibility, copyright and the MIT license.
 
-**Upgrading the installed app.** Finish pending edits, quit Concordium and replace it in the same location. Update the module with the new matching ZIP. The private profile stays in `~/Library/Application Support/Concordium/installed`. Reopen the app and check the world and versions before editing. If you move the app, configure your AI clients again and pair the browser at the new location.
+### AI apps
 
-**Moving from a checkout.** The app starts with separate preferences and credentials. Note your campaign folder before quitting the development companion. If you use a custom folder, stop the installed server, choose that folder in General Settings and start the server again. Reconfigure each AI client and pair once with the installed module. Reconnect any storage accounts. Keep the old profile and backups until you verify the new setup. Both copies can use the same campaign files, so avoid editing from both at once.
+Follow the [Quick Start](quick-start.md#step-2-connect-your-chat-app) to connect a client. **Needs updating** means the saved registration differs from the settings shown. **Configure** replaces the complete Concordium entry for that client, even if it points to another checkout or profile. **Remove Configuration** removes only that entry. Neither action stops a running server.
 
-### Development checkout
+For manual setup, copy **File to edit** and **Settings** from **AI Apps**. Keep the absolute command and all arguments, including `--environment`. After manual edits, use the refresh button to check your settings.
 
-Building from source requires macOS, Node.js 24, npm and the Xcode command line tools. See [Contributing](../CONTRIBUTING.md) for the additional test tools and privacy checks.
+- [ChatGPT desktop and Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=app) share `~/.codex/config.toml` by default. Open the file shown in **AI Apps** in a text editor. Add the settings at the end or replace the existing `[mcp_servers.concordium]` section. Alternatively, use **Settings → MCP servers → Add server** in ChatGPT. Name it `concordium`, select STDIO and enter the command and individual arguments. Restart ChatGPT.
+- In Claude Desktop, use **Settings → Developer → Edit Config** to open `~/Library/Application Support/Claude/claude_desktop_config.json`. Paste the full settings into an empty file. Otherwise, add or update `concordium` under `mcpServers`, preserving the other entries. Quit and reopen Claude. [Local Code sessions](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app) can load this entry too.
 
-### 1. Build from the repository root
-
-```sh
-npm ci
-npm run package:module
-```
-
-### 2. Install the module where Foundry runs
-
-Unzip `concordium.zip` (from `dist/` for a checkout) into a folder named `concordium` under `Data/modules` in the [Foundry User Data Path](https://foundryvtt.com/article/user-data/). Check that `Data/modules/concordium/module.json` and `bridge.js` are side by side. For a hosted game, upload that folder using SFTP or the host’s file manager. For an existing installation, finish all writes and back up the module before replacing its files. See [Bridge updates](#bridge-updates).
-
-### 3. Start the companion and connect an AI client
-
-From your compatible checkout, run the following with the Xcode command line tools installed.
-
-```sh
-npm run companion
-```
-
-This builds and launches a development app. Use this command each time you launch it so the app receives the matching Node executable, CLI and profile. For a disposable profile, run `npm run companion -- --profile /absolute/path/to/test-profile`. The desktop app uses the same CLI as stdio. No installer is needed.
-
-### First launch
-
-The first launch opens **General Settings**. Turn on **Start with the window closed** to launch in the background next time. Click the Concordium icon and choose **Show Concordium** to reopen it. Choose **System Default**, **Light** or **Dark** under **Appearance**. System Default follows your computer’s appearance. Appearance and startup preferences save immediately for this copy and profile. Hover over or click any info icon for a tip.
-
-1. Look for **Server running** and **Waiting for Foundry**. The companion starts the server automatically by default. If you turned that off, choose **Start Server**. Keep the companion running while you use Concordium.
-2. In **General Settings**, review **Campaign folder**. The standard profile uses `~/Documents/Concordium/Campaigns`. To change it, stop the server first. **Choose Folder** switches folders immediately and leaves files in place. The **…** menu lets you show the folder, move campaigns or use the default folder. Close editors before moving. Restart the server after changing the folder.
-3. In **AI Apps**, choose ChatGPT or Claude Desktop and click **Configure**. Quit and reopen that AI app. Repeat for the other app if you use both. **Needs updating** means the saved registration differs from the settings shown. **Configure** replaces the complete Concordium entry with this copy’s settings, even if it points to another checkout or profile. **Remove Configuration** removes only that entry. Neither action stops a running server.
-
-   For manual setup, **File to edit**, **Settings** and **Test question** stay visible and copyable. Keep the absolute command and all arguments, including `--environment`. After manual edits, use the refresh button to check your settings.
-   - [ChatGPT desktop and Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=app) share `~/.codex/config.toml` by default. Open the file shown in **AI Apps** in a text editor. Add the settings at the end or replace the existing `[mcp_servers.concordium]` section. Alternatively, use **Settings → MCP servers → Add server** in ChatGPT. Name it `concordium`, select STDIO and enter the command and individual arguments. Restart ChatGPT.
-   - In Claude Desktop, use **Settings → Developer → Edit Config** to open `~/Library/Application Support/Claude/claude_desktop_config.json`. Paste the full settings into an empty file. Otherwise, add or update `concordium` under `mcpServers`, preserving the other entries. Quit and reopen Claude. [Local Code sessions](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app) can load this entry too.
-4. Open the world as GM with Concordium enabled. [Approve the pairing request](#4-connect-the-gm-tab) in the companion. If the world uses S3, open **Storage** to [connect your own key](#use-s3-for-a-campaign).
-5. Open **Help & Troubleshooting** for setup, updates and connection fixes. **Open Server Log** opens the log file for this profile once the companion has started the server. Expand **Technical details** for the CLI, skills, profile, protocol and connections. **About Concordium** shows version, compatibility, copyright and the MIT license.
-
-You can also configure the profile and client registrations from the command line. Open the companion afterwards to run the server.
-
-```sh
-node dist/server/cli.js settings
-node dist/server/cli.js client-config configure chatgpt
-node dist/server/cli.js client-config configure claude
-```
-
-Run only the line for each AI app you use. Replace `configure` with `status` to check the registration or `remove` to remove it. For a custom ChatGPT settings folder, launch Concordium with the same absolute `CODEX_HOME` as ChatGPT. The plain `client-config` command still prints the registration for manual setup.
+For scripted setup and custom profiles, see [client registration](cli.md#client-registration).
 
 Concordium checks the entire JSON or TOML file before saving. It leaves matching registrations alone. Before replacing an existing file it keeps a private copy under `client-backups` in the profile shown in **Help & Troubleshooting → Technical details**. Treat these backups as sensitive because they can contain other apps’ credentials. If the settings are invalid or change during the check, review the file and retry.
 
-The installed app configures the client with absolute paths to its bundled Node and CLI. The development client runs `node dist/server/cli.js stdio` with those arguments. **Open the companion first.** AI apps share the running server and its GM connection. Reserve stdout for MCP traffic and use the direct Node command in the client. The active paired GM tab supplies the Foundry site. Concordium creates a private [campaign workspace](#manage-campaign-files) on first startup. Every connected client can use its local files. S3 is optional.
+The installed app configures the client with absolute paths to its bundled Node and CLI. **Open the companion first.** AI apps share the running server and its GM connection. The active paired GM tab supplies the Foundry site. Concordium creates a private [campaign workspace](#manage-campaign-files) on first startup. Every connected client can use its local files. S3 is optional.
 
-### 4. Connect the GM tab
+<a name="4-connect-the-gm-tab"></a>
+
+### Connect the GM tab
 
 ~~~mermaid
 flowchart LR
@@ -94,11 +52,9 @@ flowchart LR
   GM <-->|Game connection| F["Foundry server"]
 ~~~
 
-Restart Foundry after installing the module. Open the world as GM and enable **Concordium** under **Settings → Module Management**. Allow local network access if prompted and keep the tab open. Load a scene to see the anvil at the bottom of the leftmost toolbar. Scroll down that column if needed. [Foundry module installation](https://foundryvtt.com/article/modules/)
+Follow [Step 4 of the Quick Start](quick-start.md#step-4-pair-your-gm-tab) to pair once per site, world, GM account and browser. Use HTTPS or a local loopback address. A paired browser reconnects automatically by default.
 
-**Pair once per site, world, GM and browser.** Open Concordium on the same computer and sign in as GM. Use HTTPS or a local loopback address. Allow local network access if the browser asks. The module contacts the companion automatically. A paired browser reconnects silently.
-
-For a new pairing, Foundry shows a six-digit code. The companion opens a request even if its window was closed. Verify the **site**, **world** and **GM** against the game tab before entering the code and choosing **Pair & Connect**. Never send the code to an AI app. The code expires after five minutes or one attempt. Decline unexpected requests. **Cancel** in Foundry and **Decline** in Concordium stop prompts for this tab session. Click the outlined anvil to try again.
+Decline unexpected requests. **Cancel** in Foundry and **Decline** in Concordium stop prompts for this tab session. To try again, open a scene and click the outlined anvil at the bottom of the leftmost toolbar. Scroll down that column if needed.
 
 **Multiple GMs** can use the same world at once. Each GM uses their own computer, companion and GM login. One local server accepts one GM tab at a time. All AI apps using that server act through the same GM session. Another profile, browser, site, world or user requires a new pairing.
 
@@ -106,7 +62,7 @@ For a new pairing, Foundry shows a six-digit code. The companion opens a request
 
 The browser and server use SRP-6a to prove both sides know the code, then a derived secret for future sessions. Commands and replies are encrypted and authenticated. The world stores permissions, browser identifiers, last connection times and library settings. Protect your browser profile and private server directory. Pairing trusts Foundry, other code running on its site, full GMs and the local account. It cannot protect against a compromised GM session. Revoking access leaves local files and independent S3 keys intact. Revoke those keys with the storage provider separately.
 
-For CLI use, inspect `status` for `bridge.pending` and `bridge.paired`. Supply a JSON object with the pending `id` and six-digit string `code` to `pair` via standard input, or only the saved `id` to `forget`. Keep codes out of arguments and shell history. Check `status` again for the authenticated connection. These controls are unavailable to MCP tools.
+For automated pairing, see [server and pairing commands](cli.md#server-and-pairing).
 
 | Anvil | Status | Click to |
 | --- | --- | --- |
@@ -118,7 +74,7 @@ Under **Settings → Game Settings → Concordium**, each GM can change **Connec
 
 **When Foundry restarts**, leave the companion and AI app open. Local help and campaign files stay available. Game requests report **Foundry disconnected** until the GM signs back in or the game connection recovers. The anvil turns green again automatically for a paired GM with auto-connect enabled. A reload opens a fresh bridge connection. A brief game outage can recover on the existing connection. If a request was interrupted, check what was saved before retrying and preview any pending document changes or asset repairs again.
 
-Connection settings are GM-only. Open **Settings → Game Settings → Concordium** to revisit the [setup guide](../module/setup.html) included in the ZIP. Check the world and system in the companion and confirm them in a new MCP session before editing.
+Connection settings are GM-only. Open **Settings → Game Settings → Concordium** to open the module’s [Setup and connection help](../module/setup.html). Check the world and system in the companion and confirm them in a new MCP session before editing.
 
 The companion displays two separate indicators in every tab and in the Concordium menu. **Server running** means the local server is available. **Foundry connected** means the GM tab has connected and passed the compatibility checks. Confirm the world and game system shown alongside it. If the server is running but Foundry is disconnected, check the anvil in the GM tab. Local campaign files remain available while Foundry is disconnected.
 
@@ -136,20 +92,13 @@ In **AI Apps**, click the copy icon beside **Test question** and paste the quest
 
 After upgrading from a version with a background server, stop that server once and choose **Start Server** in the updated companion. Saved profiles and AI registrations still work. The former idle timeout has no effect.
 
-Use `status` to check the profile, campaign root, connections and operation count. Use `stop` to stop the current server from the matching checkout and profile.
-
-```sh
-node dist/server/cli.js status
-node dist/server/cli.js stop
-```
-
-Only one environment can run per user. Quit the old companion before switching to a different checkout or profile. Clients cannot join, replace or stop a different environment. `npm start` launches the companion. The standalone `serve` command has been retired.
+Only one environment can run per user. Quit the old companion before switching copies or profiles. See [server controls in the CLI](cli.md#server-and-pairing).
 
 ### Game systems and switching worlds
 
 Open one world and connect its GM tab. Concordium selects the bundled adapter from Foundry’s exact system ID and version. There is no system picker. In **Help & Troubleshooting**, check the system version and adapter status. With core-only support you can still work with journals, scenes, ordinary dice and basic actor or roster data.
 
-This build targets **Foundry 14 only**. The D&D 5e adapter requires 14.367 or later in that generation. The [local test record](system-adapters/hardening.md) covers 14.371. Check what is enabled in your world before using a tool.
+This build targets **Foundry 14 only**. The D&D 5e adapter requires 14.367 or later in that generation. The [local test record](../agents/system-adapters/hardening.md) covers 14.371. Check what is enabled in your world before using a tool.
 
 | D&D 5e release | What to expect |
 | --- | --- |
@@ -230,7 +179,7 @@ The server loads these files from the app bundle or its own development checkout
 
 ### Optional Streamable HTTP
 
-Off by default. Save a preference in the companion or with `configure --http` or `configure --no-http`. Start the server in the companion after saving. Configure `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <token>`. Read the token from the private file named by `tokenFile` in `status`. Each checkout and profile has a separate credential. If upgrading from a build that used `http.token`, update the client with the new credential. Keep it out of chat, URLs and version control. To rotate, stop the server, remove that credential file and start the server again with HTTP enabled. The Foundry module uses a separate WebSocket on the same loopback port in both modes.
+Use stdio for the default local connection. If your client needs HTTP, enable it in the companion and restart the server. See [HTTP settings and credentials](cli.md#profiles-and-settings). The Foundry module uses a separate WebSocket in either mode.
 
 ## Journal pages
 
@@ -327,7 +276,7 @@ For a locked gate and a separate window, ask “Let the lookout see through both
 
 ## Run a combat round
 
-Module 0.7.0 and the matching server add native combat controls. Check `describe_capabilities` for `native_play`. The combat guide prefers native activities and keeps manual rolls available for unsupported steps.
+Check `describe_capabilities` for `native_play` before using native combat controls. The combat guide prefers native activities and keeps manual rolls available for unsupported steps.
 
 **Choose the creature.** Ask “What spell slots does Mara have left?” Pass `{"name":"Mara"}` to `inspect_actor` for a unique world actor, even off the map. If names repeat, use `find_documents` and pass the chosen `subjectUuid`. For a specific creature on the map, pass its Token UUID so you see its own items, HP, effects and slots. Linked copies share actor state.
 
@@ -373,25 +322,21 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 
 ## Bridge updates
 
-The companion, server and module share a product version and build number. For example, **About Concordium** and the module's **Setup and connection help** show `0.8.0-dev` build 4. Foundry shows the same build as `0.8.0.4`. The last number orders updates even when a prerelease label changes.
+Use the companion and Foundry module from the **same release**. Check the product version and build number in **About Concordium** and the module’s **Setup and connection help**. Foundry displays a four-part module version whose last number is the build number.
 
-This checkout uses **bridge protocol 5**. Install the module and companion from the same build. Older development builds can show the same module version with an earlier protocol. Keep the two sets of packages separate. A protocol mismatch prevents a live connection. A mismatched system package leaves the core available. Rebuild and restart both sides if the adapter is missing after an update. The development checkout has its own registration. You can select the same campaign folder as before. Avoid simultaneous writes from two checkouts.
+1. Finish pending changes, back up the world and warn players before returning to Foundry Setup. This signs everyone out. If someone else manages the server, coordinate the update with them.
+2. Quit Concordium from the menu bar. Follow the [Quick Start](quick-start.md) for the matching release files. Replace the app in the same location to keep your AI client registrations. For a stable module update, use **Setup → Add-on Modules → Update** for Concordium and check the version before resuming play.
+3. Reopen the companion and sign back into the world. Compare the version in **Manage Modules** with **Module** under **Help & Troubleshooting → Technical details**. Ask your AI client to call `describe_capabilities` and confirm the world, system and `moduleVersion` before editing.
 
-### Update a development installation
+**If the versions disagree**, reload the GM tab without cached files. If Foundry still shows the previous version, check with the host. A bridge protocol mismatch prevents a live connection. If only the game system adapter is unavailable, [check system compatibility](#game-systems-and-switching-worlds). Inspect any interrupted writes before retrying.
 
-1. Run `npm run package:module` in the same checkout as the companion. Back up the installed module folder. Replacing the world module with one built by a different checkout requires a fresh pairing for each GM.
-2. Finish pending writes and tell players before restarting. In Foundry, choose **Settings → Return to Setup**. This signs everyone out. Have administrator access ready to launch the world again.
-3. With the world closed, use the host’s file manager to replace the contents of `Data/modules/concordium` with the contents of `dist/concordium.zip`. Check that `module.json` sits directly in that folder. If you already verified the upload, skip this step.
-4. In **Setup → Game Worlds**, launch the same world and sign back in as GM. If the local server or bundled skills changed, stop the local server, quit the old companion and run `npm run companion` from the same checkout. Reconnect your AI app.
-5. Verify the version in **Settings → Module Management** and compare it with **Module** under **Help & Troubleshooting → Technical details** in the connected companion. Both should match the version in the uploaded `module.json`. Ask your client to call `describe_capabilities` and confirm the world, system and `moduleVersion` before editing. Coordinated builds also report the running module's `productVersion` and `buildNumber`.
+### Moving from a checkout
 
-**If the versions disagree**, check the host and the module folder first. Module Management shows the version Foundry loaded. The companion reports the code running in the connected GM tab. Uploading the files alone can leave both showing earlier versions. If Module Management still shows an old version after relaunch, restart Foundry through the host’s controls and open the world again. If only the GM tab is stale, reload it without using cached files.
-
-**If compatibility checks fail**, follow the companion’s update guidance. Replace older modules such as 0.2.1 that predate the protocol check. An older GM module may show only a generic warning. Inspect the world before retrying any unconfirmed write. Concordium does not replace files automatically. Keep development builds separate from registry installations.
+[Recover any earlier backups](recover-backups.md) before removing an old installation. Note the campaign folder, then quit the development companion. The installed app uses separate preferences and credentials. Select your [campaign folder](#change-the-campaign-folder), configure each AI client, pair the browser and reconnect storage accounts. Keep the old profile until you verify the new setup. Avoid editing the same campaign from both copies.
 
 ## Troubleshoot the connection
 
-Run `node dist/server/cli.js status` with the same `--profile` as the client. It reports the profile path even if the server is stopped. Check `server.log` there for background startup errors. For a stale registration, run `client-config` again in the intended checkout. For HTTP, check `--http` and the current profile’s credential. Restart the server in the companion after editing settings, then reconnect the client and GM tab. After source changes, rebuild and restart, then reinstall the module if its files changed.
+Check **Server running** and **Foundry connected** separately. In **AI Apps**, check the registration for your client. If it needs updating, click **Configure**, then quit and reopen the client. For startup errors, use **Help & Troubleshooting → Open Server Log**. For HTTP, check the [HTTP setting and profile credential](#optional-streamable-http).
 
 If the client lists tools but reports a disconnected GM, check the anvil in Foundry. Click it if it’s outlined without a ring. Each local server accepts one GM tab at a time. If the connection fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors.
 
@@ -420,7 +365,7 @@ Each prediction reports `match`, `mismatch` or `unknown`. Check findings for unr
 
 ## Manage the asset library
 
-Connect the GM module from this checkout and check `describe_capabilities` for the expected world, `assetProtocol: 1` and `assetInventory: true`. If the bridge needs an update, follow [Bridge updates](#bridge-updates). Call `asset_library` with `{"operation":"capabilities"}` to see the provider, managed root and limits. The default Foundry File Browser uses `campaign-assets-<world-id>/` in Foundry Data. You can leave the local workspace empty. No cloud account or sync is required.
+Connect your GM tab and check `describe_capabilities` for the expected world, `assetProtocol: 1` and `assetInventory: true`. If the bridge needs an update, follow [Bridge updates](#bridge-updates). Call `asset_library` with `{"operation":"capabilities"}` to see the provider, managed root and limits. The default Foundry File Browser uses `campaign-assets-<world-id>/` in Foundry Data. You can leave the local workspace empty. No cloud account or sync is required.
 
 ### Upload a scene background
 
@@ -506,37 +451,9 @@ For instructions and your copyable Foundry origin, open **Help & Troubleshooting
 
 The companion uses `storage test CAMPAIGN` for saved connections. For new connections it runs `storage test-bucket` to test and `storage connect-bucket` to verify and save, each with a JSON object on standard input containing `campaign`, `bucket`, `region`, `accessKeyId`, `secretAccessKey` and a Boolean `publicUploads`. Include `endpoint` for a custom service and supply `prefix`, `publicBaseUrl` and `forcePathStyle` when needed. Use the signing region for `region`. Keep credentials out of command arguments and shell history. No administrative key or API token is needed.
 
-#### Manual configuration
-
-Run `node dist/server/cli.js setup` and add a top-level `storage` entry to the printed `config.json`. Preserve `campaignRoot` and `targets`. Keep this file owner-only (0600) outside the workspace. For example, the following entry uses DigitalOcean Spaces.
-
-```json
-{
-  "storage": {
-    "Harbor": {
-      "provider": "s3",
-      "region": "us-east-1",
-      "endpoint": "https://nyc3.digitaloceanspaces.com",
-      "bucket": "example-harbor",
-      "objectPublicRead": true,
-      "accessKeyId": "BUCKET_SCOPED_ID",
-      "secretAccessKey": "BUCKET_SCOPED_SECRET"
-    }
-  }
-}
-```
-
-For Spaces, the endpoint selects the datacenter. The [JavaScript SDK](https://docs.digitalocean.com/products/spaces/how-to/use-aws-sdks/) uses `us-east-1` for signing in this example. For AWS, use the service address shown in Campaign Storage or omit `endpoint` for the matching regional default. Use a scoped read policy only for assets intended to be public. Prefer one bucket per campaign. A shared bucket requires disjoint `prefix` values. Optional `publicBaseUrl` is the bucket URL before that prefix. Strongly restrict each application's credentials to its required bucket or prefix. Deny anonymous listing and writing. **Anyone who knows or guesses an asset URL can read it**, even when its Foundry document is GM-only. Keep confidential files and backups elsewhere.
-
-Every startup loads the profile’s storage configuration alongside its campaign workspace. Restart after config changes. Specify `campaign` on calls when using multiple libraries. Direct S3 requires a paired GM and the matching world library. If the picker can access the same location, both see current objects on the next listing. There is no resync step.
-
-The [built-in storage guide](#built-in-foundry-guides) covers provisioning, checking access and rotating keys with the native CLI. Run `node dist/server/cli.js storage check Harbor` to audit a configured library. Neither cloud CLI is required.
-
 With the GM connected, `asset_library` checks whether Foundry’s File Browser can list the configured S3 bucket and prefix. `pickerAccess` reports `readable` for a successful listing, `unavailable` for a failed listing, or `unverified` without a compatible GM connection. This checks browsing only. The paired server can use its own matching S3 key even if Foundry’s picker cannot browse that bucket.
 
-The read-only audit compares anonymous listing, a sample asset read and optional versioning expectations. Review `differences` and `unverified` separately. Set an explicit read expectation when the bucket’s policy differs from the audit default of anonymous reads. Set `expectedPublicRead` or `expectedVersioning` in the campaign storage settings to customize the audit. The audit tests the configured delivery URL and reports a separate origin read when using a custom hostname. Results cover only the tested requests and sample object.
-
-Only with approval to test writes, run `node dist/server/cli.js storage check-write Harbor`. This also attempts an unsigned, create-only PUT of a unique empty object at the bucket endpoint. If accepted, it checks the object's identity before conditional cleanup. Check `writeProbe.cleanup` for any object requiring inspection. A versioned bucket may retain the probe version. The default `check` never attempts a write.
+For advanced configuration, provisioning and access audits, see [CLI storage commands](cli.md#storage).
 
 ### Move assets and repair links
 
@@ -569,7 +486,7 @@ Concordium rechecks the source inventory after capture. It reads FilePicker file
 
 A complete library can still leave references uncovered. Inspect `dependencies.findings` in the result or verified manifest. Each finding includes a document UUID, field, path and reason. `external` identifies a file outside the library, `not_archived` identifies a missing or omitted managed file, and `pattern` flags a wildcard. External files are never fetched by this scan. Pass `packs` to include specific compendiums. Check `unchecked`, `errors` and `truncated` for partial coverage. Standalone S3 backups report `unavailable` when the GM cannot be scanned. Computed paths and unrecognized markup may be missed. Keep the ZIP private because its manifest can include GM-only filenames.
 
-The server stores ZIPs in `backups/<campaign>/` inside the private profile it prints on startup. Keep an off-machine copy. To reimport an archive, place the trusted ZIP in the matching campaign backup directory and verify it. See [recovery from an earlier installation](recover-backups.md).
+The server stores ZIPs in `backups/<campaign>/` inside the private profile shown in **Help & Troubleshooting → Technical details**. Keep an off-machine copy. To reimport an archive, place the trusted ZIP in the matching campaign backup directory and verify it. See [recovery from an earlier installation](recover-backups.md).
 
 Preview `restore_assets` with `{"archive":"<filename>.zip","directory":"s01"}`. Use `file` for one file, or omit both selectors for the complete library. Set `destination` to restore beneath another folder. Use `scope:"workspace"` separately for local files. After review, repeat with the returned `review`. Missing files are restored, identical files reused and different files recovered under a hash-suffixed name. Extra files stay in place. Review link repairs separately.
 
@@ -577,13 +494,7 @@ Preview `restore_assets` with `{"archive":"<filename>.zip","directory":"s01"}`. 
 
 ## Stage art, handouts and maps
 
-Preview the media inventory from the repository root with the GM tab connected. The helper uses stdio. Pass `--target harbor-live` to select a configured target and the same `--profile` if you chose a custom profile. Create the destination in the world's campaign asset root first. Supply the world ID from `describe_capabilities`.
-
-```sh
-node scripts/stage-media.mjs --world my-world --directory props seal.png "Inn at Night.mp3"
-```
-
-Add `--upload` to stage missing files. The helper prints their Foundry paths, reuses files previously staged by content in that directory, and flags unsupported files or files above 16 MiB. Inspect the destination after an interrupted upload. For media already on the host, use its path from `browse_assets`.
+Use the [asset library](#manage-the-asset-library) to stage approved media, or preview multiple files with the [command-line helper](cli.md#stage-media). For files already on the host, use the path returned by `browse_assets`.
 
 - Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery guide](#built-in-foundry-guides) covers temporary reveals, persistent references, and private messages.
 - Preview an actor update to `prototypeToken.texture.src` for future tokens or a token update to `texture.src` for that placement. Set the actor's portrait separately with `img`.
@@ -591,50 +502,23 @@ Add `--upload` to stage missing files. The helper prints their Foundry paths, re
 
 ## Manage campaign files
 
-The default campaign folder on macOS is `~/Documents/Concordium/Campaigns/`. Keep work in progress and campaigns already in play together there. The Git checkout stays separate. You can leave this folder empty if you only use Foundry.
+The default campaign folder on macOS is `~/Documents/Concordium/Campaigns/`. Keep work in progress and campaigns already in play together there. You can leave this folder empty if you only use Foundry.
 
-Each checkout keeps its own settings under `~/Library/Application Support/Concordium/development/`. A fresh checkout and the planned installed app use the same default campaign location, so they can access the same files. The choice of folder is saved per profile. A checkout’s folder selection never changes another profile’s settings. Existing selections are preserved on upgrade.
+The installed app keeps its settings in `~/Library/Application Support/Concordium/installed`. Development checkouts have separate profiles. They can still share the same campaign files. Changing the folder in one profile leaves other profiles’ settings alone.
 
-Run `node dist/server/cli.js workspace show` to inspect the configured and default paths. To keep software tests away from your regular games, set a custom folder before the first server startup. The following command creates the folder if needed.
-
-```sh
-node dist/server/cli.js setup --root "$HOME/Concordium Test Campaigns"
-```
+Use [a separate profile](cli.md#profiles-and-settings) for tests that should stay out of your regular campaign folder.
 
 ### Change the campaign folder
 
-Close clients that might reconnect, then stop the server with `node dist/server/cli.js stop`. Choose one of the following commands and reconnect afterwards. Your registration, credentials, targets, logs and private backups stay with the profile.
+In the companion, stop the server and open **General Settings → Campaign folder**. Use **Choose Folder** to switch collections in place or the **…** menu to move files or restore the default folder. Restart the server and reconnect your clients.
 
-| Goal | Command |
-|---|---|
-| Use an existing collection in place | `node dist/server/cli.js workspace use "$HOME/Documents/Concordium/Campaigns"` |
-| Move the current collection to a new folder | `node dist/server/cli.js workspace move "/Volumes/Games/Campaigns"` |
-| Switch back to the profile default | `node dist/server/cli.js workspace reset` |
-
-`use` and `reset` leave the original files in place. Each connected client can access the selected folder, so choose a directory dedicated to campaigns. If a drive becomes unavailable, reconnect it or use `workspace use` to switch to another collection.
+Switching folders leaves the old files in place. Your registration, credentials, targets, logs and backups stay with the profile. Every connected client can access the selected folder, so choose a directory dedicated to campaigns. See [campaign folder commands](cli.md#campaign-folders) for scripted changes.
 
 Before a move, back up the collection and pause other edits and sync. The parent folder must exist and the destination must be new. Concordium checks the file list, empty directories and SHA-256 hashes before switching the configuration and removing verified originals. Links and special files block the move. If copying or verification fails, the original stays selected. Inspect any partial destination before retrying.
 
-Older `--workspace` registrations keep working. Old `--storage-only` registrations stop with a migration message. Review the folder first, then regenerate the registration with `client-config`. Use an empty campaign folder if you want to keep existing local files separate.
-
-For a disposable environment, pass the same `--profile /absolute/private/path` to the companion, setup, client-config, status, stop and any storage commands. A custom profile has its own settings, backups and logs. Its default campaign folder is a sibling named `<profile>-campaigns`, so disposable tests stay out of Documents. To reuse only an existing campaign folder, use `workspace use`. To reuse only a storage connection, copy the selected `storage` entry into this profile’s private config. Keep the profile directory owner-only (0700), config and credentials owner-only (0600), and campaign files outside the profile.
-
 ### Named targets
 
-Named targets are optional. For a live world, add a target to the config, preserving your actual campaign root and any storage settings.
-
-```json
-{
-  "campaignRoot": "/Users/gm/Documents/Concordium/Campaigns",
-  "targets": {
-    "harbor-live": {
-      "campaign": "Harbor",
-      "origin": "https://game.example.com",
-      "world": "harbor"
-    }
-  }
-}
-```
+A named target links a local campaign to a specific Foundry site and world. The default connection follows the active GM tab. To keep a live game and rehearsal separate, [configure a target for each](cli.md#named-targets) and verify the selected world before writing.
 
 **Select a local campaign.** A named endpoint identifies the configured campaign during MCP discovery. Its files stay unread until a tool requests them. When you authorize local campaign work, the AI should call `campaign_context` with the selected folder name. This reads the campaign’s root `AGENTS.md` if present and returns the available targets and layout defaults. On a switch, use the new campaign’s guidance. Your current instructions take precedence.
 
@@ -678,10 +562,7 @@ media staging script also checks the selected files and their resolved paths.
 
 **Stage selected files.** Inspect the destination with `asset_library` and use `upload_campaign_asset` for each approved file. Review conflicts before replacing anything. See [upload a scene background](#upload-a-scene-background).
 
-**Publish and rehearse.** Generate a separate registration with `node dist/server/cli.js client-config --target harbor-live`. Give each registration a distinct name in the client. Named stdio sessions share one server while keeping their campaign instructions and target checks separate. With optional HTTP enabled, use `http://127.0.0.1:8765/mcp/harbor-live` with the same environment’s bearer credential. Named endpoints
-verify the GM tab's server origin and world before dispatch. One GM tab can
-connect to each local server at a time. Disconnect it before connecting a different server or world. The default
-`/mcp` endpoint follows the active paired GM tab.
+**Publish and rehearse.** Disconnect the previous GM tab before connecting another world. Confirm the intended target with your AI client.
 Stage a selected image, then use its returned Foundry path to prepare a private
 journal or map. Verify the destination's effective permissions before writing,
 including inherited journal access. File placement and upload confer no

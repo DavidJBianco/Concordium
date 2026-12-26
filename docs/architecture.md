@@ -55,7 +55,7 @@ Inspect delivery, execution and the game result separately. A successful tool ca
 | `unknown` | Inspect the world before retrying. A timeout or disconnect may follow a committed change. |
 | `complete` | Check the result against the GM’s request, including recipients and the specific target. |
 
-On a world switch, the browser disposes of the previous adapter’s hooks and transient state. Refresh discovery and resolve references in the new world. The [switching tests](../tests/world-switching.mjs) and [live matrix](system-adapters/milestone-d.md) cover these boundaries.
+On a world switch, the browser disposes of the previous adapter’s hooks and transient state. Refresh discovery and resolve references in the new world. The [switching tests](../tests/world-switching.mjs) and [live matrix](../agents/system-adapters/milestone-d.md) cover these boundaries.
 
 ## Data and trust
 

@@ -1,29 +1,39 @@
-# Compatibility and operation contracts through B.5
+# Adapter compatibility and operation contracts
 
-This is the protocol 4 baseline. See [B.6](hardening.md) for subsequent policy, contracts and verification.
+This is the current developer reference. For players and GMs, see [game systems and switching worlds](../usage.md#game-systems-and-switching-worlds). For authors, see [create an adapter](create-an-adapter.md) and [session binding](README.md#session-and-activation).
 
-[Architecture](README.md) · [Roadmap](../roadmap.md#system-adapters) · [Original parity evidence](milestone-b.md)
+**Bridge protocol 5 · Adapter API 2 · Foundry 14.** Check the [bridge constant](../../shared/bridge-protocol.ts), [adapter types](../../shared/systems.ts) and [module manifest](../../module/module.json) when changing this contract. A bridge or environment mismatch prevents live operations. A missing adapter or a package fingerprint mismatch can leave core tools available. Offline advice remains available.
 
-**Review decision.** Keep automatic selection by exact system ID. Permit routine patch updates in reviewed families. Use the available operations in the current world to decide what Concordium can do. A verified build can still have unavailable features or an ineligible subject. No version override, auto-resolution or second playable adapter was added.
+## Supported builds
 
-## B.1 · Supported builds
+Both peers select by exact system ID. These versions qualify for a native adapter only if the local API checks and individual operation requirements also pass.
 
-The [module manifest](../../module/module.json) limits installation to Foundry 14. The [D&D5e policy](../../systems/dnd5e/compatibility.ts) requires a numeric Foundry 14 build of at least 367. This common floor comes from the [official system listing](https://foundryvtt.com/packages/dnd5e) and the 6.x manifests reviewed. The older 5.3.3 manifest also permits 13. That generation is outside Concordium's scope.
+| System ID | Reviewed versions | Provisional inspection |
+| --- | --- | --- |
+| [`dnd5e`](../../systems/dnd5e/compatibility.ts) | Foundry 14.367 or later in v14 with stable 6.0.x or 6.1.x. Stable 5.3.x has partial support. | Later stable 6.x minors |
+| [`CoC7`](../../systems/CoC7/contract.ts) | 8.18 and 9.2 | Other numeric 8.x and 9.x releases recognized by the contract |
+| [`dungeon-crawler-carl`](../../systems/dungeon-crawler-carl/contract.ts) | 2.0.0 | Other numeric 2.x.y releases |
 
-| Installed system on a qualifying Foundry 14 build | Decision after successful checks |
+Foundry 14.371 is the verified build for the [D&D combinations below](#dd-coverage), [CoC7 checks](../../agents/system-adapters/milestone-c.md) and [Carl procedures](../../agents/system-adapters/milestone-e.md). A verified pair can still have partial support. For example, D&D 5.3 withholds character review, setup and advancement, item activities and linked damage. Use the native sheet for those procedures. Unrecognized combinations, including Alien, rely on core operations when a GM tab can connect.
+
+## Compatibility policy
+
+Record Foundry build, system ID and version, adapter implementation and API version, bridge protocol, supported operation revisions and relevant settings independently. Editions, item provenance and optional rules may vary within one installation. Adapters own version parsing and disjoint ranges. Reject ambiguous mappings. Share readers and handlers across versions unless evidence calls for a variant. Do not assume all version strings follow semantic versioning.
+
+| State | Decision |
 | --- | --- |
-| Stable 6.0.x and 6.1.x | Compatible. Verified only for the exact pairs exercised below. |
-| Stable 5.3.x | Partial. Withhold character review, setup and advancement, activity use, attack details and the linked-damage hook. Keep unrelated capabilities. |
-| Other stable 6.x minors | Provisional. Allow adapter inspection. Suppress adapter writes, item overrides and hooks. Core operations remain available. |
-| Other major versions, older families, preview or malformed versions, unrecognized systems | Core only if the bridge can connect. |
-| Package fingerprint disagreement | Core only. Install matching builds. |
-| Protocol mismatch, wrong environment or no authenticated GM | No live work. Local help remains available. |
+| Verified | Exact combination exercised through MCP. Consult the [coverage table](#dd-coverage) for actions, settings and audiences exercised. This label covers the tested scenarios only. |
+| Compatible | Within a declared, reviewed range, with matching schemas and successful non-mutating probes. Mark the untested combination. Allow writes only within an expressly supported write range. |
+| Partial | Some verified or compatible operations remain. Disable failing ones with reasons, including missing content, settings, authority or native API. |
+| Provisional | An unfamiliar release in a known family. Permit adapter inspection and core work. Withhold adapter writes, overrides and lifecycle hooks. |
+| Core only | No bundled match, unknown incompatible release, required probe failure or unusable adapter. Keep verified core functions. Never guess by label or substitute another system. |
+| Offline or bridge mismatch | No live operations. Preserve local help and permitted local work, explain how to reconnect or update. |
 
-A compatible release is a policy decision for a reviewed family. It has less evidence than a verified pair. Foundry and the game system must also accept one another. A world’s 2014 or 2024 default and each document’s source rules are independent of the software version. The harness changes defaults only in its own disposable worlds.
+A prototype does not earn a verified label from source review. Start with narrow candidates from the [study](../../agents/system-adapters/study.md). On an upgrade, rerun the affected operation tests, including side effects, visibility and delayed outcomes. Never invoke a write as a compatibility probe.
 
-The later [character review pilot](character-review.md) has its own read probe for the 6.0 and 6.1 families. Its live evidence covers 6.1.2 only.
+## Runtime checks and limits
 
-## B.2 · Runtime checks and limits
+The [core policy](../../shared/core.ts) guards combat and status operations independently. An adapter can narrow those permissions. It cannot grant additional core access. Dependency checks, session identity and subject revisions must still hold after asynchronous checks. See [hardening](../../agents/system-adapters/hardening.md#runtime-contract) for the design rationale.
 
 The GM tab reports the system and Foundry versions in authenticated confirmation. The [module](../../module/adapters.ts) and [server](../../server/negotiation.ts) intersect locally bundled contracts, version restrictions and probe results. The server can narrow an offer. World-supplied code and schemas are never loaded. The browser recomputes its profile and checks before dispatch. Changes invalidate the session. Reconnect and fetch a fresh `worldContext` before continuing.
 
@@ -32,7 +42,9 @@ The GM tab reports the system and Foundry versions in authenticated confirmation
 - Activity checks include the actual owned item, activity, mode, ammunition, slot and exact scene tokens. Missing linked target support prevents attacks. Missing save support prevents the affected save activities. Sheet data can remain readable when a write is unavailable. Native dialogs and situational rulings still belong to the GM.
 - Independent saves have no authority over a linked card. A confirmed attack leaves damage, reactions, saves and effect decisions with the GM. Refreshing compatibility never attempts an action to see whether it works.
 
-## B.3 · Local evidence
+## D&D coverage
+
+The following results describe specific D&D operations originally tested under bridge protocol 4. [Hardening checks](../../agents/system-adapters/hardening.md#verification-and-stop-point) repeated the matrix under protocol 5. Consult the live operation list for later additions.
 
 Ran the [Broken Watchtower scenario](../../tests/live/watchtower.mjs) on Node 24 with Foundry **14.371**, module **0.8.0.1**, product **0.8.0-dev build 1** and protocol **4**. Used the locally installed 6.1.2 and checked official release packages for [5.3.3](https://github.com/foundryvtt/dnd5e/releases/tag/release-5.3.3), [6.0.6](https://github.com/foundryvtt/dnd5e/releases/tag/release-6.0.6) and [6.1.0](https://github.com/foundryvtt/dnd5e/releases/tag/release-6.1.0). Source inspection showed that method names alone cannot establish target semantics.
 
@@ -62,15 +74,15 @@ DND5E_EDITION=modern npm run test:live
 
 Run sequentially per system release. The harness starts its own loopback process on an ephemeral port. It copies local license material, the module and system into temporary storage, creates a blank test world and deletes the temporary profile after the test. It accepts no hosted world address. No live world, campaign folder or installed system needs to be edited.
 
-## B.4 · Tester report
+## Compatibility report
 
 Open **Help & Troubleshooting → Technical details → Compatibility report**. **Run compatibility checks** requests fresh read-only discovery from the paired GM tab. If the active profile has changed, reconnect. **Copy report** writes just the report to the clipboard. The same text is returned by MCP as `compatibilityReport` and by local status under `bridge.compatibilityReport`.
 
-The [formatter](../../server/compatibility.ts) uses build identifiers, protocol, numeric versions, a locally recognized system ID, an allowlisted rules label, the tested matrix, active operation names and check results. It excludes the world, origin, users, paths, context handles, credentials and game content. Never send the entire discovery or CLI response to a tester. No automatic submission.
+The [formatter](../../server/compatibility.ts) uses build identifiers, protocol, numeric versions, a locally recognized system ID, an allowlisted rules label, the tested matrix, active operation names, selected active module IDs and versions, and check results. It excludes the world, origin, users, paths, context handles, credentials and game content. Review the report before sharing it. Keep the full discovery and CLI responses private. Concordium submits nothing automatically.
 
-## B.5 · Contract used by clients
+## Contract used by clients
 
-Core retains subject and actor UUIDs, identity, inventory references and combat order. The adapter supplies `extensions.dnd5e` on actors, inventory rows, copied items, encounters and combatants. For example, read `inventory[0].extensions.dnd5e.activities`. If an interpretation fails, retain the core reference and report `extensionError`. The adapter owns the optional `give_actor_item.overrides` schema advertised as `adapter.itemOptions`. Both peers validate it.
+Core retains subject and actor UUIDs, identity, inventory references and combat order. For example, the D&D adapter supplies `extensions.dnd5e` on actors, inventory rows, copied items, encounters and combatants. Read `inventory[0].extensions.dnd5e.activities`. If an interpretation fails, retain the core reference and report `extensionError`. The adapter owns the optional `give_actor_item.overrides` schema advertised as `adapter.itemOptions`. Both peers validate it.
 
 A client can check a specific action without dispatching it. For example, after inspecting a sentry, use `query_system` with these arguments, substituting live identifiers and observed HP.
 
@@ -84,9 +96,9 @@ A client can check a specific action without dispatching it. For example, after 
 }
 ```
 
-The subject check returns `result.eligible` and a reason on rejection. A malformed or unsupported request is an error. A successful eligibility query confirms only that the query ran. The check reserves nothing. To perform an authorized write, use the named action or `invoke_system` without the eligibility flag. The module rechecks the subject before invoking the handler.
+Check `result.eligible` and `result.status`. Only `eligible` permits considering a subsequent action. For `ineligible`, read the reason. For `unknown`, inspect the subject. For `requires_decision`, consult the named decision maker before checking again. A malformed or unsupported request is an error. A successful eligibility query confirms only that the query ran. The check reserves nothing. To perform an authorized write, use the named action or `invoke_system` without the eligibility flag. The module rechecks the subject before invoking the handler.
 
-System replies distinguish `delivery` from `execution.status` and the game-specific `result`. Discovery’s output schema describes that inner result. `execution.completedSteps` and `remainingSteps` separate evidence from work left to do. Delivery can be confirmed even when the native outcome is unknown.
+System replies distinguish `delivery` from `execution.status` and the game-specific `result`. Discovery’s output schema describes that inner result. `execution.completedSteps` and `execution.remainingSteps` separate evidence from work left to do. When present, `execution.pendingSteps` identifies each decision maker, source UUID and instruction. Delivery can be confirmed even when the native outcome is unknown.
 
 | Execution status | Meaning for the GM |
 | --- | --- |
@@ -96,14 +108,4 @@ System replies distinguish `delivery` from `execution.status` and the game-speci
 | `partial` | Usage is known but a follow-up was skipped or unconfirmed. Check the existing card. |
 | `unknown` | A material result is uncertain. Inspect chat, resources and recipients. Never infer that no action occurred. |
 
-No automatic retry or continuation engine was added. Treat `retrySafe` only as evidence about side effects. It confers no authority. Core tools retain their existing reply shapes.
-
-## Build and regression checks
-
-- `npm test` passed all 139 tests without skips. Fixtures cover missing APIs, build boundaries, disabled hooks and writes, CLI/MCP report agreement and redaction, stale sessions, cross-client isolation, deliberate uncertainty and the fictional Bellkeepers package.
-- `npm run package:module` produced a 30-entry ZIP. Verified archive integrity and compared each entry byte for byte with the built module. Extracted the ZIP and repeated all eight runs with that module. All passed.
-- `npm run test:companion` passed. Checked report decoding and copying via a unique test pasteboard, leaving the general clipboard untouched. Tested the real local CLI refresh with each GM session. Visual interaction with the new Help buttons remains unverified.
-
-## Review limits
-
-Only Foundry 14.371 was available for live runs. Earlier and later 14 builds, future system versions, missing APIs and unsupported generations were exercised as fixtures or policy boundaries. This matrix does not establish compatibility with every spell, module combination, locale, hosted setup, desktop client's cached tools or installation and upgrade path. No distribution or CoC7 work. Stop for review before C.
+Inspect the original card for any advertised follow-up. Never automatically retry a dispatched write. Treat `retrySafe` only as evidence about side effects. It confers no authority. Core tools retain their existing reply shapes.

@@ -1,6 +1,6 @@
 # Milestone E · Dungeon Crawler Carl
 
-[Roadmap](../roadmap.md#system-adapters) · [Rulebook and system comparison](study.md#dungeon-crawler-carl--linked-records-and-compound-writes) · [GM guide](../../systems/dungeon-crawler-carl/guide.md) · [Authoring brief](prize.md)
+[Roadmap](../../docs/roadmap.md#system-adapters) · [Rulebook and system comparison](study.md#dungeon-crawler-carl--linked-records-and-compound-writes) · [GM guide](../../systems/dungeon-crawler-carl/guide.md) · [Authoring brief](../../showcases/prize/brief.md)
 
 ## Integration and scope
 
@@ -40,7 +40,7 @@ The [live procedure test](../../tests/live/carl.mjs) covers missing links, stale
 
 ## Showcase build and evidence
 
-[The Prize Is Probably Safe](prize.md) targets 45–60 minutes. Observed play paused in Dispatch before braking. The [builder](../../tests/live/prize.mjs) consumes the cast, placement data, player pages and private brief directly. Other mechanics are encoded in the build recipe. The checked-in [atlas](../../tests/live/prize-cast.png) was generated for this original adventure. The [renderer](../../tests/live/prize-art.mjs) draws four maps, two control states, ticket and tool. No rulebook text, licensed compendium assets, Foundry installation, license or saved world is distributed.
+[The Prize Is Probably Safe](../../showcases/prize/brief.md) targets 45–60 minutes. Observed play paused in Dispatch before braking. The [builder](../../tests/live/prize.mjs) consumes the cast, placement data, player pages and private brief directly. Other mechanics are encoded in the build recipe. The checked-in [atlas](../../showcases/prize/cast.png) was generated for this original adventure. The [renderer](../../showcases/prize/art.mjs) draws four maps, two control states, ticket and tool. No rulebook text, licensed compendium assets, Foundry installation, license or saved world is distributed.
 
 - The blank build used the companion's MCP entry point for uploads, seven Actors, inventory, rewards, permissions, journal pages, scenes, level backgrounds, tokens, walls, doors, lighting and controls. Each scene has one functional shutter and two boundary walls to prevent bypassing it through signage. Controls are a tile, light and door changed together by GM instruction. Only a GM operation changes their state.
 - Native harness setup covers disposable local launch, module enablement, account creation, character assignment, prototype token art and nameplate preferences, removal of the default welcome scene, pause and archive. Browser clients independently checked asset decoding, ownership, visible names, hidden actors, reward links, handouts, private notes and reopened editable Markdown.
@@ -62,16 +62,10 @@ All 188 source tests passed. The extracted module ZIP passed ten Node test entri
 
 ## Reproduce without opening a demo
 
-Use the [local harness prerequisites](milestone-d.md#reproduce-locally) and point `CARL_PATH` at the extracted 2.0.0 package. The following runs headless. Use the printed opening directory as `PRIZE_BASELINE`. Keep its manifest, world and assets together. The check refuses a changed brief. A rebuild writes a new opening.
+Follow [local setup](../../showcases/README.md#local-setup) and set `CARL_PATH` to the extracted 2.0.0 package. Run the procedure tests with `node --test tests/live/carl.mjs`, then [build and rehearse both routes](../../showcases/README.md#the-prize-is-probably-safe). Use the same opening for the separate GM Screen test.
 
 ```sh
-npm run package:module
-node --test "tests/*.mjs"
-node --test tests/live/carl.mjs
-node --test tests/live/prize.mjs
-PRIZE_BASELINE=Data/prize/opening-REPLACE node --test tests/live/prize-check.mjs
 PRIZE_BASELINE=Data/prize/opening-REPLACE node --test tests/live/carl-screen.mjs
-node --test tests/live/switching.mjs
 ```
 
-For package verification extract `dist/concordium.zip` to an empty local directory and set `TEST_MODULE_PATH` to that directory. The test harness copies it into the temporary Foundry data directory. No installer, hosted server or existing campaign is involved. For observed play, use a new copy and wait for GM approval before opening the windows.
+The [world-switching regression](milestone-d.md#reproduce-locally) also needs the other system packages.

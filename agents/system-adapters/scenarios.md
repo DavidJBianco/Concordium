@@ -1,20 +1,29 @@
 # Acceptance scenarios for system adapters
 
-[Design review](README.md) · [Mechanics and source evidence](study.md)
+[Design review](../../docs/system-adapters/README.md) · [Mechanics and source evidence](study.md)
 
-These are original briefs and proposed tests. See [original Milestone B coverage](milestone-b.md) and the [B.5 matrix and reusable local scenario](compatibility.md). Use only local disposable worlds unless the GM explicitly authorizes a hosted test. The agent can operate independent GM and player browser sessions. Human participation is optional for usability. The D&D and CoC7 scenarios are initial adapter targets. Alien and Carl exercise core-only behavior in D. Repeat the Carl cases with a real adapter and a separate authoring and playthrough test in E. The fifth system runs only in a test checkout.
+Use disposable local worlds unless the GM authorizes a hosted test. Match the [compatibility contract](../../docs/system-adapters/compatibility.md) and compare GM and player clients independently. D&D, CoC7 and Carl use bundled adapters. Alien checks core fallback. Bellkeepers runs only in the test checkout.
 
 ## B.7 feasibility checkpoint
 
-Use the [one-attack rehearsal](demonstration.md) with two visible local clients and a human observer. Ask the observer to interrupt before the shot, explain what is selected, then resume without repeating the action. Confirm the actual roll, ammunition, target, damage if applicable and final HP. Stop and reset before considering a full adventure.
+Use the [one-attack rehearsal](../../showcases/watchtower/demonstration.md) with two visible local clients and a human observer. Ask the observer to interrupt before the shot, explain what is selected, then resume without repeating the action. Confirm the actual roll, ammunition, target, damage if applicable and final HP. Stop and reset before considering a full adventure.
 
 ## B.7 showcase
 
-Use [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) as the entire handoff to a fresh assistant. Score authoring and play separately. The [character check](../../tests/live/characters.mjs) exercises the D&D tools in a disposable world. Do not seed a showcase run with its test data.
+Use [The Bell at Broken Watchtower](../../showcases/watchtower/brief.md) as the entire handoff to a fresh assistant. Score authoring and play separately. The [character check](../../tests/live/characters.mjs) exercises the D&D tools in a disposable world. Do not seed a showcase run with its test data.
+
+Check the restored opening on a disposable copy with GM and player clients.
+
+- Keep the inn separate. Put the courtyard and bell chamber on one map. Start combat there and verify the same active encounter, current turn and actual guard tokens in both trackers. Apply a condition to one guard and check that only that token changes.
+- Check that the closed arch blocks sight and movement, the open doorway permits both, and the cell bars allow sight while blocking movement. Confirm each result from a player client.
+- Verify the lit and extinguished lantern art at normal zoom. Check the resulting shadows with ordinary token vision. Keep the GM and player views distinct.
+- Send a named skill check, ability check, saving throw and in-character line. Compare the speaker, token and native card type on both clients. Confirm that the four-line clue retains its layout and the private notes remain private.
+- Check character goals and spell availability against the sheets, including linked inventory entries such as Feather Fall. Pick up the illustrated key twice and verify one inventory item with quantity one, then test it at the lock.
+- Restore the saved opening and recheck the active scene, actor links, inventories, initial combat state and player access before rehearsal.
 
 ## B.8 reviewed workflows
 
-**Through B.8.3.** Verify the [Review guide](../../skills/concordium-review/SKILL.md) is discoverable offline by tool and resource. Read the [templates](review-template.md) alongside existing session, eligibility, preview and recovery tests. A plan-only request ends before any mutation. A conflict after review preserves the GM’s change. A pending decision does not authorize replay. A completed write alone cannot prove a matched goal. See [checkpoint evidence](reviewed-workflows.md#checkpoint-evidence).
+**Through B.8.3.** Verify the [Review guide](../../skills/concordium-review/SKILL.md) is discoverable offline by tool and resource. Read the [templates](../../docs/system-adapters/review-template.md) alongside existing session, eligibility, preview and recovery tests. A plan-only request ends before any mutation. A conflict after review preserves the GM’s change. A pending decision does not authorize replay. A completed write alone cannot prove a matched goal. See [checkpoint evidence](../../docs/system-adapters/reviewed-workflows.md#checkpoint-evidence).
 
 **B.8.4 passed** on the [tested local pair](character-review.md#verification). **B.8.5 passed** in the [core-only scene](scene-review.md). **B.8.6 evaluated** the [native interface](native-advancement.md) and retained native prompts.
 
@@ -56,7 +65,7 @@ Repeat D2–D3 with changed targets during the dialog, a cancelled use and an in
 
 ## Call of Cthulhu • The Last Broadcast
 
-See the [Keeper brief](last-broadcast.md) for the paused opening and the [C1–C7 evidence](milestone-c.md#local-evidence) for the separate local tests.
+See the [Keeper brief](../../showcases/last-broadcast/brief.md) for the paused opening and the [C1–C7 evidence](milestone-c.md#local-evidence) for the separate local tests.
 
 In 1927 a coastal transmitter is broadcasting the crew's voices three days after their disappearance. The operator's log ends tomorrow. Repairing the receiver reveals a tidal warning. An injured technician has locked the only safe route to the caves. The investigators can cut power, follow the broadcast or evacuate. A failed check should change the cost of reaching the caves rather than strand the investigation.
 
@@ -87,7 +96,7 @@ A tug docks with a silent freighter. Its bridge still has power, one air supply 
 
 ## Dungeon Crawler Carl • The Prize Is Probably Safe
 
-[Full authoring and play brief](prize.md) · [Milestone E evidence](milestone-e.md) · [Live checks](../../tests/live/carl.mjs)
+[Full authoring and play brief](../../showcases/prize/brief.md) · [Milestone E evidence](milestone-e.md) · [Live checks](../../tests/live/carl.mjs)
 
 A shuttered department store has a timed evacuation contest. Two crawlers can rescue a rival with a delivery cart or take a shortcut to a saferoom. Prepare two PCs, one mob, a vehicle, a named achievement, a prepared loot box with one linked and one named reward, and marked skills at ranks four and five. Use ordinary world content. A configured GM screen is an optional comparison case only.
 
@@ -100,7 +109,7 @@ A shuttered department store has a timed evacuation contest. Two crawlers can re
 
 ## Fictional system • The Bellkeepers
 
-This [test fixture](../../tests/fixtures/bellkeepers/) deliberately has no HP, ability scores, d20, spell slots or conventional initiative. Three bellkeepers share a tower's bag of colored stones. A secret exchange can change another keeper's available actions. The fixture supplies deterministic draws and a revision counter on the tower. Its rules and schemas live only in the test adapter.
+This [test fixture](../../tests/fixtures/bellkeepers) deliberately has no HP, ability scores, d20, spell slots or conventional initiative. Three bellkeepers share a tower's bag of colored stones. A secret exchange can change another keeper's available actions. The fixture supplies deterministic draws and a revision counter on the tower. Its rules and schemas live only in the test adapter.
 
 | ID | Setup and action | Pass condition |
 | --- | --- | --- |
@@ -115,6 +124,6 @@ This [test fixture](../../tests/fixtures/bellkeepers/) deliberately has no HP, a
 
 - **Core first.** Synthetic world with no conventional actor fields. Generic scene, journal, dice and roster paths work. Unknown fields stay unknown. An absent or faulty adapter does not initialize other systems.
 - **Parity.** Run the existing D&D regressions plus D1–D4. Verify the editable source of a Markdown clue by reopening the editor. Edit one reviewed field independently and confirm selective undo preserves it. Check linked and unlinked copies, activation and player privacy.
-- **Second adapter.** Run C1–C7. Record every core edit needed for CoC7. Repeat the discovery and manual boundaries in A1–A4 and K1–K4 without either research adapter.
-- **Session changes.** With one registration, switch D&D → CoC7 → Alien → Carl → D&D. Also switch between two worlds of the same system. Keep the original MCP client and a second client open. Check tool and guide discovery, previous-context rejection, overlapping UUIDs, expired previews, missing hooks, duplicate hooks and offline help. Test a brief outage, fresh GM login, late reply, changed target and incompatible bundle. Check both refresh-capable and cached clients.
+- **Additional systems.** Run C1–C7 and K1–K4 with the matching adapters. Verify core discovery and native handoffs for Alien in A1–A4.
+- **Session changes.** With one registration, switch D&D → CoC7 → a second CoC7 world → Alien → Carl → D&D. Also switch between two worlds of the same system. Keep the original MCP client and a second client open. Check tool and guide discovery, previous-context rejection, overlapping UUIDs, expired previews, missing hooks, duplicate hooks and offline help. Test a brief outage, fresh GM login, late reply, changed target and incompatible bundle. Check both refresh-capable and cached clients.
 - **Version and delivery.** Verify supported, unverified, partial and unsupported versions, settings changes and stale review rejection. Use simulated failures before and after dispatch. Confirm the same result boundaries on stdio and HTTP. Record GM-only verification separately from observed player behavior. Prior desktop checks do not certify these new contracts.

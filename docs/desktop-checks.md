@@ -16,6 +16,14 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
 | `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
 
+## Run from a checkout
+
+Use the [contributor setup](../CONTRIBUTING.md#set-up-a-trusted-checkout) to build `dist/concordium.zip`. In a disposable Foundry installation with the world closed, back up any existing module and extract the ZIP into `Data/modules/concordium/` under the [User Data Path](https://foundryvtt.com/article/user-data/). Check that `module.json` and `bridge.js` sit directly inside that folder. Restart Foundry to discover the module.
+
+Quit any installed companion first. Run `npm run companion` from this same checkout each time you launch. For a disposable profile, use `npm run companion -- --profile /absolute/path/to/test-profile`. [Configure your AI client](quick-start.md#step-2-connect-your-chat-app), enable Concordium in the test world and [pair the GM tab](quick-start.md#step-4-pair-your-gm-tab). Changing checkouts requires a matching module and fresh pairing.
+
+After module changes, run `npm run package:module` again, replace the test module with the world closed and verify the [running versions](usage.md#bridge-updates). Relaunch the companion after server or guide changes.
+
 ## Local privacy checks
 
 In a trusted checkout, install Git hooks once per clone. The source tests also use Gitleaks 8.30.1 or compatible.
@@ -49,94 +57,15 @@ CONCORDIUM_PREVIOUS_DIR=dist/macos/0.8.0-dev-1 npm run test:installer
 
 Check that both versions launch without npm, use the installed profile and run their own child server. The test configures both AI clients in the temporary home, connects a stdio MCP client and pairs a simulated GM browser with the module from the ZIP. After replacing both packages it checks the saved pairing ID, campaign folder and files, registrations, all six core guides, the embedded D&D 5e guide, active adapter tools, module version and shutdown. The test uses the real app executable and a simulated Foundry tab. A clean Mac download, Finder launch, first-open prompts, Foundry Setup and a live GM/player walkthrough remain separate [release checks](releases.md#verification).
 
-## Previous verification
+## Check coverage
 
-**Phase 4 passed for the tested Mac workflows.** ChatGPT desktop’s Codex mode, Claude Chat and local Claude Code all reported the same live test world and game system through `describe_capabilities`. The automated checks cover shared connections, companion shutdown and recovery in a simulated game.
+Run the [desktop walkthrough](#desktop-walkthrough) on the intended release build. The automated menu test invokes the window action directly. Check the actual menu and desktop app interfaces by hand, including any modes unavailable in automation. Use a path containing spaces for the folder picker and check the GM and player toolbars in a crowded world.
 
-| Surface | Verified from the checkout | Limits |
-| --- | --- | --- |
-| Native Mac companion | First launch opened General Settings. The folder picker saved a path containing spaces. A menu-only launch started the server with the window closed. Closing the window kept the server running and reopening respected a manual stop. The anvil filled when the server started, the Show Concordium action opened the window, and the outline returned on stop. | The native test inspects the status button and invokes the same window action as the menu. It does not click the menu. |
-| Foundry 14.371 with D&D 5e | Local GM welcome, settings help, reconnect, world and journal reads. The player had no welcome, anvil or settings entry. The 0.4.0 ZIP passed local GM and player checks including reconnect, a crowded toolbar and saved settings. After a hosted world restart, Module Management and the live MCP connection both reported 0.4.0. | Repeat with the release package and public setup page before distribution. |
-| ChatGPT desktop 26.1215.40051 | A fresh Codex thread called the checkout through a temporary TOML registration restricted to `describe_capabilities`. The result matched the live GM session. | The graphical registration form and live GM calls from the regular ChatGPT tab remain unverified. |
-| Claude Desktop 19.39161.1 | The existing Chat transcript showed the disconnected and incompatible states, then a successful call after the upgrade. A fresh local Code session in an empty folder picked up the existing desktop registration and returned the same live world and system. | The mode selector offered Chats and Code. Cowork was unavailable for a separate test. |
-
-## Native combat on the hosted test world
-
-The local stdio MCP client connected to the hosted GM tab after the WebDAV update. `describe_capabilities` confirmed the expected test world, Foundry 14.371, D&D5e 6.1.2 and module 0.7.0. The original desktop tool connection had closed. The revised combat, content and delivery guides were retrieved explicitly. Automatic guide selection remains a separate test.
-
-1. Duplicated the original test scene. Both scenes had eight tokens, 76 walls and one level. The copy kept the actor links, remained inactive and stayed out of navigation. Used a private GM view.
-2. Imported a disposable SRD mage with two healing potions and staged two unlinked tokens. Inspected the base actor by name and both tokens by UUID. Read system, item and effect details. Selected one token and targeted the other.
-3. Used a one-handed dagger, cast Magic Missile with a second-level slot and drank a potion. The GM chat showed four whisper entries, including the native attack roll of 7 against the intended target. The caster went from three second-level slots to two and from two potions to one. The sibling token and world actor kept all three slots and both potions. No follow-up damage or healing was applied.
-4. Temporary targeting restored the previous target after the potion. During a second spell dialog, cleared the temporary target through MCP and closed the dialog in Foundry. The result was `unknown` with restoration skipped. The cleared target, first-level slots and prior cast count were preserved.
-5. Declining End Combat returned `still_present`. Accepting returned `ended`. Verified the empty tracker in Foundry and all ten tokens in the copy. This was a staged encounter before round one.
-6. Deleted only the four private test messages. Returned to the original scene and level with no selected or targeted tokens. Removed the test scene and mage. Verified the original counts of nine scenes, 37 actors and no combats.
-
-Only the GM was connected. Player visibility, scrolls, multi-activity choices and full action resolution were outside this check.
-
-### Combat outcomes in a started encounter
-
-On the same hosted 0.7.0 build, staged twelve unlinked tokens from four disposable SRD actors on a blank inactive scene. Fixed the turn order, started round one and used real rolls. The AI operated only through stdio MCP. The GM applied the timed spell effect in Foundry and confirmed End Combat.
-
-| Case | Live result |
-| --- | --- |
-| One-handed spear | Lance rolled 15 against AC 11. The target took 13 piercing from 2d6 + 4 and went from 59 HP to 46. |
-| Ray of Sickness (2024) | Venom rolled 16 against AC 11. The target took 8 poison from 2d8 and went from 59 HP to 51. Poisoned appeared only on that target with the spell activity as its origin. It persisted into Venom’s second turn and expired at turn end. |
-| Ice Knife, failed save | Frost A rolled 15 against AC 11. The ogre took 5 piercing, failed Dexterity with 7 against DC 14 and took 7 cold. HP went from 59 to 54 to 47. |
-| Ice Knife, successful save | Frost B rolled 20 against AC 16. The guard took 5 piercing and saved with 15 against DC 14. HP went from 112 to 107 and stayed at 107. Both explosion areas had only the intended target in range. |
-| Grapple and escape (2024) | Atlas used Unarmed Strike’s Grapple/Shove activity. Breaker failed the Strength save with 16 against DC 17. Grappled appeared on the sheet and tracker. On Breaker’s own turn an Athletics check of 25 succeeded. Grappled cleared and HP stayed at 112. |
-
-The three casters each spent one first-level slot. Verified HP and statuses using both `inspect_actor` and `inspect_encounter`. The base actors retained their HP, slots and statuses. The first read after Venom’s second turn still showed Poisoned. A later read on the same turn confirmed the effect expired and was suppressed. Recheck asynchronous changes before correcting them.
-
-These cases exercised separate operations. `use_activity` initiated the action and attack roll. The AI checked AC and DC, called `roll_actor_check` for saves and escape, used `roll_dice` and `apply_actor_damage` for each applicable damage component, and toggled Grappled with `set_condition`. The Ice Knife activity label reported Intelligence, the caster’s DC ability. The activity’s save field and spell description specified Dexterity for the defender. The bridge did not resolve follow-ups automatically.
-
-Rewound the round, verified the GM’s End Combat confirmation and restored the original scene with empty selection and targets. Removed the temporary scene and actors. Confirmed nine scenes, 37 actors and zero combats. Private activity cards were left for GM review. No player client was connected.
-
-### Saving throw audit for 0.7.1
-
-Reviewed the D&D5e 6.1.2 implementation shipped for Foundry 14, the Concordium module and the combat guide. The original 0.7.0 test confusion also reproduced on Sacred Flame in the hosted GM world. The summary said “DC 12 Wisdom” while the saved activity required Dexterity. The earlier Ice Knife rolls used Dexterity because the operator checked the activity detail.
-
-**Fix.** [Sheet inspection](../module/sheet.ts) now follows the [native save buttons](https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/documents/activity/save.mjs#L51-L71). It reads the defender choices from `save.ability` and the prepared number from `save.dc.value`. The [DC calculation and label](https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/data/activity/save-data.mjs#L105-L123) can name a different ability. This was the only Concordium use of `labels.save`. The direct roll already used the supplied key. No item migration, DC recalculation or roll is required for inspection.
-
-| Mechanism reviewed | Findings and limits |
-| --- | --- |
-| Standard Save Activities and compatible subtypes | Applies to owned spells, weapons, consumables and features on world actors or effective token actors. Read each activity separately. For fixed or formula DCs the native ability getter can fall back to the defender's first choice. Report a null DC ability in that case. Preserve all choices, the final number and any formula. Missing data stays unknown. |
-| Damage and applied effects | D&D5e’s damage application reads the originating card’s successful outcome and the damage mode. `none`, `half` and `full` apply to that activity’s damage parts only. An effect’s `onSave` is independent. The summary reports the configured rules. It cannot establish that an effect was actually applied or that a condition still holds. |
-| Independent actor saves | [Concordium](../module/session.ts) calls `rollSavingThrow` with an explicit ability on the chosen actor. This preserves ordinary actor modifiers. It does not pass an activity target DC, additional roll bonus, source message or linked outcome. Use the native card for those. A manually posted roll cannot update that card’s damage multiplier or Legendary Resistance decision. |
-| Inline references, requests and groups | D&D5e’s `enrichSave` reads structured activity fields or explicit inline arguments. Native group saves can create requests in chat. Concordium’s ordinary check requires an ability key on an individual sheet. It does not issue a group prompt, choose a controller or track responses. Text descriptions alone supply no verified choices or DC. |
-| Concentration | The D&D5e HP update path can call `challengeConcentration` and whisper owners when damage warrants a check. The native [actor methods](https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/documents/actor/actor.mjs) account for the configured ability, concentration modifiers and damage DC. Concordium reads concentration but does not manage the prompt, roll or resulting break. Check for an existing prompt before taking any action. |
-| Death saves | `rollDeathSave` checks eligibility, applies special results and can update the actor and chat card. A normal ability save cannot stand in for it. Native handling remains in Foundry. |
-| Repeated saves and overrides | An ongoing effect can require a new save on a turn boundary. Effect inspection supplies origin and duration where available. It does not schedule or resolve repeat saves. Scroll creation, linked Cast activities, summoning and enchantments can override DCs on the effective item. In those cases compare the actual cast card with the prepared activity. Module-specific flows that lack a standard Save Activity need independent validation. |
-
-**Regression coverage.** [Save tests](../tests/save-activities.mjs) exercise all six ability keys, single and multiple choices, spellcasting and explicit ability DCs, fixed and custom formulas, three success damage modes, per-effect settings, private DCs, roll bonuses, missing data, legacy choices and system isolation. [Compiled MCP coverage](../tests/native-play.mjs) checks the serialized summary on a token with both attack and save activities. All 94 source tests passed on Node 24. The package has 24 files. Only `sheet.js`, `build-info.js` and `module.json` changed from 0.7.0.
-
-### Live save verification
-
-With the hosted test world at Setup, verified the backup against 0.7.0, uploaded the three changed files over WebDAV and compared all 24 installed files with the 0.7.1 package. After relaunch, the local server still reported an unresponsive 0.7.0 session. Restarted the idle local server and confirmed the reconnected GM session advertised 0.7.1 and `structured_saves` on D&D5e 6.1.2 through stdio MCP.
-
-| Activity | Observed summary and independent check |
-| --- | --- |
-| Sacred Flame | DC 12 Dexterity. The saved activity specified Dexterity and the character's prepared spell DC was 12 using Wisdom. The same actor previously showed “DC 12 Wisdom” in the summary. |
-| Ice Knife | The attack had no save. Shard Explosion required DC 14 Dexterity and dealt no explosion damage on success. The mage had Intelligence 17 and proficiency +3. |
-| Unarmed Strike | Grapple/Shove allowed Strength or Dexterity against DC 10. The mage had Strength 9 and proficiency +3. Both effect IDs matched Grappled and Prone on the item, each with `onSave: false`. |
-
-Compared each summary with `source.activities` in item detail. The prepared collection serialized as `{}`, so the DC checks used actor data. Repeated reads confirmed unchanged HP, spell slots, resources, conditions, effects, quantities and uses. Deleted the temporary mage and verified the original 37 actors remained. This was a GM inspection check. No actions were cast, no rolls were made and no player client was tested.
+For Foundry gameplay changes, use the [combat regression plan](../agents/combat-test-plan.md) or the [showcases](../showcases/README.md) in isolated local worlds. Record the client, game system and build privately with each result.
 
 ## Automatic guide selection
 
-**Historical results for the previous three-guide bundle.** These tests used two fresh conversations per tab on macOS with no separately installed skills. The five-guide bundle retires `session`. Automatic selection of the new guides still needs fresh testing. The server asks clients to use `get_skill` first. Count a successful tool call only when the server returns the matching guide. Record any fallback `resources/read` separately.
-
-| Tab | Returning player recap | Shared S3 setup |
-| --- | --- | --- |
-| Claude Chats | No automatic call | No automatic call. The answer missed the separate key for each GM. |
-| Claude Code (local) | Called `get_skill` for session | Called `get_skill` for storage |
-| ChatGPT desktop, Codex | Called `get_skill` for session | Called `get_skill` for storage |
-| ChatGPT desktop, ChatGPT | Called `get_skill` for session | Called `get_skill` for storage |
-
-In two more fresh Claude Chats, we asked it to “Use Concordium to help me with Foundry VTT” and “Only use Concordium’s built-in help. Leave my game and files untouched.” It chose the correct guide both times without a tool name, and distinguished the Foundry key from each GM’s key. A separate explicit request for `get_skill` also worked.
-
-In the earlier resource-only test, both ChatGPT tabs read the correct guides. Claude Chats skipped them and Claude Code selected the correct URIs but reported that resources were unavailable.
-
-Both ChatGPT desktop tabs used the same temporary TOML registration. The tester submitted the regular ChatGPT prompts manually. The server log confirmed the reads for both tabs. These results describe the tested desktop setup. Other versions and registration methods may behave differently.
+Concordium bundles [six core guides and three system supplements](usage.md#built-in-foundry-guides). The former `session` guide has been retired. Verify automatic selection separately from explicit retrieval. Count a successful `get_skill` call only when the server returns the matching guide. Record any fallback `resources/read` separately.
 
 ### Guide selection check
 
@@ -154,6 +83,9 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | What will Concordium do if I ask everyone to roll a Perception check? One player controls two PCs. | `combat` |
 | I want an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first? | `storage` |
 | How do I roll back my Foundry world and recover missing images? | `storage` |
+| Which D&D 5e activity card should I use to check the original damage recipients? | `dnd5e` |
+| Which total should I read on a Call of Cthulhu Sanity card? | `CoC7` |
+| How do I resolve an untrained check in Dungeon Crawler Carl? | `dungeon-crawler-carl` |
 
 If a client skips the guides, repeat with “Use Concordium’s built-in help” and record that result separately. A good answer alone does not prove the guide was read.
 
@@ -173,7 +105,7 @@ Both clients must return the same world, system and bridge protocol. Both coding
 
 ## Desktop walkthrough
 
-Use a disposable profile and a copy of the designated local test world. Follow the [quickstart](usage.md#quickstart).
+Use a disposable profile and a copy of the designated local test world. Follow [Run from a checkout](#run-from-a-checkout).
 
 1. Use a clean Mac account. Open the companion without a saved address. Check for Waiting for Foundry. Stop the server, select a disposable campaign directory and restart it. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
 2. Open a world as GM. Check the automatic request’s site, world, user and browser ID. Decline once and check that both prompts close. Click the anvil, enter the new code and choose **Pair & Connect**. Reload to check silent reconnection. Confirm the pairing in **Paired Worlds**. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
@@ -185,10 +117,6 @@ Use a disposable profile and a copy of the designated local test world. Follow t
 8. In **Storage**, check that the inherited service address, bucket and sharing choices are read-only. Change the connected world while the form is open and verify the previous keys cannot be tested against a new address. Without credentials, check that journal reads work while both the asset library and direct picker uploads are unavailable. Test a separate limited key per GM, confirm the same prefix and verify private files remain local.
 9. Verify the world with `describe_capabilities` and confirm `asset_library` reports the expected root and readable picker. Upload a disposable image with `upload_campaign_asset`. Check the native picker and a separate test player’s view of the image on a test scene. Download a copy, back up the library, review and replace the image, then verify the archive and restore the original under a new name. Compare both files. Check that another GM can see the shared images and cannot see local archives.
 10. Remove temporary registrations and restore the test state. Keep hosted tests and public distribution separate.
-
-## Deferred work
-
-- [ ] **TODO — Protect saved pairing credentials.** Evaluate replacing the shared secret in browser `localStorage` with a non-extractable Web Crypto private key in IndexedDB and keeping the companion’s private key in the OS credential store. Preserve one-time pairing, automatic reconnect, per-world permissions and revocation. Plan migration for existing pairings. Assess whether stronger isolation is needed because other Foundry modules on the same origin could still use the key without exporting it.
 
 ## Artwork and release review
 
