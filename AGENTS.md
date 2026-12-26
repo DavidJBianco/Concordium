@@ -48,7 +48,7 @@ Credit outside artwork, assets and ideas in [CREDITS.md](CREDITS.md) when incorp
 
 Follow the [release procedure](docs/releases.md) for versioning, verification and distribution. Branch features from `dev` and merge them back there. Stabilize releases on `release/*` from `dev`. Branch urgent fixes from `main` on `hotfix/*`. Promote to `main` only through a reviewed pull request with passing release checks and explicit GM approval. Bring release and hotfix changes back to `dev`.
 
-Use one product version and build number across the companion, server and module. Generate a four-part numeric Foundry version. Version the bridge protocol independently. Test the packaged downloads and record which installation and upgrade checks ran.
+Set the product version in `package.json` and keep the lockfile in sync. Let `scripts/release.mjs` derive the shared build number and four-part Foundry version. Never allocate build numbers manually. Version the bridge protocol independently. Test the packaged downloads and record which installation and upgrade checks ran.
 
 The source repository is public under the MIT license. Keep unpublished release packages, sensitive evidence and personal details outside this repository and its Actions artifacts, logs and caches. Obtain separate maintainer approval for external build distribution and for publishing each [security advisory](SECURITY.md#public-disclosure). Publish approved release files through its GitHub Releases page using the tag for the tested commit. Never replace published artifacts or point stable updates at a prerelease.
 

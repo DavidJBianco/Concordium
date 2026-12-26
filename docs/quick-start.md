@@ -6,6 +6,8 @@ Concordium lets your chat app work with your open Foundry game. You’ll downloa
 
 **Start in a test world and keep current backups.** Your AI client can use your GM permissions and access local campaign files. Assistant GMs need a GM’s permission to connect. Players and Trusted Players cannot connect.
 
+See the [current release status](../README.md#quickstart) before downloading.
+
 ## Step 1. Install the Mac companion
 
 1. Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) on GitHub. Expand **Assets** under the latest release and download the file ending in `-macos-arm64.dmg`. Keep the release page open for Step 3.

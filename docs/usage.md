@@ -322,7 +322,12 @@ Use `switch_scene` with `operation: "view"` to inspect a scene or level privatel
 
 ## Bridge updates
 
-Use the companion and Foundry module from the **same release**. Check the product version and build number in **About Concordium** and the module’s **Setup and connection help**. Foundry displays a four-part module version whose last number is the build number.
+Use the companion and Foundry module from the **same release**. You can compare their versions even while disconnected.
+
+- In the Mac app, choose **Concordium → About Concordium**.
+- In a Foundry world as GM, open **Settings → Game Settings → Concordium → About Concordium**.
+
+Both dialogs show the product version and build number. The module also shows the bridge protocol and the four-part version used by Foundry. For example, `0.8.0-alpha.1` is build `101` and appears as `0.8.0.101` in Module Management.
 
 1. Finish pending changes, back up the world and warn players before returning to Foundry Setup. This signs everyone out. If someone else manages the server, coordinate the update with them.
 2. Quit Concordium from the menu bar. Follow the [Quick Start](quick-start.md) for the matching release files. Replace the app in the same location to keep your AI client registrations. For a stable module update, use **Setup → Add-on Modules → Update** for Concordium and check the version before resuming play.

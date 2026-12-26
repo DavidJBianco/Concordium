@@ -27,13 +27,15 @@ Your **AI client** (such as ChatGPT or Claude Desktop) uses the Model Context Pr
 
 The module handles common tasks like editing journals and setting up scenes. For [supported systems](docs/usage.md#game-systems-and-switching-worlds), Concordium automatically selects a **game system adapter** to handle game-specific rules and mechanics. If there’s no adapter for your system, you can still use Concordium for core tasks and handle game mechanics directly in Foundry.
 
-This release includes adapters for the following game systems.
+Concordium includes adapters for the following game systems.
 
 - D&D 5e
 - Call of Cthulhu 7th Edition (*Experimental*)
 - Dungeon Crawler Carl (*Experimental*)
 
 ## Quickstart
+
+> **Release status** — We’re preparing `0.8.0-alpha.1`. The download steps below apply once it’s published. Until then, you can [run from a checkout](docs/desktop-checks.md#run-from-a-checkout).
 
 You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 

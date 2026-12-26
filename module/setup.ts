@@ -15,22 +15,49 @@ export function setupPairing(start: () => void, canPair: () => boolean) {
   pair = start;
   allowed = canPair;
 }
-export function connectionHelp(reason?: string) {
+
+const versionDetails = `Concordium ${version} · Build ${buildNumber}<br>Module ${moduleVersion} · Bridge protocol ${protocol}`;
+
+function createDialog(id: string) {
   if (!game.user.isGM || typeof document === "undefined") return;
-  document.getElementById("concordium-help")?.remove();
+  document.getElementById(id)?.remove();
   const dialog = document.createElement("dialog");
-  dialog.id = "concordium-help";
-  dialog.setAttribute("aria-labelledby", "concordium-heading");
+  dialog.id = id;
+  dialog.setAttribute("aria-labelledby", id + "-heading");
   dialog.style.cssText = "max-width:min(440px,90vw);padding:24px;border-radius:12px;background:#192830;color:#f7f2e7;border:1px solid #b69d67;line-height:1.5";
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  return dialog;
+}
+
+function showDialog(dialog: HTMLDialogElement) {
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function about() {
+  const dialog = createDialog("concordium-about");
+  if (!dialog) return;
+  dialog.innerHTML = `
+    <form method="dialog">
+      <h2 id="concordium-about-heading" style="color:inherit;margin:0 0 12px">About Concordium</h2>
+      <p>${versionDetails}</p>
+      <button style="width:100%" autofocus>Close</button>
+    </form>`;
+  showDialog(dialog);
+}
+
+export function connectionHelp(reason?: string) {
+  const dialog = createDialog("concordium-help");
+  if (!dialog) return;
   dialog.innerHTML = `
     <form method="dialog">
       <strong style="color:#e6c385;letter-spacing:.13em">CONCORDIUM</strong>
-      <h2 id="concordium-heading" style="color:inherit;margin:12px 0"></h2>
+      <h2 id="concordium-help-heading" style="color:inherit;margin:12px 0"></h2>
       <p class="detail"></p>
       <p>Open Concordium on the computer where you use Foundry. When you open a world as GM, the module requests pairing automatically. Check <b></b>, your world and GM in the companion, then enter the six digits. Paired browsers reconnect automatically. Look for the anvil at the bottom of the left toolbar. An orange ring means waiting. A solid green anvil means connected.</p>
       <p>Trusted AI clients can read campaign files and act with your GM permissions. Click the anvil to stop or try again. Change automatic connections in Game Settings → Concordium.</p>
       <p><a target="_blank" rel="noopener noreferrer" style="color:#f1cb83;text-decoration:underline">Setup and bridge updates ↗</a></p>
-      <small>Concordium ${version} · Build ${buildNumber}<br>Module ${moduleVersion} · Bridge protocol ${protocol}</small>
+      <small>${versionDetails}</small>
       <button type="button" class="pair">Pair this browser</button>\n      <button style="margin-top:16px;width:100%" autofocus>Close</button>
     </form>`;
   if (!allowed()) {
@@ -42,9 +69,7 @@ export function connectionHelp(reason?: string) {
   dialog.querySelector(".detail")!.textContent = reason ?? "You’ll need the Concordium companion app.";
   dialog.querySelector("b")!.textContent = location.origin;
   dialog.querySelector("a")!.href = new URL("./setup.html", import.meta.url).href;
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
+  showDialog(dialog);
 }
 
 Hooks.once?.("init", () => {
@@ -54,5 +79,12 @@ Hooks.once?.("init", () => {
   game.settings.registerMenu("concordium", "setup", {
     name: "Concordium", label: "Setup and connection help", icon: "fa-solid fa-dice-d20",
     hint: "Set up the companion, connect a GM tab or check bridge updates.", type: SetupMenu, restricted: true
+  });
+  class AboutMenu extends foundry.applications.api.ApplicationV2 {
+    render() { about(); return this; }
+  }
+  game.settings.registerMenu("concordium", "about", {
+    name: "Version information", label: "About Concordium", icon: "fa-solid fa-circle-info",
+    hint: "Check the installed module’s product version, build and bridge protocol.", type: AboutMenu, restricted: true
   });
 });

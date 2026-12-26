@@ -72,6 +72,12 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
       mounted = false;
     }
     execFileSync("codesign", ["--verify", "--deep", "--strict", app]);
+    if (dir === current) {
+      const info = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", join(app, "Contents/Info.plist")]));
+      assert.equal(info.ConcordiumProductVersion, version);
+      assert.equal(info.CFBundleVersion, String(buildNumber));
+      assert.equal(info.CFBundleShortVersionString, version.split("-")[0]);
+    }
     const resources = join(app, "Contents/Resources");
     const files = await readdir(resources, { recursive: true });
     assert.ok(files.includes("Third-party notices.txt") && files.includes("Node-LICENSE.txt"));
@@ -141,6 +147,8 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
   assert.equal(replacement.approvals, 0);
   assert.equal(client.getServerVersion().version, version);
   const caps = await client.callTool({ name: "describe_capabilities", arguments: {} });
+  assert.equal(caps.structuredContent.productVersion, version);
+  assert.equal(caps.structuredContent.buildNumber, buildNumber);
   assert.equal(caps.structuredContent.moduleVersion, moduleVersion);
   assert.equal(caps.structuredContent.world, "test-world");
   assert.equal(caps.structuredContent.system, "dnd5e");

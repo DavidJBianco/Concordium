@@ -1,6 +1,6 @@
 # Concordium releases
 
-The first stable target is **0.8.0** for D&D 5e on Foundry v14, with a macOS companion for Apple Silicon. A GM should be able to install the app from a DMG and the module from a manifest URL without a development checkout.
+The first public prerelease target is **0.8.0-alpha.1**, followed by a stable **0.8.0** for D&D 5e on Foundry v14, with a macOS companion for Apple Silicon. A GM should be able to install the app from a DMG and the module from a manifest URL without a development checkout.
 
 **Status.** This document records the agreed procedure. The [current workflow](../.github/workflows/source.yml) runs source checks, builds a development module ZIP and tests the checkout-based companion. The [local installer build](desktop-checks.md#test-the-disk-image) produces a self-contained Apple Silicon DMG, its matching module ZIP and checksums. Release automation, public hosting and URL installation are pending. Track implementation in the [roadmap](roadmap.md#release-preparation).
 
@@ -12,7 +12,7 @@ Dependabot alerts monitor the default branch. Run `npm audit` against the develo
 
 | Branch | Role | Destination |
 | --- | --- | --- |
-| `feature/*` | Develop a change from `dev`. An approved feature branch can produce a named trial. | `dev` |
+| `feature/*` | Develop a change from `dev`. | `dev` |
 | `dev` | Integrate tested work and prepare prereleases. | Cut `release/*` when the scope is ready. |
 | `release/*` | Stabilize a version from `dev`. Limit changes to fixes, packaging and documentation. | Reviewed pull request to `main`, then bring fixes back to `dev`. |
 | `hotfix/*` | Fix an urgent issue from `main`. Use a new patch version and the stable checks. | Reviewed pull request to `main`, then bring the fix back to `dev`. |
@@ -22,35 +22,34 @@ Pushes and pull requests run checks. Preparing a release, promoting to `main` an
 
 ## Versions and builds
 
-Record the source commit, product version, numeric build, bridge protocol, target platform and intended audience together. Generate the companion, server and module metadata from that record. Show the same product version and build in the companion and module. Change the [bridge protocol](../shared/bridge-protocol.ts) independently when peers could interpret an operation or reply differently.
+Set the product version once in [package.json](../package.json). Use `npm version 0.8.0-alpha.2 --no-git-tag-version` for the next alpha, for example. This also updates the lockfile. Review both files together. The [build script](../scripts/release.mjs) derives the companion, server and module build number from the version. Never supply a separate `buildNumber`.
 
-Use `MAJOR.MINOR.PATCH` for the product, with a suffix for prereleases and a `v` prefix for Git tags. Use patch releases for fixes, minor releases for features and major releases for breaking changes. Prerelease stages are optional. A trial can come directly from a feature branch.
+Use `MAJOR.MINOR.PATCH` for stable releases. Use patch releases for fixes, minor releases for features and major releases for breaking changes. For prereleases, append a stage and a sequence number from 1 through 99 without leading zeros. Each stage can start at 1 or be skipped. Reserve `dev.N` for local development. Named trials and dated nightlies have no assigned build range.
 
-| Release | Example product tag | Example Foundry `version` |
-| --- | --- | --- |
-| Alpha 1 | `v0.8.0-alpha.1` | `0.8.0.1` |
-| Beta 3 | `v0.8.0-beta.3` | `0.8.0.2` |
-| Release candidate 4 | `v0.8.0-rc.4` | `0.8.0.3` |
-| Stable | `v0.8.0` | `0.8.0.4` |
-| Patch | `v0.8.1` | `0.8.1.1` |
-| Feature trial | `v3.1.0-trial.game-system-support.1` | `3.1.0.1` |
-| Nightly (reserved) | `v3.1.0-nightly.20261224.1` | `3.1.0.2` |
+| Stage | Product version | Derived build | Foundry module version |
+| --- | --- | --- | --- |
+| Development | `0.8.0-dev.1` | 1 | `0.8.0.1` |
+| Alpha | `0.8.0-alpha.1` | 100 + 1 = 101 | `0.8.0.101` |
+| Alpha | `0.8.0-alpha.2` | 100 + 2 = 102 | `0.8.0.102` |
+| Beta | `0.8.0-beta.1` | 200 + 1 = 201 | `0.8.0.201` |
+| Release candidate | `0.8.0-rc.1` | 300 + 1 = 301 | `0.8.0.301` |
+| Stable | `0.8.0` | 400 | `0.8.0.400` |
+| Patch | `0.8.1` | 400 | `0.8.1.400` |
 
-The fourth component counts distinct builds of the same base version, including unpublished candidates. Allocate it once across branches and release types, starting at 1. Never reuse a number for changed files. A stable build must sort after its prereleases. Target a later base version for further experiments once stable ships.
+The first three numbers determine the base version. Within a base, compare the derived build. After stable, move to a higher base version. Foundry 14.371's [version comparator](https://foundryvtt.com/api/v14/functions/foundry.utils.isNewerVersion.html) sorted `0.8.0-rc.4` above `0.8.0`. The four-part numeric versions sort correctly in the [local comparator test](../tests/asset-schema.mjs). The Setup update path still needs verification.
 
-Foundry 14.371's [version comparator](https://foundryvtt.com/api/v14/functions/foundry.utils.isNewerVersion.html) considered `0.8.0-rc.4` newer than `0.8.0`. A GM on the RC could miss the final update. Four numeric parts sorted correctly in memory. The actual Setup update path still needs verification.
+Rebuilding a version preserves its number. Record the source commit and artifact checksums to distinguish local rebuilds. For publication, prefix the product version with `v` for the Git tag, such as `v0.8.0-alpha.1`. Never replace a published build. If the files change after publication, advance the product version.
 
 ### Build from a release record
 
-The [checkout defaults](../package.json) are `version` and `buildNumber`. Local development currently uses `0.8.0-dev` build 4. Recompiling the checkout keeps this identity. Allocate a distinct number before sharing a build. The [module template](../module/module.json) supplies compatibility and entry points. Only the generated `dist/module/module.json` carries the installable version.
+Ordinary builds use the checkout version. The [module template](../module/module.json) supplies compatibility and entry points. The generated `dist/module/module.json` carries the installable version.
 
-To test a candidate without editing tracked files, put a JSON record like this in `dist/candidate.json` after creating `dist/`. The values are examples.
+To rehearse a later version without editing tracked files, create `dist/candidate.json` with the candidate version and optionally the last published version. The candidate must advance beyond both the checkout and any supplied `previous`. The script does not query GitHub for existing tags.
 
 ```json
 {
-  "version": "0.8.0-rc.4",
-  "buildNumber": 9,
-  "previous": { "version": "0.8.0-beta.3", "buildNumber": 8 }
+  "version": "0.8.0-beta.1",
+  "previous": { "version": "0.8.0-alpha.2" }
 }
 ```
 
@@ -65,9 +64,7 @@ Use the same record for every build and test command. A subshell keeps the selec
 
 Use the matched artifacts under `dist/macos/<version>-<buildNumber>/`. The ordinary `npm run package:module` command builds a separate development ZIP with a checkout-specific browser identity.
 
-The [version checks](../scripts/release.mjs) compare the candidate with the checkout and, when supplied, `previous`. Include the last allocated build for the target base version when one exists. These checks catch a reused or smaller number and further builds of an already stable base. They cannot discover allocations in other branches or jobs. The future release workflow must serialize allocations and keep a private record of the source commit, build, audience and verification. An ordinary build without the variable regenerates development metadata.
-
-The generated server and module share the same product version and build number. macOS uses the numeric base for `CFBundleShortVersionString`, the build for `CFBundleVersion` and the full product label for About. The [bridge](../shared/bridge-protocol.ts) carries the product version in the greeting and the four-part module version in the authenticated confirmation. Both peers must agree on the protocol. Check the module's `productVersion`, `buildNumber` and `moduleVersion` through `describe_capabilities`.
+Check the product version and build in [both About dialogs](usage.md#bridge-updates). macOS uses the numeric base for `CFBundleShortVersionString`, the derived build for `CFBundleVersion` and the full product label for About. The [bridge](../shared/bridge-protocol.ts) carries the product version in the greeting and the four-part module version in the authenticated confirmation. Version the bridge protocol independently when peers could interpret a request or reply differently. Both peers must agree on the protocol. Check the module's `productVersion`, `buildNumber` and `moduleVersion` through `describe_capabilities`.
 
 ## Source publication
 
@@ -81,7 +78,7 @@ Concordium’s source is public under the [MIT license](../LICENSE). Promotion t
 
 ## Prepare a release candidate
 
-1. Select the reviewed commit, product version, unused build number, release type and optional trial name. Build from a clean checkout on a trusted Mac using the [release record](#build-from-a-release-record). Keep build records and logs in access-controlled storage outside the source tree.
+1. Verify the reviewed commit, [product version](#versions-and-builds), unused tag, bridge protocol, platform and intended audience. Build from a clean checkout on a trusted Mac with `CONCORDIUM_RELEASE_FILE` unset. Keep build records and logs in access-controlled storage outside the source tree.
 2. Use the local packager for the DMG, matching `concordium.zip` and `SHA256SUMS.txt`. For URL testing, stage a matching standalone `module.json` and verify its links before installation. Public builds require final URLs before packaging. Include licenses, notices, compatibility notes, workarounds and upgrade instructions.
 3. Keep unpublished release packages in access-controlled storage outside this repository and its Actions artifacts, caches, logs, issues and releases. Use restricted runners and an explicit retention policy for automated candidate builds.
 4. Run the [verification checks](#verification). Record the platform, system versions, skipped checks and GM assessment privately. Obtain approval for the exact files before [publishing through GitHub Releases](#public-github-release).
@@ -100,11 +97,11 @@ Keep the module ID `concordium`. Put `module.json` at the ZIP root and publish t
 
 | URL | Purpose |
 | --- | --- |
-| Version-specific `module.json` | Install a particular published build. Prereleases and trials point their `manifest` back to that fixed URL. |
+| Version-specific `module.json` | Install a particular published build. Prereleases point their `manifest` back to that fixed URL. |
 | Stable `module.json` | The only moving URL initially. Stable builds use it as their `manifest` so Foundry's Update action follows stable releases. |
 | Version-specific `concordium.zip` | The manifest's `download` always identifies the exact ZIP for its build. |
 
-Reserve moving alpha, beta and nightly URLs for later. Switching from a pinned trial to stable is explicit. Document backup and reinstall steps when switching would downgrade the module. Test channel changes before recommending them.
+Reserve moving alpha, beta and nightly URLs for later. Switching from a pinned prerelease to stable is explicit. Document backup and reinstall steps when switching would downgrade the module. Test channel changes before recommending them.
 
 ## Verification
 
@@ -122,7 +119,7 @@ Pair the GM browser with the installed companion, connect the AI client and conf
 ## Stable promotion
 
 1. Review the release or hotfix pull request, test evidence and release notes. Resolve outstanding risks of data loss, unintended disclosure or unsafe writes. Document minor limitations and workarounds. Review representative GM workflows and player privacy with the GM.
-2. Prepare the final stable version privately. Moving from a prerelease to stable changes the version and manifest, so allocate a new build and rerun the applicable [verification checks](#verification) on the final DMG, ZIP and manifest. Reuse those exact files for publication.
+2. Prepare the final stable version privately. Moving from a prerelease to stable changes the version and manifest, so rebuild and rerun the applicable [verification checks](#verification) on the final DMG, ZIP and manifest. Reuse those exact files for publication.
 3. Obtain explicit GM approval for the tested source and artifacts. Merge through the protected `main` pull request. Confirm the merged source matches what passed, then tag the stable commit. If the source or packages change, repeat the affected checks and obtain approval for the revised candidate.
 4. Follow the publication steps below for an approved external release. Bring stabilization fixes back to `dev` and record the release, verification and remaining limits in the [roadmap](roadmap.md).
 

@@ -1,7 +1,6 @@
 {
   "name": "concordium",
-  "version": "0.8.0-dev",
-  "buildNumber": 4,
+  "version": "0.8.0-alpha.1",
   "private": true,
   "type": "module",
   "scripts": {

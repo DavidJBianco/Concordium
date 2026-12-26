@@ -7,11 +7,12 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
   globalThis.Hooks = { once: (name, fn) => { hooks[name] = fn; } };
   globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
   globalThis.location = { origin: "https://foundry.example" };
-  let menu, active;
+  const menus = {};
+  let active;
   globalThis.game = {
     user: { isGM: false },
     settings: {
-      registerMenu(module, key, config) { menu = config; }
+      registerMenu(module, key, config) { menus[key] = config; }
     }
   };
   globalThis.document = {
@@ -31,6 +32,11 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
   };
   const { connectionHelp } = await import("../dist/module/setup.js");
   hooks.init();
+  const { setup: menu, about } = menus;
+  assert.equal(about.label, "About Concordium");
+  assert.equal(about.restricted, true);
+  new about.type().render();
+  assert.equal(active, undefined);
   assert.equal(menu.restricted, true);
   assert.equal(menu.name, "Concordium");
   assert.equal(hooks.ready, undefined);
@@ -40,12 +46,21 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
   game.user.isGM = true;
   new menu.type().render();
   assert.match(active.innerHTML, /automatically/);
-  const { version, buildNumber, moduleVersion } = await import("../dist/module/build-info.js");
+  const { version, buildNumber, moduleVersion, protocol } = await import("../dist/module/build-info.js");
   assert.ok(active.innerHTML.includes(`Concordium ${version} · Build ${buildNumber}`));
   assert.ok(active.innerHTML.includes(`Module ${moduleVersion}`));
   assert.equal(active.querySelector("b").textContent, location.origin);
   const guide = new URL("../dist/module/setup.html", import.meta.url).href;
   assert.equal(active.querySelector("a").href, guide);
+  active.close();
+  assert.equal(active, undefined);
+
+  new about.type().render();
+  assert.equal(active.id, "concordium-about");
+  assert.ok(active.innerHTML.includes("About Concordium"));
+  assert.ok(active.innerHTML.includes(`Concordium ${version} · Build ${buildNumber}`));
+  assert.ok(active.innerHTML.includes(`Module ${moduleVersion} · Bridge protocol ${protocol}`));
+  assert.doesNotMatch(active.innerHTML, /pair/i);
   active.close();
   assert.equal(active, undefined);
 

@@ -22,6 +22,8 @@ Use the [contributor setup](../CONTRIBUTING.md#set-up-a-trusted-checkout) to bui
 
 Quit any installed companion first. Run `npm run companion` from this same checkout each time you launch. For a disposable profile, use `npm run companion -- --profile /absolute/path/to/test-profile`. [Configure your AI client](quick-start.md#step-2-connect-your-chat-app), enable Concordium in the test world and [pair the GM tab](quick-start.md#step-4-pair-your-gm-tab). Changing checkouts requires a matching module and fresh pairing.
 
+To check the module’s About dialog with the [local Foundry harness](system-adapters/compatibility.md), run `node --test tests/live/about.mjs` after building. The test compares the GM dialog with the active module’s MCP metadata and verifies that a player cannot open it from settings.
+
 After module changes, run `npm run package:module` again, replace the test module with the world closed and verify the [running versions](usage.md#bridge-updates). Relaunch the companion after server or guide changes.
 
 ## Local privacy checks
@@ -52,7 +54,7 @@ By default, the test replaces the app with a fresh copy of the same build. To te
 
 ```sh
 npm run package:macos
-CONCORDIUM_PREVIOUS_DIR=dist/macos/0.8.0-dev-1 npm run test:installer
+CONCORDIUM_PREVIOUS_DIR=dist/macos/0.8.0-dev-4 npm run test:installer
 ```
 
 Check that both versions launch without npm, use the installed profile and run their own child server. The test configures both AI clients in the temporary home, connects a stdio MCP client and pairs a simulated GM browser with the module from the ZIP. After replacing both packages it checks the saved pairing ID, campaign folder and files, registrations, all six core guides, the embedded D&D 5e guide, active adapter tools, module version and shutdown. The test uses the real app executable and a simulated Foundry tab. A clean Mac download, Finder launch, first-open prompts, Foundry Setup and a live GM/player walkthrough remain separate [release checks](releases.md#verification).
@@ -107,7 +109,7 @@ Both clients must return the same world, system and bridge protocol. Both coding
 
 Use a disposable profile and a copy of the designated local test world. Follow [Run from a checkout](#run-from-a-checkout).
 
-1. Use a clean Mac account. Open the companion without a saved address. Check for Waiting for Foundry. Stop the server, select a disposable campaign directory and restart it. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
+1. Use a clean Mac account. Open the companion without a saved address. Check for Waiting for Foundry. Stop the server, select a disposable campaign directory and restart it. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Compare the product version and build in [both About dialogs](usage.md#bridge-updates) and check the license in the app.
 2. Open a world as GM. Check the automatic request’s site, world, user and browser ID. Decline once and check that both prompts close. Click the anvil, enter the new code and choose **Pair & Connect**. Reload to check silent reconnection. Confirm the pairing in **Paired Worlds**. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
 3. Connect both clients at once and close one. Check that the other can still read the first journal title. Confirm it independently in Foundry. Click the green anvil to disconnect and confirm local campaign tools remain available.
 4. Reconnect using the anvil. Stop the server and check for an orange ring. Check that a new stdio session cannot restart the server. Start it from the companion, reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Leave clients connected, quit the companion and verify the local server exits.

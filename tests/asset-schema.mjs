@@ -90,7 +90,7 @@ test("Foundry native models accept prepared repairs and their inverses", { skip 
   assert.deepEqual(docs.map(d => d.toObject(true)), originals);
 });
 
-test("installed Foundry accepts the compiled manifest and orders trial, RC, stable and patch updates", { skip }, async () => {
+test("installed Foundry accepts the compiled manifest and orders development, alpha, beta, RC, stable and patch updates", { skip }, async () => {
   const F = await import(pathToFileURL(entry));
   const manifest = JSON.parse(await readFile(new URL("../dist/module/module.json", import.meta.url), "utf8"));
   globalThis.game = { release: { version: "14.371", generation: 14 }, version: "14.371",
@@ -98,9 +98,10 @@ test("installed Foundry accepts the compiled manifest and orders trial, RC, stab
   globalThis.CONFIG = {};
   assert.equal(new F.packages.BaseModule(manifest, { strict: true }).version, manifest.version);
   let previous = "0.7.6";
-  for (const [version, buildNumber] of [["0.8.0-trial.game-system-support.1", 2], ["0.8.0-alpha.1", 3],
-    ["0.8.0-beta.3", 4], ["0.8.0-rc.4", 9], ["0.8.0", 10], ["0.8.1", 1]]) {
-    const { moduleVersion } = releaseInfo({ version, buildNumber });
+  for (const version of ["0.8.0-dev.4", "0.8.0-dev.99", "0.8.0-alpha.1", "0.8.0-alpha.2",
+    "0.8.0-alpha.99", "0.8.0-beta.1", "0.8.0-beta.99", "0.8.0-rc.1", "0.8.0-rc.99",
+    "0.8.0", "0.8.1-dev.1", "0.8.1-alpha.1", "0.8.1"]) {
+    const { moduleVersion } = releaseInfo({ version });
     assert.equal(F.utils.isNewerVersion(moduleVersion, previous), true);
     assert.equal(F.utils.isNewerVersion(previous, moduleVersion), false);
     previous = moduleVersion;
