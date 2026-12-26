@@ -1,0 +1,64 @@
+# How Concordium works
+
+[Usage guide](usage.md) · [Create an adapter](system-adapters/create-an-adapter.md) · [Source checks](desktop-checks.md#build-and-test)
+
+A GM asks a chat client to inspect an actor. The client calls a Model Context Protocol (MCP) tool on the GM’s Mac. The local server routes the request to the paired GM browser tab. The module reads the actor through Foundry and sends the result back. The same route works when the Foundry server runs on a remote host.
+
+~~~mermaid
+flowchart LR
+  Client["AI client"] <-->|"stdio via CLI or optional HTTP"| Server["Local MCP server"]
+  App["Mac companion"] -->|starts and stops| Server
+  Server <-->|"paired WebSocket"| Tab["Module in GM browser tab"]
+  Tab <-->|"Foundry APIs"| Game["Foundry world"]
+  Server <-->|"local file tools"| Files["Campaign folder"]
+  Server <-->|"optional storage tools"| Storage["S3-compatible storage"]
+~~~
+
+## What runs where
+
+| Location | Responsibility | Start reading |
+| --- | --- | --- |
+| Mac companion | Starts and stops the server, manages profiles and AI registrations, presents pairing decisions | [macOS sources](../companion/macos) · [CLI](../server/cli.ts) |
+| Local MCP server | Registers tools, checks the requested target and session, routes calls, tracks pending work | [MCP entry point](../server/index.ts) · [bridge](../server/foundry-bridge.ts) |
+| GM browser | Connects to the local server from Foundry, checks permissions and runs native operations | [browser bridge](../module/bridge.ts) · [session](../module/session.ts) |
+| Shared code | Defines message shapes, protocol compatibility, core operations and system contracts | [protocol](../shared/bridge-protocol.ts) · [core](../shared/core.ts) · [systems](../shared/systems.ts) |
+| Bundled adapters | Translate system-specific operations into native rules, sheets and prompts | [systems](../systems) · [adapter dispatcher](../module/adapters.ts) |
+| Built-in guides | Teach the client which tools to combine, when to ask the GM and how to check the result | [core skills](../skills) · [system guides](usage.md#built-in-foundry-guides) |
+
+The companion owns the server process. A stdio client connects through the [local CLI transport](../server/stdio.ts). Closing that client leaves the server available to other clients. The [optional HTTP transport](usage.md#optional-streamable-http) is off by default. A companion profile keeps configuration and credentials separate from campaign content. The [environment checks](../server/environment.ts) distinguish installed and checkout builds.
+
+## Follow a request
+
+Consider a Keeper who asks for an investigator’s current Spot Hidden skill and then decides whether to ask for a roll.
+
+1. **Connect.** The module in the GM tab initiates the connection. The GM approves a new pairing in the companion. [Negotiation](../server/negotiation.ts) checks the peer and establishes the session. A protocol or environment mismatch prevents live work. See [pairing and revocation](usage.md#4-connect-the-gm-tab).
+2. **Discover.** The client calls `describe_capabilities`. It checks the world, system, available operations and permitted target. It passes the returned `worldContext` on subsequent live calls. The server checks that context against the current session and client scope. Discard it on reconnection, even when returning to the same world.
+3. **Read.** `inspect_actor` reads the requested subject. Use the token UUID for a token-specific actor. The core returns common data and the active adapter can contribute system details. The client uses the existing skill’s identity when preparing the next request.
+4. **Act with the intended audience.** If advertised, `check_coc7_skill` can request a native roll. Its tool alias resolves to a revisioned system operation. The same contract supports `query_system` for reads and `invoke_system` for writes. The module validates the request and invokes the [CoC7 adapter](../systems/CoC7/adapter.ts). The Keeper’s settings and player ownership affect who can answer.
+5. **Verify.** A posted card can still be waiting for a player. Retain its message UUID and read it with `inspect_coc7_card`. Check the native result and whether any follow-up remains. For player-facing changes, verify visibility from the intended player’s client.
+
+## Core and adapter boundaries
+
+Keep reusable document operations in the core. A scene, journal page or token has an identity and permissions even when no adapter matches. Put native rules, such as percentile results or D&D activity consumption, in the adapter. A multi-step GM procedure often belongs in a guide. Add an operation when a native action or a guarantee such as duplicate prevention cannot be expressed with existing tools.
+
+The [build](../scripts/build.mjs) generates the server contract catalog and browser adapter catalog from the same system directories. The peers compare fingerprints. Both filter operations by version and capabilities, and the browser checks the current session again when executing. An unsupported system or mismatched adapter can retain core functionality. Provisional support limits the adapter to inspection. Core restrictions can also disable actions a system handles differently.
+
+## Outcomes and recovery
+
+Inspect delivery, execution and the game result separately. A successful tool call can report a failed die roll. A lost connection can hide a successful write.
+
+| Execution status | What the client should do |
+| --- | --- |
+| `not_started` | Resolve the missing prerequisite or stale context and review intent before trying again. |
+| `pending` | Identify the decision maker and source document. Wait for that decision. |
+| `partial` | Inspect completed steps and remaining work. Resume only verified outstanding steps. |
+| `unknown` | Inspect the world before retrying. A timeout or disconnect may follow a committed change. |
+| `complete` | Check the result against the GM’s request, including recipients and the specific target. |
+
+On a world switch, the browser disposes of the previous adapter’s hooks and transient state. Refresh discovery and resolve references in the new world. The [switching tests](../tests/world-switching.mjs) and [live matrix](../agents/system-adapters/milestone-d.md) cover these boundaries.
+
+## Data and trust
+
+- The GM browser carries real Foundry privileges. Keep client registrations, pairing data and browser profiles private. Revoking a browser does not revoke a storage provider’s credentials.
+- [Campaign file tools](../server/campaign-files.ts) can work without an open world. Reading a local draft, uploading its artwork and sharing a Foundry handout are separate actions. A private journal cannot make a publicly readable asset URL private.
+- AI clients can send tool results to their providers. Limit reads to the requested material. Follow the [reporting guidance](../SECURITY.md) before sharing diagnostics.

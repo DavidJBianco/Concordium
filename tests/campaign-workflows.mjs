@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { searchCampaign } from "../dist/module/campaign-search.js";
-import { previewUpdates, usePreview } from "../dist/module/update-preview.js";
+import { expirePreviews, previewUpdates, usePreview } from "../dist/module/update-preview.js";
 
 function sceneFixture() {
   const values = { width: 2000, height: 1000 };
@@ -12,8 +12,6 @@ function sceneFixture() {
   };
   globalThis.game = { user: { id: "gm" }, world: { id: "test" },
     collections: new Map([["Scene", new Map([["s", scene]])]]) };
-  const records = new Map();
-  globalThis.sessionStorage = { getItem: key => records.get(key), setItem: (key, value) => records.set(key, value) };
   const { previewId } = previewUpdates({ updates: [{ uuid: scene.uuid, data: { width: 1600, height: 1200 } }] });
   const use = async (operation, paths) => {
     const fields = paths?.map(path => ({ uuid: scene.uuid, path }));
@@ -22,6 +20,13 @@ function sceneFixture() {
   };
   return { values, scene, use };
 }
+
+test("a fresh session cannot reuse a plan for identical documents", async () => {
+  const { use, values } = sceneFixture();
+  expirePreviews();
+  await assert.rejects(use("apply"), /Preview unavailable/);
+  assert.equal(values.width, 2000);
+});
 
 test("a stale preview skips that document and a selective undo preserves intervening edits", async () => {
   const { values, use } = sceneFixture();

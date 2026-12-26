@@ -1,0 +1,73 @@
+/* Foundry clips the row and reserves one column for the layer list. Scroll
+   within it so a long list can't cover the tools or the player panel. */
+#scene-controls > #scene-controls-layers:has(> #concordium-control) {
+  height: fit-content;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  width: calc(var(--control-size) + 8px);
+  margin-inline-end: -8px;
+}
+
+#concordium-control {
+  order: 2147483647;
+}
+
+#concordium-control button {
+  padding: 0;
+}
+
+#concordium-control button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #concordium-control .progress-ring[visibility="visible"] {
+    transform-origin: center;
+    animation: concordium-connecting 1.6s linear infinite;
+  }
+}
+
+@keyframes concordium-connecting {
+  to { transform: rotate(1turn); }
+}
+
+#concordium-storage {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+#concordium-storage label {
+  display: block;
+  margin: 6px 0;
+}
+#concordium-storage fieldset {
+  min-width: 0;
+  padding: 4px 12px;
+  border: 1px solid #657881;
+  border-radius: 6px;
+}
+#concordium-storage :is(select, input:not([type="checkbox"])) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  border: 1px solid #657881;
+  border-radius: 4px;
+  color: #f7f2e7;
+  background: #101c23;
+}
+#concordium-storage input[readonly] {
+  background: transparent;
+  border: 0;
+  color: #bdd2dc;
+}
+#concordium-storage button {
+  color: inherit;
+  background: #29424e;
+  margin-top: 6px;
+}
+#concordium-storage button:last-child:not(:disabled) { background: #126658; }
+#concordium-storage [hidden], #concordium-storage p:empty { display: none; }
+#concordium-storage [role="status"] { color: #ffd282; }
+#concordium-storage summary { cursor: pointer; margin: 10px 0; }

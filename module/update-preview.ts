@@ -1,3 +1,4 @@
+import { lease } from "./adapters.js";
 import type { Input } from "../shared/campaign.js";
 import { checkWrite, resolve } from "./documents.js";
 import { exclusive } from "./session.js";
@@ -10,8 +11,11 @@ interface Plan { id: string; rows: Row[] }
 declare const game: { world: { id: string }; user: { id: string } };
 const fieldValue = (data: Data, path: string) => path.split(".").reduce<unknown>((v, k) => (v as Data | null)?.[k], data);
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-function storageKey(id: string) { return "concordium.preview." + game.world.id + "." + game.user.id + "." + id; }
-function save(plan: Plan) { sessionStorage.setItem(storageKey(plan.id), JSON.stringify(plan)); }
+// A reviewed plan may never survive its authenticated world session.
+const plans = new Map<string, string>();
+export function expirePreviews() { plans.clear(); }
+function storageKey(id: string) { return JSON.stringify([game.world.id, game.user.id, id]); }
+function save(plan: Plan) { plans.set(storageKey(plan.id), JSON.stringify(plan)); }
 
 export function previewUpdates({ updates }: Input<"preview_document_updates">) {
   if (new Set(updates.map(u => u.uuid)).size !== updates.length) throw new Error("Combine updates for the same document.");
@@ -32,7 +36,8 @@ export function previewUpdates({ updates }: Input<"preview_document_updates">) {
 }
 export async function usePreview({ previewId, operation, fields }: Input<"use_update_preview">) {
   return exclusive(storageKey(previewId), async () => {
-    const raw = sessionStorage.getItem(storageKey(previewId));
+    const valid = lease();
+    const raw = plans.get(storageKey(previewId));
     if (!raw) throw new Error("Preview unavailable in this GM tab and world.");
     const plan: Plan = JSON.parse(raw);
     if (fields?.some(f => !plan.rows.some(r => r.uuid === f.uuid && r.fields.some(c => c.path === f.path)))) {
@@ -40,6 +45,7 @@ export async function usePreview({ previewId, operation, fields }: Input<"use_up
     }
     const results: { uuid: string; path: string; status: string; detail?: string }[] = [];
     for (const row of plan.rows) {
+      if (!valid()) throw new Error("Session changed. Inspect documents before continuing.");
       const selected = row.fields.filter(f => !fields || fields.some(s => s.uuid === row.uuid && s.path === f.path));
       if (!selected.length) continue;
       const report = (f: Field, status: string, detail?: string) => results.push({ uuid: row.uuid, path: f.path, status, detail });
@@ -66,6 +72,7 @@ export async function usePreview({ previewId, operation, fields }: Input<"use_up
           for (const f of writes) f.state = operation === "apply" ? "applying" : "undoing";
           save(plan);
           await doc.update(structuredClone(changes));
+          if (!valid()) throw new Error("Session changed. Inspect before retrying.");
           const saved = resolve(row.uuid).toObject();
           for (const f of writes) {
             const actual = fieldValue(saved, f.path);

@@ -2,10 +2,12 @@
 node_modules/
 dist/
 coverage/
+/test-output/
 *.tsbuildinfo
 *.log
 
 # Local configuration and credentials
+/.concordium-private
 .env
 .env.*
 !.env.example
@@ -29,6 +31,9 @@ id_ed25519
 /Logs/
 /Backups/
 /concordium/
+
+# Local game-system rulebooks and reference material
+/system-rules/
 
 # macOS metadata
 .DS_Store

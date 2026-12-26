@@ -1,170 +1,71 @@
-# Concordium
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/concordium-app.svg">
+    <img src="assets/concordium.svg" alt="" width="64" height="64" align="center">
+  </picture>
+  Concordium
+</h1>
 
-Concordium connects an AI client on your computer to your open Foundry VTT v14 GM tab. The MCP server runs locally in Docker. A Foundry module in the browser uses the GM session to read and edit the open world.
+Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world.
+
+> The party is about to reach the watchtower. Check whether both players can control their characters and see the courtyard. Is the prisoner visible through the closed door? Report what you can verify. Leave the scene unchanged.
+
+You can follow up with a specific change, inspect it in Foundry, and decide when to bring the players into the scene.
+
+## What you can do
+
+| At the table | Try asking |
+| --- | --- |
+| Prepare clues | “Make a player handout from the letter. Keep my notes about the author in a separate GM-only entry. Show me the plan first.” |
+| Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
+| Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
+| Manage a campaign | “Check which scenes still reference the old map folder. List the proposed repairs before changing any links.” |
+
+## How it works
+
+Your **AI client** (such as ChatGPT or Claude Desktop) uses the Model Context Protocol (MCP) to access tools and guides from the **Concordium companion** on your Mac. The companion sends game requests to the **Foundry module** in your open GM browser tab, even when Foundry is hosted remotely.
+
+The module handles common tasks like editing journals and setting up scenes. For [supported systems](docs/usage.md#game-systems-and-switching-worlds), Concordium automatically selects a **game system adapter** to handle game-specific rules and mechanics. If there’s no adapter for your system, you can still use Concordium for core tasks and handle game mechanics directly in Foundry.
+
+Concordium includes adapters for the following game systems.
+
+- D&D 5e
+- Call of Cthulhu 7th Edition (*Experimental*)
+- Dungeon Crawler Carl (*Experimental*)
 
 ## Quickstart
 
-Run these commands from the repository root on the computer where you open Foundry as GM. You need Docker with Compose and a Foundry v14 world. For hosted Foundry, Docker and the MCP client still run on the GM’s computer.
+> **Release status** — We’re preparing `0.8.0-alpha.1`. The download steps below apply once it’s published. Until then, you can [run from a checkout](docs/desktop-checks.md#run-from-a-checkout).
 
-### 1. Configure and build
+You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 
-Create or edit `.env`. Use exactly one origin from your Foundry address bar, including any port. Omit the path and trailing slash.
+1. **Install the companion.** Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) and expand **Assets** for the latest release. Download and open the `.dmg`, drag **Concordium** into **Applications**, then launch it.
+2. **Connect your AI client.** In the companion’s **AI Apps** tab, choose your client, click **Configure**, then quit and reopen the client.
+3. **Install the Foundry module.** Under **Assets** on the same release, right-click `module.json` and copy its link address. In Foundry Setup, open **Add-on Modules → Install Module**, paste the link into **Manifest URL**, and click **Install**.
+4. **Pair your GM tab.** Open the world as GM, enable **Concordium** under **Settings → Manage Modules**, and save. Verify the site, world, and GM in the companion, then enter the code shown in Foundry. Keep the companion running and the GM tab open.
 
-```dotenv
-# Local game at http://127.0.0.1:30000/game
-FOUNDRY_ORIGIN=http://127.0.0.1:30000
-# Hosted game at https://game.example.com/game — use this line instead
-# FOUNDRY_ORIGIN=https://game.example.com
-```
+Try a read-only request in your AI client.
 
-```sh
-docker compose up -d --build
-mkdir -p concordium
-docker compose cp concordium:/app/dist/module/. ./concordium/
-```
+> Which world and game system are connected? Tell me what you can do without changing anything.
 
-### 2. Install the module where Foundry runs
+**Connected clients can use your GM permissions.** Use a trusted client, keep pairing codes out of chat, and start with a backed-up test world. Your AI provider may receive material the assistant reads.
 
-**Local macOS or Linux.** Use the User Data Path from Foundry Setup if it differs from the default below. [Foundry data locations](https://foundryvtt.com/article/user-data/)
+The [Quick Start](docs/quick-start.md) walks through installation and pairing. The [usage guide](docs/usage.md) has worked examples, storage options, player access checks and recovery steps.
 
-```sh
-case "$(uname -s)" in
-  Darwin) foundry_data="$HOME/Library/Application Support/FoundryVTT" ;;
-  Linux)  foundry_data="$HOME/.local/share/FoundryVTT" ;;
-esac
-test -d "$foundry_data/Data/modules" && cp -R ./concordium "$foundry_data/Data/modules/"
-```
+## Bridge updates
 
-**Hosted macOS or Linux.** With SFTP access, use your host’s login and remote `Data/modules` path. On a hosted Mac this might be `/Users/gm/Library/Application Support/FoundryVTT/Data/modules`.
+Use the companion and module from the same build. If the connection fails after an update, follow [Bridge updates](docs/usage.md#bridge-updates) and [connection troubleshooting](docs/usage.md#troubleshoot-the-connection).
 
-```sh
-sftp gm@foundry-host.example
-```
+## For Developers
 
-```text
-cd "/srv/foundrydata/Data/modules"
-put -R concordium
-bye
-```
+- [CLI reference](docs/cli.md) covers profiles, client registration, named targets and storage commands.
+- [Build from source](docs/desktop-checks.md#run-from-a-checkout) to run the companion and module from a local checkout.
+- [Architecture](docs/architecture.md) follows a request from the AI client to the GM tab.
+- [How to create a game system adapter](docs/system-adapters/create-an-adapter.md) walks through a tested example.
+- [Showcases](showcases/README.md) include three example adventures and their local rehearsal instructions.
+- [Contributing](CONTRIBUTING.md) covers development on `dev`, [builds and tests](docs/desktop-checks.md#build-and-test) and the [roadmap](docs/roadmap.md).
+- [Security](SECURITY.md) explains how to report a vulnerability privately.
 
-With a hosting file manager, upload the same folder so the manifest lands at `Data/modules/concordium/module.json`. Hosts that only accept manifest URLs require a published manifest and downloadable ZIP. This development build provides a manual install.
+## License and credits
 
-### 3. Connect the GM tab and MCP client
-
-Restart Foundry after installing the module. Open the world as GM, enable **Concordium** under **Manage Modules**, then click the **Connect or disconnect Concordium** plug under **Token Controls** in an active scene. Allow local-network access if prompted and keep the tab open. [Foundry module installation](https://foundryvtt.com/article/modules/)
-
-Use **Streamable HTTP** at `http://127.0.0.1:8765/mcp` in your local MCP client. For Codex, register the endpoint with this command.
-
-```sh
-codex mcp add concordium-local --url http://127.0.0.1:8765/mcp
-```
-
-Try this in a new client session.
-
-> Use concordium-local to call `describe_capabilities` and report the connected world and game system.
-
-## Journal pages
-
-Use `create_journal_page` with a world journal's `journalUuid`, a page `title`, a `format` (`plain`, `html`, or `markdown`), and the `source`. Foundry stores plain text as an escaped HTML code block so literal markup, indentation, and blank lines survive. HTML and Markdown pages use their respective built-in source editors.
-
-`read_journal_page` returns the saved `format` and `source` for a `pageUuid`. Pass those back to `update_journal_page` as `format` and `expectedSource`, along with the revised `source`. If a GM changes a plain page into rich content, read it as HTML to retain its formatting. Foundry may normalize submitted HTML.
-
-The first tool, `read_journal_title`, returns the world ID, Foundry version, and the title and UUID of the first entry in the world's journal collection. An empty collection returns `journal: null`.
-
-Use `create_markdown_page` with a world journal's `journalUuid`, a `title`, and the `markdown` source to create a native Markdown page. It opens in Foundry's Markdown editor. After saving an edit there, pass the returned `pageUuid` to `read_markdown_page` to retrieve the current source.
-
-To edit that page through MCP, call `update_markdown_page` with the same `pageUuid`, the source you just read as `expectedMarkdown`, and the revised source as `markdown`. The GM tab checks the expected source before submitting the update to Foundry.
-
-## Show a handout to selected players
-
-Find the journal or page UUID with `find_documents`, then call `list_handout_recipients` with that `handoutUuid`. It returns connected players, their IDs, and whether each can already observe the handout. Pass the UUID and your selected `userIds` to `show_handout`. Use a page UUID to reveal one clue from a larger journal.
-
-By default, every selected player must already have Observer access. To reveal a private clue, set `temporaryReveal: true`. Foundry opens the handout on the selected clients and preserves the saved ownership settings. The response confirms Foundry accepted the request. [Foundry v14 Journal.show](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.Journal.html#show)
-
-## Prepare a scene and run an encounter
-
-Call `describe_capabilities` to identify the connected world and game system. Use `describe_document_type` to see supported fields, their live Foundry types, and the required parent. `find_documents` searches by name and returns UUIDs with pagination. For example, search for a `JournalEntry` by name, then list its `JournalEntryPage` children using the entry's UUID as `parentUuid`. Use `read_document` to fetch selected fields.
-
-1. Create a `Scene` with `apply_document_batch`. Pass the returned scene UUID as `parentUuid` to create `Token`, `Wall`, and `AmbientLight` documents. Use `find_documents` with type `Level` to get the scene's level IDs.
-2. Update a token by UUID. For example, pass `{"sight.enabled":true,"sight.range":60}` as the update's `data`. Dotted paths allow edits to individual settings.
-3. Create a `Combat` using the scene ID, then create `Combatant` documents under its UUID. Each linked participant takes the actor ID, token ID, and scene ID. Use `invoke_action` on the combat UUID to roll initiative, start combat, or advance one turn. Foundry and the installed game system handle the rolls and turn transitions.
-4. A batch runs in input order and stops at the first error. Its indexed results identify completed operations and their UUIDs, failures, and operations that never started. If the GM tab disconnects or times out during a write, that operation is marked `unknown`. Inspect the world before retrying. A new GM connection requires a new request.
-
-## Light a multi-level scene
-
-Create a scene and use its UUID to list its default level or create additional `Level` documents. Set the elevation bounds on a level with `elevation.bottom` and `elevation.top`. Use a level ID in a token’s `level` or in a light or region’s `levels` array. Scene fields include darkness, global illumination, weather, fog mode, and explored and unexplored colors. `describe_capabilities` reports the world’s fog and vision modes. `describe_document_type` for `Token` lists the detection modes registered by the game system and modules. Change one range with a dotted field such as `detectionModes.feelTremor.range`.
-
-Create a `Region` under the scene with a `shapes` array. For example, `[{"type":"cone","x":1100,"y":1200,"radius":300,"angle":60,"rotation":90}]` defines a cone in canvas pixels. Set `highlightMode` to `coverage` and `displayMeasurements` to `true` for a measured area. Updating `shapes` replaces the array. To link two regions, create a `RegionBehavior` under the origin region with `type` set to `teleportToken` and `system.destinations` set to an array of destination region UUIDs.
-
-`reset_scene_fog` requests a reset of all players’ exploration for the specified scene. The GM must be viewing that scene. Its response confirms dispatch. Foundry displays a notification when it handles the reset.
-
-## Prepare and draw a weighted roll table
-
-Create a `RollTable` and add `TableResult` children using its UUID. A text result takes a name, a description and a positive integer weight. A document result uses `type` set to `document` and a `documentUuid`. When you omit a result’s `range`, the bridge appends a range of the requested weight after the last occupied number.
-
-Call `use_roll_table` with the table UUID and operation `normalize` to rebuild all ranges and the dice formula. Weights of 3, 2 and 1 give consecutive ranges covering 1d6. Use `draw` for one result or supply a `count` for multiple draws. Draws are private and return direct results. A table with `replacement` set to `false` tracks drawn entries. Use `reset` to make them available again.
-
-## Use assets and compendium content
-
-- `browse_assets` lists a Foundry `public` or `data` directory with pagination. Use its returned paths directly in document fields.
-- `create_asset_folder` with an empty directory creates `campaign-assets-<world-id>` under the data source. Create child directories with paths relative to that root. `upload_asset` accepts base64 image, audio, or video data up to 2 MiB. It returns the stored path with a unique filename. Larger existing files can still be selected through browsing.
-- `list_compendiums` lists visible packs and the types available for single-document import. `search_compendium` returns matching entry IDs and UUIDs. Pass a pack ID, entry ID and optional matching world folder UUID to `import_compendium_entry` to create a new world copy. Repeated imports produce additional copies.
-- Use `get_document_ownership` to inspect a scene, actor, item, roll table, journal or journal page. It lists players, including offline users, with their overrides and effective levels. `set_document_ownership` changes one player or the default. Set a player’s level to `default` to remove that override. A journal page can also `inherit` from its journal.
-
-## Stage a playable encounter
-
-1. **Pin a clue.** Create a `Note` through `apply_document_batch` with the scene UUID as its parent. Set `x`, `y`, `entryId`, and optionally `pageId`, `text`, and `levels`. The link takes the journal and page **IDs**. A page must belong to the selected journal. Search notes by their displayed label with `find_documents`.
-2. **Equip an actor.** Use `give_actor_item` with a world actor UUID and a world or compendium item UUID to make an inventory copy. Each call creates one item. List/edit that inventory with the document tools using type `Item` and the actor UUID as its parent. In D&D5e you can set quantity and equipped state on item types that support them. `inspect_actor` returns the carried items, current HP, AC and available check keys. A scene token UUID selects that token’s effective actor.
-3. **Place and register the participants.** Call `stage_encounter` with the scene UUID, name, stable key, and an ordered array of placements. Each placement needs a world actor UUID and scene pixel coordinates. Optional fields include `name`, `levelId`, `hidden`, and `actorLink`. Omitted settings come from the actor prototype and Foundry defaults. Set `actorLink: false` for independently woundable scouts. The response pairs each token UUID with its combatant UUID. The encounter waits for the GM to start it. If staging is interrupted, retry the same key with the original placements. The module finds completed placements and fills in the missing tokens or roster entries.
-4. **Check the scene.** `check_scene_readiness` inspects journal and page targets, enabled teleport behaviors, and combatant references. Add `readers: [{noteUuid, userIds}]` to check who can open a particular clue. Results identify the affected document and the missing reference, disabled player, or permission. Run it again after a fix. Use a canvas playtest to verify token travel, walls, lighting and line of sight.
-5. **Roll and share.** `roll_dice` takes a Foundry formula. `roll_actor_check` takes a D&D5e actor or token UUID, a kind (`skill`, `ability`, or `save`), and a key such as `prc` or `wis`. Both return privately to MCP by default. To share a roll, supply an explicit `audience`. To share only a clue from a private table draw, pass the selected text to `post_chat`. Use `{"kind":"public"}`, `{"kind":"gm"}`, or `{"kind":"whisper","userIds":["…"]}`. `list_chat_recipients` returns user IDs and connection status. Foundry’s chat history retains whispers for offline players.
-
-For example, stage three placements with the same `actorUuid`, distinct coordinates, `hidden: true` and `actorLink: false`. Inspect the first returned token and pass its `subjectUuid`, observed `expectedHP`, and desired `hp` to `set_actor_hp`. A linked token shares the world actor’s HP.
-
-## Find and reposition a clue
-
-1. Call `search_campaign` with `{"query":"three lantern flashes","match":"any"}`. The results rank journal pages by the number of matching terms and include excerpts, document links, and separate lists of page pins and journal pins. Use `match: "all"` to require every term. Supply `readerIds` to check who can open the page and read the excerpt.
-2. Select a pin and pass its scene UUID and level ID to `preview_scene_map`. Add `proposals: [{uuid, x, y}]` to see a proposed placement alongside the original. The GM receives a PNG and exact scene coordinates. Hidden tokens are included. Rendering a proposal changes nothing in the world.
-3. Call `preview_document_updates` with `updates: [{uuid, data: {x: 1450, y: 1250}}]` to see the old and proposed values. Pass its `previewId` to `use_update_preview` with `operation: "apply"`. If a selected field changed in the meantime, apply skips that document and reports the conflict.
-4. Use the same ID with `operation: "undo"`. Each field is restored only if its current value still matches the applied value. Supply `fields: [{uuid, path: "x"}]` to undo a selection. Preview records cover updates to existing fields and last for the GM browser tab's session, including reloads. An `unknown` result means the write could not be confirmed. Read the document before making a fresh preview. These checks use the values visible to the GM tab immediately before each write.
-
-## Run a combat round
-
-Call `inspect_encounter` with a combat UUID to see turn order, initiative, HP, temporary HP, conditions and D&D5e concentration. The first inspection starts tracking changes in this GM tab. Later inspections show up to 250 changes observed during the current round.
-
-Use `set_initiative` to correct a combatant’s initiative, or `invoke_action` with `combat.previous_turn` to step back. Use `set_condition` with an actor or token UUID and a condition ID from the overview. In D&D5e, `apply_actor_damage` takes a positive amount and a damage or healing type from the overview. The system applies resistance, temporary HP and healing rules. Pass the token UUID when two unlinked tokens represent separate creatures.
-
-## Cue a scene for the table
-
-Use `switch_scene` with `operation: "view"` to inspect a scene or level privately as GM. When the players should move, use `operation: "activate"`. Find a `Playlist` by name and list its `PlaylistSound` children with `find_documents`. Call `control_playlist` with a playlist UUID, an optional sound UUID and `operation: "play"` or `"stop"`. To reveal a clue at the same moment, follow with `show_handout` for the intended players. Scene lighting changes use the existing document tools.
-
-## Troubleshoot the connection
-
-```sh
-docker compose logs --tail=50 concordium
-docker compose up -d   # Reapply an edited .env
-docker compose down    # Stop the service
-```
-
-If the client lists tools but reports a disconnected GM, reconnect the plug in Foundry. The server accepts one GM tab at a time. If the plug fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors. [Chrome local network access guide](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
-
-## Build and test
-
-Use Node.js 24, npm, and the `zip` utility to build the installable module locally:
-
-```sh
-npm ci
-npm run package:module
-```
-
-The installable module archive is `dist/concordium.zip`.
-
-To test the full path locally, use a free port 8765 and a disposable Compose project. The test uses the compiled browser module with simulated Foundry globals and an official MCP client:
-
-```sh
-export FOUNDRY_ORIGIN=https://foundry.example
-docker compose -p concordium-verify up -d --build
-node --test tests/*.mjs
-docker compose -p concordium-verify down
-unset FOUNDRY_ORIGIN
-```
+Concordium is available under the [MIT License](LICENSE). See [Credits and further reading](CREDITS.md) for external software, assets and sources behind the guides.

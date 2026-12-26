@@ -1,0 +1,129 @@
+# macOS checkout verification
+
+## Build and test
+
+Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout. Install Gitleaks for the [privacy tests](#local-privacy-checks) and rclone for the local S3 fixture. The [roadmap](roadmap.md) tracks pending development and verification.
+
+| Command | What it covers |
+| --- | --- |
+| `npm run build` | Compile the server and Foundry module. |
+| `npm run package:module` | Build and package `dist/concordium.zip`. |
+| `npm run package:macos` | Build the standalone Apple Silicon DMG, matching module ZIP and SHA-256 checksums under `dist/macos/<version>-<buildNumber>/`. |
+| `npm run test:installer` | [Test the disk image](#test-the-disk-image) on a logged-in Mac. Requires a completed installer build and free port 8765. |
+| `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
+| `node --test tests/asset-schema.mjs` | After building, compare native fields with migration policies, apply and undo repairs, validate the generated module manifest and check version ordering in memory. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these checks when the default installation is absent. |
+| `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
+| `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
+| `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
+
+## Run from a checkout
+
+Use the [contributor setup](../CONTRIBUTING.md#set-up-a-trusted-checkout) to build `dist/concordium.zip`. In a disposable Foundry installation with the world closed, back up any existing module and extract the ZIP into `Data/modules/concordium/` under the [User Data Path](https://foundryvtt.com/article/user-data/). Check that `module.json` and `bridge.js` sit directly inside that folder. Restart Foundry to discover the module.
+
+Quit any installed companion first. Run `npm run companion` from this same checkout each time you launch. For a disposable profile, use `npm run companion -- --profile /absolute/path/to/test-profile`. [Configure your AI client](quick-start.md#step-2-connect-your-chat-app), enable Concordium in the test world and [pair the GM tab](quick-start.md#step-4-pair-your-gm-tab). Changing checkouts requires a matching module and fresh pairing.
+
+To check the module’s About dialog with the [local Foundry harness](system-adapters/compatibility.md), run `node --test tests/live/about.mjs` after building. The test compares the GM dialog with the active module’s MCP metadata and verifies that a player cannot open it from settings.
+
+After module changes, run `npm run package:module` again, replace the test module with the world closed and verify the [running versions](usage.md#bridge-updates). Relaunch the companion after server or guide changes.
+
+## Local privacy checks
+
+In a trusted checkout, install Git hooks once per clone. The source tests also use Gitleaks 8.30.1 or compatible.
+
+```sh
+brew install gitleaks
+npm run privacy:install
+npm run privacy:check
+```
+
+The installer sets this repository’s `core.hooksPath` to `.githooks`. If you already use other hooks, integrate the checks into them manually. Git runs tracked hooks from the checked-out branch, so review changes to the hooks and scanner before running code from a contributor. Branches without these files lack this protection.
+
+Add private campaign names, player identifiers, hostnames and account IDs to the ignored root file `.concordium-private`, one literal per line. Matching ignores case and includes substrings. Use distinctive terms, keep the list local and never put credentials in it.
+
+The pre-commit and merge checks inspect staged files, including forced additions and partially staged changes. Gitleaks checks staged changes for secrets. The commit-message hook checks the proposed message. A missing scanner, a detected secret, a local-only path or a private term blocks the commit. Reports omit matching values. Review warnings about email addresses, account numbers and binaries manually, including visible details, embedded metadata and external rights.
+
+Run `npm run privacy:check` again after fixing and restaging. If a real secret reached a commit, stop and assess rotation and prior exposure before pushing. The source workflow checks the tracked snapshot and runs Gitleaks over reachable history without anyone’s private term list. It cannot prevent disclosure on push. Repeat the broader publication review before changing repository visibility.
+
+## Test the disk image
+
+Use an Apple Silicon Mac with the Xcode command line tools. The build targets macOS 15. The [packager](../scripts/package-macos.mjs) fetches the official Node 24.24.0 arm64 archive on first use, checks its pinned SHA-256 digest on every build and copies the executable and license. It bundles the CLI, server and dependencies, includes notices, the core guides and the embedded adapter guides, then ad hoc signs the app and verifies it before creating the DMG. The developer launcher stays separate. Keep the [release record](releases.md#build-from-a-release-record) consistent across commands.
+
+Quit any local companion before testing. The test uses a disposable home and opens two temporary copies of the app in succession. It mounts each DMG read-only, copies the app into a temporary Applications folder and ejects the image before launch. It exercises the bundled executable with only system directories on PATH. The harness uses the checkout's test dependencies and compiled helpers. It leaves the GM's registrations and worlds alone.
+
+By default, the test replaces the app with a fresh copy of the same build. To test a version upgrade, supply the earlier output directory containing its DMG, module ZIP and checksums.
+
+```sh
+npm run package:macos
+CONCORDIUM_PREVIOUS_DIR=dist/macos/0.8.0-dev-4 npm run test:installer
+```
+
+Check that both versions launch without npm, use the installed profile and run their own child server. The test configures both AI clients in the temporary home, connects a stdio MCP client and pairs a simulated GM browser with the module from the ZIP. After replacing both packages it checks the saved pairing ID, campaign folder and files, registrations, all six core guides, the embedded D&D 5e guide, active adapter tools, module version and shutdown. The test uses the real app executable and a simulated Foundry tab. A clean Mac download, Finder launch, first-open prompts, Foundry Setup and a live GM/player walkthrough remain separate [release checks](releases.md#verification).
+
+## Check coverage
+
+Run the [desktop walkthrough](#desktop-walkthrough) on the intended release build. The automated menu test invokes the window action directly. Check the actual menu and desktop app interfaces by hand, including any modes unavailable in automation. Use a path containing spaces for the folder picker and check the GM and player toolbars in a crowded world.
+
+For Foundry gameplay changes, use the [combat regression plan](../agents/combat-test-plan.md) or the [showcases](../showcases/README.md) in isolated local worlds. Record the client, game system and build privately with each result.
+
+## Automatic guide selection
+
+Concordium bundles [six core guides and three system supplements](usage.md#built-in-foundry-guides). The former `session` guide has been retired. Verify automatic selection separately from explicit retrieval. Count a successful `get_skill` call only when the server returns the matching guide. Record any fallback `resources/read` separately.
+
+### Guide selection check
+
+Use an isolated profile with no game connected. Use an empty folder for coding sessions. Run each prompt in a new conversation in ChatGPT, Codex, Claude Chat and Claude Code. Append “Advice only. Don't access my live game, local files or the web.” Record actual successful `get_skill` calls and resource reads separately. Check that no campaign or world tools were called. The following are expectations, not observed selections.
+
+| Prompt | Expected guides |
+| --- | --- |
+| How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `delivery`, `content` as needed |
+| I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
+| All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
+| How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `content` |
+| A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `content` |
+| I have a Dungeon Alchemist export. How do I import the map and check its walls? | `delivery` |
+| How do I show the players an image without giving them access to the rest of my journal? | `delivery` and `content` as needed |
+| What will Concordium do if I ask everyone to roll a Perception check? One player controls two PCs. | `combat` |
+| I want an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first? | `storage` |
+| How do I roll back my Foundry world and recover missing images? | `storage` |
+| Which D&D 5e activity card should I use to check the original damage recipients? | `dnd5e` |
+| Which total should I read on a Call of Cthulhu Sanity card? | `CoC7` |
+| How do I resolve an untrained check in Dungeon Crawler Carl? | `dungeon-crawler-carl` |
+
+If a client skips the guides, repeat with “Use Concordium’s built-in help” and record that result separately. A good answer alone does not prove the guide was read.
+
+The automated stdio test in `tests/auto-start.mjs` checks discovery, rejected inputs and exact content through both the tool and resources before a GM connects. It also checks that named connections keep local campaign instructions out of discovery and that explicit context requests respect the selected target.
+
+## Repeat the menu bar check
+
+In a logged-in Mac desktop session, run `npm run test:menu`. The first launch checks that a pairing request opens the window and that Decline dismisses the sheet without saving a pairing. The next launch opens a window briefly. It uses a private profile and a free port, checks both status images, then quits with its server running. A third launch tests force quit with a connected client. All runs must leave the server stopped. This test needs a desktop session and runs separately from the standard source checks.
+
+## Repeat the desktop runtime check
+
+Use Node.js 24 on a Mac with both desktop apps installed. Set `CHATGPT_CODEX` to the absolute path of ChatGPT’s bundled Codex executable and `CLAUDE_CODE` to the absolute path of the Claude Code executable installed by Claude Desktop. The latter path depends on the app version. Then run `npm run test:desktop` from the checkout.
+
+The check builds the companion and runs setup, repeat setup and removal in a disposable home. It then configures both clients in a fresh home, compares their registrations with the copyable settings shown in **AI Apps** and runs both desktop runtimes against those files. They share a private server on a free port with MCP over HTTP disabled. The compiled bridge runs against a simulated Foundry world. A local test server supplies scripted tool requests to Claude Code. No prompts go to a model provider, and the check leaves personal registrations and live games alone.
+
+Both clients must return the same world, system and bridge protocol. Both coding runtimes read all six core guides and the D&D5e supplement through `get_skill` and compare the results with the checkout. Codex also checks the MCP resources and, after Claude closes, the first journal title. With the GM disconnected, world reads fail and campaign files remain available. Closing the companion pipe stops the server with Codex still connected. Verify that a new stdio connection fails until the companion restarts its server on a free port. The simulated GM reconnects with the anvil and Claude Code checks the world again.
+
+## Desktop walkthrough
+
+Use a disposable profile and a copy of the designated local test world. Follow [Run from a checkout](#run-from-a-checkout).
+
+1. Use a clean Mac account. Open the companion without a saved address. Check for Waiting for Foundry. Stop the server, select a disposable campaign directory and restart it. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Compare the product version and build in [both About dialogs](usage.md#bridge-updates) and check the license in the app.
+2. Open a world as GM. Check the automatic request’s site, world, user and browser ID. Decline once and check that both prompts close. Click the anvil, enter the new code and choose **Pair & Connect**. Reload to check silent reconnection. Confirm the pairing in **Paired Worlds**. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
+3. Connect both clients at once and close one. Check that the other can still read the first journal title. Confirm it independently in Foundry. Click the green anvil to disconnect and confirm local campaign tools remain available.
+4. Reconnect using the anvil. Stop the server and check for an orange ring. Check that a new stdio session cannot restart the server. Start it from the companion, reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Leave clients connected, quit the companion and verify the local server exits.
+5. For [bridge updates](usage.md#bridge-updates), compare the ZIP manifest, Module Management, the companion’s **Module** version and the result of `describe_capabilities` after relaunching the world. Confirm the expected world and game system too.
+6. Pair a second GM using a separate local server. Verify the same world on both. Confirm that a player has no pairing controls. Grant an assistant GM access and revoke a single browser from **Access & Permissions**. Check that the first GM stays connected. Forget a pairing locally and confirm that reconnect requires a new code.
+7. In a disposable world, configure [native S3](usage.md#connect-foundrys-file-browser) and restart Foundry. Check the bucket in the native picker. Choose **Campaign Storage → S3 in Foundry**. Confirm the service address and bucket list, test a missing region and save a valid region and folder. Reopen to confirm the saved selection. Check that a missing bucket does not silently select a replacement.
+8. In **Storage**, check that the inherited service address, bucket and sharing choices are read-only. Change the connected world while the form is open and verify the previous keys cannot be tested against a new address. Without credentials, check that journal reads work while both the asset library and direct picker uploads are unavailable. Test a separate limited key per GM, confirm the same prefix and verify private files remain local.
+9. Verify the world with `describe_capabilities` and confirm `asset_library` reports the expected root and readable picker. Upload a disposable image with `upload_campaign_asset`. Check the native picker and a separate test player’s view of the image on a test scene. Download a copy, back up the library, review and replace the image, then verify the archive and restore the original under a new name. Compare both files. Check that another GM can see the shared images and cannot see local archives.
+10. Remove temporary registrations and restore the test state. Keep hosted tests and public distribution separate.
+
+## Artwork and release review
+
+The README uses [the Forge logo](../assets/concordium.svg) and the [dark app icon](../assets/concordium-app.svg). Run `npm run build:companion` to generate the Dock icon in the app bundle and `dist/Concordium-installer.png` for the macOS installer. The build refreshes the app bundle timestamp after writing the icon so the system picks up changes in an existing checkout. Repeat the build in place and check the running app’s Dock icon as well as the sidebar, About window and both menu bar states in light and dark mode.
+
+Check for a gold download badge on the local DMG file and on the mounted volume. The app keeps its plain icon. Finder stores the file icon in local metadata that a download can strip. The volume icon travels inside the image. The installer test checks the mounted volume’s custom icon flag and compares the icon with the app’s.
+
+The Forge designs originated in an AI-generated concept. The development toolbar uses a small inline SVG based on the menu bar mark. Review that vector code separately under the SVG provision and keep the larger illustrations out of the module and registry marketing. Before public release, review the README, setup page and companion against [Foundry’s AI policy](https://foundryvtt.com/article/ai-policy/) and arrange original human artwork for covered uses. The module text and setup preview are development drafts. Have a human author prepare the release UI and listing before submission.

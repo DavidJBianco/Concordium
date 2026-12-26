@@ -1,9 +1,0 @@
-name: concordium
-
-services:
-  concordium:
-    build: .
-    ports:
-      - "127.0.0.1:8765:8765"
-    environment:
-      FOUNDRY_ORIGIN: ${FOUNDRY_ORIGIN:?Set FOUNDRY_ORIGIN in .env to your Foundry game tab's origin}

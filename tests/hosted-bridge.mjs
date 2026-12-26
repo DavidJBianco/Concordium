@@ -1,63 +1,53 @@
+import { context } from "./helpers/adapter.mjs";
+import { openGMTab } from "./helpers/gm-tab.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { connectGM, startNative } from "./helpers/native.mjs";
 import { WebSocket } from "ws";
 
-// Run against the disposable Compose instance described in the README.
 test("an MCP client can read a journal through the GM's compiled module", { timeout: 15000 }, async (t) => {
-  const client = new Client({ name: "concordium-test", version: "1" });
-  t.after(() => client.close());
-  await client.connect(new StreamableHTTPClientTransport(new URL("http://127.0.0.1:8765/mcp")));
+  const { address, connect } = await startNative(t);
+  const client = await connect("concordium-test", "/mcp");
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
-    "apply_actor_damage", "apply_document_batch", "browse_assets", "check_scene_readiness",
-    "control_playlist", "create_asset_folder", "create_journal_page", "create_markdown_page",
-    "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership",
-    "give_actor_item", "import_compendium_entry", "inspect_actor", "inspect_encounter",
-    "invoke_action", "list_chat_recipients", "list_compendiums", "list_handout_recipients",
-    "post_chat", "preview_document_updates", "preview_scene_map", "read_document",
-    "read_journal_page", "read_journal_title", "read_markdown_page", "reset_scene_fog",
-    "roll_actor_check", "roll_dice", "search_campaign", "search_compendium",
-    "set_actor_hp", "set_condition", "set_document_ownership", "set_initiative",
+    "apply_document_batch", "asset_backup", "asset_library", "asset_references", "browse_assets", "campaign_context", "check_scene_readiness", "clone_scene",
+    "control_playlist", "create_asset_folder", "create_image_page", "create_journal_page", "create_markdown_page",
+    "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership", "get_skill",
+    "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "inspect_actor", "inspect_encounter", "inspect_token_selection",
+    "invoke_action", "invoke_system", "list_campaign_files", "list_chat_recipients", "list_compendiums", "list_handout_recipients", "locate_campaign_file", "migrate_assets",
+    "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "query_system", "read_campaign_text", "read_document",
+    "read_journal_page", "read_journal_title", "read_markdown_page", "reset_scene_fog", "restore_assets",
+    "roll_dice", "search_campaign", "search_compendium",
+    "set_condition", "set_document_ownership", "set_initiative", "set_token_selection",
     "show_handout", "stage_encounter", "switch_scene", "update_journal_page",
-    "update_markdown_page", "upload_asset", "use_roll_table", "use_update_preview"
+    "update_markdown_page", "upload_asset", "upload_campaign_asset", "use_roll_table", "use_update_preview", "write_campaign_text"
   ]);
-  const readTitle = () => client.callTool({ name: "read_journal_title", arguments: {} });
+  let worldContext;
+  const readTitle = () => client.callTool({ name: "read_journal_title", arguments: {worldContext} });
   assert.equal((await readTitle()).isError, true);
 
-  const rejected = new WebSocket("ws://127.0.0.1:8765/bridge", { origin: "https://unrelated.example" });
+  const rejected = new WebSocket("ws://" + address + "/concordium/bridge", { origin: "https://unrelated.example" });
   const [error] = await once(rejected, "error");
   assert.match(error.message, /403/);
 
-  let moduleSocket;
-  globalThis.WebSocket = class extends WebSocket {
-    constructor(url) {
-      super(url, { origin: process.env.FOUNDRY_ORIGIN ?? "https://foundry.example" });
-      moduleSocket = this;
-    }
-  };
-  const entry = { name: "The old watchtower", uuid: "JournalEntry.example" };
-  globalThis.game = { user: { isGM: false }, world: { id: "test-world" }, version: "14.test", journal: { contents: [entry] } };
-  globalThis.ui = { notifications: { info() {}, warn() {} } };
-  let registerControls;
-  globalThis.Hooks = { on(name, callback) {
-    assert.equal(name, "getSceneControlButtons");
-    registerControls = callback;
-  } };
-  await import("../dist/module/bridge.js");
-  const controls = { tokens: { tools: {} } };
-  registerControls(controls);
-  assert.equal(controls.tokens.tools.concordium, undefined);
-  game.user.isGM = true;
-  registerControls(controls);
-  const toggle = controls.tokens.tools.concordium.onChange;
-  toggle();
-  t.after(() => moduleSocket.terminate());
-  await once(moduleSocket, "open");
-  const expected = { world: "test-world", foundryVersion: "14.test", journal: { uuid: entry.uuid, title: entry.name } };
+  const { entry, disconnect, loseGame, restoreGame } = await openGMTab(t, address);
+  worldContext = await context(client);
+  const active = (await client.listTools()).tools.map(t => t.name);
+  for (const op of ["apply_actor_damage", "use_activity", "set_actor_hp", "roll_actor_check"]) assert.ok(active.includes(op));
+  const expected = { world: "test-world", foundryVersion: "14.371", journal: { uuid: entry.uuid, title: entry.name } };
   const replies = await Promise.all([readTitle(), readTitle()]);
   for (const reply of replies) assert.deepEqual(reply.structuredContent, expected);
+  await loseGame();
+  const unavailable = await readTitle();
+  assert.equal(unavailable.isError, true);
+  assert.equal(unavailable.structuredContent.status, "not_started");
+  assert.match(unavailable.content[0].text, /Foundry disconnected/);
+  assert(!((await client.callTool({ name: "get_skill", arguments: { skill: "setup" } })).isError));
+  await restoreGame();
+  assert.match((await readTitle()).content[0].text, /stale worldContext/);
+  worldContext = await context(client);
+  assert.deepEqual((await readTitle()).structuredContent, expected);
   const page = {
     uuid: entry.uuid + ".JournalEntryPage.note", name: "Watch", type: "text",
     text: { format: 2, markdown: "**Blue**" },
@@ -67,36 +57,34 @@ test("an MCP client can read a journal through the GM's compiled module", { time
       return this;
     }
   };
-  globalThis.CONST = { JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: 2 } };
+  globalThis.CONST = { ...globalThis.CONST, JOURNAL_ENTRY_PAGE_FORMATS: { MARKDOWN: 2 } };
   entry.pages = new Map([["note", page]]);
   game.journal.get = (id) => id === "example" ? entry : undefined;
-  const args = { pageUuid: page.uuid, expectedMarkdown: "**Blue**", markdown: "**Blue**\n\n- Stand watch." };
+  const args = { worldContext, pageUuid: page.uuid, expectedMarkdown: "**Blue**", markdown: "**Blue**\n\n- Stand watch." };
   const update = () => client.callTool({ name: "update_markdown_page", arguments: args });
   assert.equal((await update()).structuredContent.markdown, args.markdown);
   assert.equal((await update()).isError, true);
   assert.equal(page.text.markdown, args.markdown);
   game.journal.contents = [];
   assert.deepEqual((await readTitle()).structuredContent, { ...expected, journal: null });
-  toggle();
-  await once(moduleSocket, "close");
+  await disconnect();
   assert.equal((await readTitle()).isError, true);
 });
 
 test("disconnect during a batch preserves the acknowledged prefix and stops dispatch", async (t) => {
-  const client = new Client({ name: "batch-disconnect-test", version: "1" });
-  t.after(() => client.close());
-  await client.connect(new StreamableHTTPClientTransport(new URL("http://127.0.0.1:8765/mcp")));
-  const socket = new WebSocket("ws://127.0.0.1:8765/bridge", { origin: process.env.FOUNDRY_ORIGIN ?? "https://foundry.example" });
+  const { address, connect } = await startNative(t);
+  const client = await connect("batch-disconnect-test", "/mcp");
+  const socket = await connectGM(address);
   t.after(() => socket.terminate());
+  const worldContext = await context(client, socket);
   let sent = 0;
   socket.on("message", raw => {
     const request = JSON.parse(raw.toString());
     if (++sent === 1) socket.send(JSON.stringify({ id: request.id, result: { data: { uuid: "Scene.example" } } }));
     else socket.terminate();
   });
-  await once(socket, "open");
   const operations = ["A", "B", "C"].map(name => ({ op: "create", type: "Scene", data: { name } }));
-  const reply = await client.callTool({ name: "apply_document_batch", arguments: { operations } });
+  const reply = await client.callTool({ name: "apply_document_batch", arguments: { worldContext, operations } });
   assert.equal(reply.isError, true);
   assert.equal(sent, 2);
   assert.deepEqual(reply.structuredContent.results.map(r => r.status), ["completed", "unknown", "not_started"]);
@@ -188,4 +176,27 @@ test("compendium import requests a new ID and preserves the selected destination
   const result = await handleLibrary({ action: "import_compendium_entry", pack: "test.actors", entryId: "frog", folderUuid: folder.uuid });
   assert.equal(result.data.uuid, "Actor.new");
   assert.equal(result.data.sourceUuid, pack.getUuid("frog"));
+});
+
+test("large media traverses MCP HTTP and the GM WebSocket intact", async t => {
+  const { address, connect } = await startNative(t);
+  const client = await connect("media-test", "/mcp");
+  const socket = await connectGM(address);
+  t.after(() => socket.terminate());
+  const worldContext = await context(client, socket);
+  const base64 = Buffer.alloc(14 * 1024 * 1024, 0xab).toString("base64");
+  socket.once("message", raw => {
+    const cmd = JSON.parse(raw);
+    socket.send(JSON.stringify({ id: cmd.id, result: { data: { intact: cmd.base64 === base64, world: cmd.expectedWorld } } }));
+  });
+  const result = await client.callTool({ name: "upload_asset",
+    arguments: { worldContext, expectedWorld: "test", directory: "music", filename: "ambient.mp3", base64 } });
+  assert.deepEqual(result.structuredContent, { intact: true, world: "test" });
+});
+
+test("unregistered target endpoints cannot dispatch Foundry calls", async t => {
+  const { address, headers } = await startNative(t);
+  const res = await fetch("http://" + address + "/mcp/nonexistent-target", { method: "POST",
+    headers: { ...headers, "content-type":"application/json" }, body:"{}" });
+  assert.equal(res.status, 404);
 });

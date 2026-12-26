@@ -1,3 +1,4 @@
+import type { PrepCommand } from "./prep.js";
 import type { CampaignCommand } from "./campaign.js";
 import type { SessionCommand } from "./session.js";
 import type { LibraryCommand } from "./library.js";
@@ -29,7 +30,7 @@ export type JournalCommand =
   | ({ action: "create_journal_page" } & z.infer<typeof createJournalPage>)
   | ({ action: "read_journal_page" } & z.infer<typeof readPageInput>)
   | ({ action: "update_journal_page" } & z.infer<typeof updateJournalPage>);
-export type BridgeCommand = WorldCommand | LibraryCommand | JournalCommand | SessionCommand | CampaignCommand;
+export type BridgeCommand = import("./systems.js").SystemCommand | import("./play.js").PlayCommand | import('./assets.js').AssetCommand | PrepCommand | WorldCommand | LibraryCommand | JournalCommand | SessionCommand | CampaignCommand;
 export type BridgeRequest = BridgeCommand & { id: string };
 
 const journalResult = z.union([
@@ -42,7 +43,7 @@ const journalResult = z.union([
 ]);
 export const bridgeReply = z.union([
   z.object({ id: z.string().uuid(), result: z.union([journalResult, z.object({ data: z.record(z.string(), z.unknown()) })]) }),
-  z.object({ id: z.string().uuid(), error: z.string() })
+  z.object({ id: z.string().uuid(), error: z.string(), notStarted: z.literal(true).optional() })
 ]);
 
 export type JournalResult = z.infer<typeof journalResult>;

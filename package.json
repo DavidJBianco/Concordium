@@ -1,23 +1,51 @@
 {
   "name": "concordium",
-  "version": "0.1.0",
+  "version": "0.8.0-alpha.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc && cp module/module.json dist/module/module.json",
-    "package:module": "npm run build && cd dist/module && zip -j ../concordium.zip module.json *.js",
-    "start": "node dist/server/index.js"
+    "privacy:install": "node scripts/privacy.mjs install",
+    "privacy:check": "node scripts/privacy.mjs staged",
+    "build": "tsc && node scripts/build.mjs",
+    "package:macos": "npm run build -- --macos",
+    "test:installer": "node --test tests/installer.js",
+    "package:module": "npm run build -- --package",
+    "start": "npm run companion --",
+    "concordium": "node dist/server/cli.js",
+    "demo:check": "npm run build && node tests/live/demo.mjs --rehearse",
+    "demo:watchtower": "npm run build && node tests/live/demo.mjs",
+    "test:templates": "npm run build && node --test tests/live/templates.mjs",
+    "test:live": "npm run build && node tests/live/watchtower.mjs",
+    "test": "npm run build && node --test \"tests/*.mjs\"",
+    "build:companion": "npm run build -- --companion && swift scripts/macos-icons.swift && iconutil -c icns dist/Concordium.iconset -o dist/Concordium.app/Contents/Resources/Concordium.icns && swiftc -parse-as-library companion/macos/*.swift -o dist/Concordium.app/Contents/MacOS/Concordium && touch dist/Concordium.app",
+    "companion": "npm run build:companion && node scripts/companion.mjs",
+    "test:companion": "npm run build:companion && swiftc -D COMPANION_TEST -parse-as-library companion/macos/*.swift tests/CompanionCheck.swift -o dist/companion-check && node tests/companion-check.js",
+    "test:menu": "npm run build:companion && swiftc -D COMPANION_MENU_TEST -parse-as-library companion/macos/*.swift tests/MenuCheck.swift -o dist/menu-check && node tests/menu-check.js",
+    "test:desktop": "npm run test:companion && node --test tests/desktop-clients.js"
   },
   "dependencies": {
+    "@aws-sdk/client-iam": "^3.1193.0",
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/lib-storage": "^3.1193.0",
+    "@decimalturn/toml-patch": "3.3.6",
     "@modelcontextprotocol/node": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
+    "jsonc-parser": "3.3.1",
+    "mime-types": "^3.0.2",
+    "tssrp6a": "3.0.0",
     "ws": "^8.18.0",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
+    "@types/mime-types": "^3.0.1",
     "@types/node": "^24.0.0",
     "@types/ws": "^8.5.0",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
+    "esbuild": "0.28.2",
     "typescript": "~5.9.0"
   }
 }

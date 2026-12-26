@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Concordium</title>
+  <path fill="#041f3e" d="M78 0H178Q221 0 238.5 17.5T256 78V178Q256 221 238.5 238.5T178 256H78Q35 256 17.5 238.5T0 178V78Q0 35 17.5 17.5T78 0Z"/>
+  <!-- Wider gaps between facets keep the die readable in the Dock. -->
+  <g transform="translate(130 28) scale(.94)" fill="#02aea8" stroke="#041f3e" stroke-width="5" stroke-linejoin="round">
+    <path d="M0 0 52 30V90L0 120-52 90V30Z"/>
+    <path fill="#34dfba" d="M-52 30 0 0 52 30 30 41H-30Z"/>
+    <path fill="#81efd1" d="M-30 41 0 0 30 41Z"/>
+    <path fill="#05c2b0" d="M-52 30-30 41H30L52 30V90L0 100-52 90Z"/>
+    <path fill="#04d6c4" d="M-30 41H30L0 100Z"/>
+    <path fill="none" d="M-52 90-30 41M52 90 30 41M0 100V120"/>
+  </g>
+  <path fill="#f1a71c" d="M59 78Q61 91 69 94Q61 97 59 110Q57 97 49 94Q57 91 59 78ZM201 78Q203 91 211 94Q203 97 201 110Q199 97 191 94Q199 91 201 78Z"/>
+  <path fill="#47799f" d="M28 146H91V141H220V155C189 163 172 179 172 197Q172 209 190 215L197 228H153L149 220H107L103 228H69L76 215C102 211 110 186 81 179Q41 171 28 146Z"/>
+  <path fill="#cde3f3" d="M28 146H91V141H220V147H96V155Q48 155 28 146Z"/>
+</svg>

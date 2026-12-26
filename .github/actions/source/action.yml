@@ -1,0 +1,21 @@
+name: Source checks
+description: Validate the complete checkout before any distribution packaging
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: brew list --versions gitleaks || brew install gitleaks
+    - name: Check tracked files and scan Git history for secrets
+      shell: bash
+      run: node scripts/privacy.mjs ci
+    - shell: bash
+      run: npm ci --ignore-scripts
+    - name: Install the local S3 test fixture
+      shell: bash
+      run: brew list --versions rclone || brew install rclone
+    - shell: bash
+      run: npm run package:module
+    - shell: bash
+      run: npm run test:companion
+    - shell: bash
+      run: npm test

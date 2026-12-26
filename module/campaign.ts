@@ -1,3 +1,4 @@
+import { extensions } from "./adapters.js";
 import { resolve, type Doc } from "./documents.js";
 import { actorFor, exclusive } from "./session.js";
 import { searchCampaign } from "./campaign-search.js";
@@ -7,13 +8,10 @@ import type { CampaignCommand } from "../shared/campaign.js";
 
 interface BattleActor extends Doc {
   statuses: Set<string>;
-  system: { attributes?: { hp?: { value: number; max: number; temp?: number } } };
-  concentration?: { items: Set<Doc>; effects: Set<Doc> };
   toggleStatusEffect(id: string, options: { active: boolean }): Promise<unknown>;
-  applyDamage(damage: { value: number; type: string; properties: Set<string> }[]): Promise<unknown>;
 }
 interface Participant extends Doc { actor: BattleActor | null; token: Doc | null; initiative: number | null; hidden: boolean; defeated: boolean; parent: Battle }
-interface Battle extends Doc { round: number; turn: number | null; turns: Participant[]; combatant?: Participant; setInitiative(id: string, n: number): Promise<void> }
+interface Battle extends Doc { active: boolean; started: boolean; scene: Doc | null; round: number; turn: number | null; turns: Participant[]; combatant?: Participant; setInitiative(id: string, n: number): Promise<void> }
 interface Sound extends Doc { playing: boolean; parent: Playlist }
 interface Playlist extends Doc {
   playing: boolean; sounds: { contents: Sound[] }; playSound(s: Sound): Promise<unknown>; stopSound(s: Sound): Promise<unknown>;
@@ -23,22 +21,19 @@ interface Scene extends Doc {
   active: boolean; levels: { get(id: string): Doc | undefined };
   activate(options: object): Promise<Scene>; view(options: object): Promise<unknown>
 }
-declare const CONFIG: { statusEffects: { id: string; name?: string }[]; DND5E: { damageTypes: Record<string, unknown>; healingTypes: Record<string, unknown> } };
-declare const game: { system: { id: string }; combats: { get(id: string): Battle | undefined }; i18n: { localize(key: string): string } };
-declare const Hooks: { on(name: string, cb: () => void): unknown };
+declare const CONFIG: { statusEffects: { id: string; name?: string }[] };
+declare const game: { system: { id: string }; combats: { viewed?: Battle | null; get(id: string): Battle | undefined }; i18n: { localize(key: string): string } };
+declare const Hooks: { on(name: string, cb: () => void): unknown; off(name: string, id: unknown): void };
 declare const canvas: { scene: Scene | null; level: Doc | null };
-function hp(actor: BattleActor | null) {
-  const h = actor?.system.attributes?.hp;
-  return h ? { value: h.value, max: h.max, temp: h.temp ?? 0 } : null;
-}
 function combatState(battle: Battle) {
   return {
+    started: battle.started, active: battle.active, sceneUuid: battle.scene?.uuid ?? null,
+    viewed: game.combats.viewed?.uuid === battle.uuid,
     round: battle.round, turn: battle.turn, current: battle.combatant?.uuid ?? null,
     roster: battle.turns.map(c => ({
       uuid: c.uuid, name: c.name, actorUuid: c.actor?.uuid ?? null, tokenUuid: c.token?.uuid ?? null,
-      hp: hp(c.actor), statuses: [...c.actor?.statuses ?? []].sort(), initiative: c.initiative, hidden: c.hidden, defeated: c.defeated,
-      concentrating: game.system.id === "dnd5e" && !!c.actor?.concentration?.effects.size,
-      concentrationItems: [...c.actor?.concentration?.items ?? []].map(d => d.name)
+      statuses: [...c.actor?.statuses ?? []].sort(), initiative: c.initiative, hidden: c.hidden, defeated: c.defeated,
+      ...extensions("participant", c.uuid, (a, report) => a.participant?.(c.actor, report))
     }))
   };
 }
@@ -46,7 +41,7 @@ type State = ReturnType<typeof combatState>;
 interface Event { time: number; uuid: string; field: string; before: unknown; after: unknown }
 interface History { state: State; since: number; changes: Event[]; truncated: boolean }
 const histories = new Map<string, History>();
-let watching = false;
+const hooks = new Map<string, unknown>();
 function record(id: string, state: State) {
   const prior = histories.get(id);
   if (!prior) { histories.set(id, { state, since: Date.now(), changes: [], truncated: false }); return; }
@@ -68,7 +63,7 @@ function record(id: string, state: State) {
   prior.state = state;
 }
 function watch() {
-  if (watching) return;
+  if (hooks.size) return;
   const observe = () => {
     for (const id of histories.keys()) {
       const battle = game.combats.get(id);
@@ -76,9 +71,8 @@ function watch() {
     }
   };
   for (const type of ["Combat", "Combatant", "Actor", "ActorDelta", "Token", "ActiveEffect", "Item"]) {
-    for (const event of ["update", "create", "delete"]) Hooks.on(event + type, observe);
+    for (const event of ["update", "create", "delete"]) hooks.set(event + type, Hooks.on(event + type, observe));
   }
-  watching = true;
 }
 export async function handleCampaign(command: CampaignCommand): Promise<{ data: Record<string, unknown> }> {
   switch (command.action) {
@@ -97,7 +91,7 @@ export async function handleCampaign(command: CampaignCommand): Promise<{ data: 
         data: {
           combatUuid: doc.uuid, ...state, observedSince: history.since, changes: history.changes, truncated: history.truncated,
           conditions: CONFIG.statusEffects.map(s => ({ id: s.id, name: game.i18n.localize(s.name ?? s.id) })),
-          ...(game.system.id === "dnd5e" && { damageTypes: Object.keys(CONFIG.DND5E.damageTypes), healingTypes: Object.keys(CONFIG.DND5E.healingTypes) })
+          ...extensions("encounter", doc.uuid, (a, report) => a.encounter?.(report))
         }
       };
     }
@@ -115,17 +109,6 @@ export async function handleCampaign(command: CampaignCommand): Promise<{ data: 
       await actor.toggleStatusEffect(command.condition, { active: command.active });
       if (actor.statuses.has(command.condition) !== command.active) throw new Error("Foundry did not confirm the requested condition.");
       return { data: { subjectUuid: command.subjectUuid, statuses: [...actor.statuses] } };
-    }
-    case "apply_actor_damage": {
-      if (game.system.id !== "dnd5e") throw new Error("Requires D&D5e.");
-      if (![CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes].some(types => Object.hasOwn(types, command.type))) throw new Error("Unknown D&D5e damage or healing type.");
-      const actor = actorFor(command.subjectUuid) as unknown as BattleActor;
-      return exclusive(actor.uuid, async () => {
-        const before = hp(actor);
-        if (!before) throw new Error("This actor has no HP.");
-        await actor.applyDamage([{ value: command.amount, type: command.type, properties: new Set(command.properties) }]);
-        return { data: { subjectUuid: command.subjectUuid, before, after: hp(actorFor(command.subjectUuid) as unknown as BattleActor) } };
-      });
     }
     case "switch_scene": {
       const doc = resolve(command.sceneUuid);
@@ -155,4 +138,10 @@ export async function handleCampaign(command: CampaignCommand): Promise<{ data: 
       return { data: { playlistUuid: list.uuid, playing: list.playing, sounds: list.sounds.contents.map(s => ({ uuid: s.uuid, name: s.name, playing: s.playing })) } };
     }
   }
+}
+
+export function clearHistory() {
+  histories.clear();
+  for (const [name, id] of hooks) Hooks.off(name, id);
+  hooks.clear();
 }
