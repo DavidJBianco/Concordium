@@ -21,7 +21,7 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 All 188 source tests passed. The packaged module passed the Carl procedures, both rehearsal paths and the six-world switching matrix on local Foundry 14.371.
 
-**Next step** — Review the paused opening before launching an observed session. Use a copy. The supplied installation supports independent advancement. Linked GM-screen credits remain conditional.
+**Next step** — Review the paused opening before launching an observed session. Use a copy. The supplied installation supports independent advancement. The [experimental GM Screen test](system-adapters/milestone-e.md#optional-gm-screen-test) passed in isolation. Native Foundry handles linked advancement. The opening remains independent.
 
 - [x] E.1. Branch from integrated dev. Compare the supplied rules with the installed system. Verify what an ordinary world supports without a purchased compendium or configured GM screen.
 - [x] E.2. Add a peer adapter for crawler, mob and vehicle sheets, character and item preparation, native actions, Health Bar, achievements, rewards and advancement. Separate conditional features and GM decisions. Test stale requests and interruption.

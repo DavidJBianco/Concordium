@@ -6,7 +6,7 @@
 
 The D baseline fast-forwarded into dev at `def5199`. E branches from that point. The exact system ID is `dungeon-crawler-carl`. The existing build discovers its [contract](../../systems/dungeon-crawler-carl/contract.ts), [browser adapter](../../systems/dungeon-crawler-carl/adapter.ts) and guide. No production changes to core, the bridge, D&D or CoC7. Alien remains a fallback test.
 
-The [K1–K4 cases](scenarios.md#dungeon-crawler-carl--the-prize-is-probably-safe) use Foundry 14.371 and Carl 2.0.0. A blank world with no premium content supports the independent procedures below. Treat 2.0.0 on other Foundry 14 builds as compatible subject to probes, other stable Carl 2.x versions as inspection only and unknown major versions as core only. Do not infer support from the presence of an Actor type alone. The independent advancement operation is withheld when a GM screen is configured. No screen was configured on the test installation. Testing linked floor credits and linked safehouse level-up remains conditional.
+The [K1–K4 cases](scenarios.md#dungeon-crawler-carl--the-prize-is-probably-safe) use Foundry 14.371 and Carl 2.0.0. A blank world with no premium content supports the independent procedures below. Treat 2.0.0 on other Foundry 14 builds as compatible subject to probes, other stable Carl 2.x versions as inspection only and unknown major versions as core only. Do not infer support from the presence of an Actor type alone. The independent advancement operation is withheld when a GM screen is configured. The original installation had no configured screen. A subsequent isolated test exercised the native linked workflow.
 
 ## Operations and decisions
 
@@ -41,6 +41,15 @@ The [live procedure test](../../tests/live/carl.mjs) covers missing links, stale
 
 All 188 source tests passed. The extracted module ZIP passed ten Node test entries including the parent switching suite. This covered Carl procedures, two three-client rehearsals and six world sessions with two retained MCP clients. The sequence was D&D 5e 6.1.2 → CoC7 9.2 → a second CoC7 world → Alien 4.1.21 in core-only mode → Carl 2.0.0 → D&D 5e 6.1.2. The Alien test locates the creature by Actor type because relying on return order made the initial check unreliable. The final archived opening matched the brief digest and all 17 referenced asset files were present.
 
+## Optional GM Screen test
+
+[Experimental screen check](../../tests/live/carl-screen.mjs) on Foundry 14.371 and Carl 2.0.0. In a disposable copy only, the GM created a screen with Foundry’s public Actor creation API, rendered its sheet, selected it in the world setting and added the two crawlers. The normal creation dialog hides this type. Creation in this test does not establish a supported GM setup workflow.
+
+- Both owners saw the same roster. A player could not issue a group floor completion. A third independent crawler advanced before the GM issued one.
+- The GM could retract an unused completion. After Mira used it, GM undo was blocked until Mira reversed her advancement. Each player could consume a new floor completion once. A second request from either owner was refused.
+- At floor three with one pending level, Mira was blocked until the GM enabled the safehouse. One level-up succeeded and consumed the pending level.
+- After reloading and waiting for reconnection, MCP kept Carl rolls available and withheld independent advancement. The test used the native system methods for progression. It did not exercise simultaneous edits, add a production tool or change the saved opening.
+
 ## Reproduce without opening a demo
 
 Use the [local harness prerequisites](milestone-d.md#reproduce-locally) and point `CARL_PATH` at the extracted 2.0.0 package. The following runs headless. Use the printed opening directory as `PRIZE_BASELINE`. Keep its manifest, world and assets together. The check refuses a changed brief. A rebuild writes a new opening.
@@ -51,6 +60,7 @@ node --test "tests/*.mjs"
 node --test tests/live/carl.mjs
 node --test tests/live/prize.mjs
 PRIZE_BASELINE=Data/prize/opening-REPLACE node --test tests/live/prize-check.mjs
+PRIZE_BASELINE=Data/prize/opening-REPLACE node --test tests/live/carl-screen.mjs
 node --test tests/live/switching.mjs
 ```
 
