@@ -16,7 +16,7 @@ Choose the instructions for the files you have. If you used an earlier installat
 
 ### Install from a private Mac build
 
-Use the DMG and `concordium.zip` supplied together. The app targets Apple Silicon and macOS 15 or later. It includes Node.js, the local server, six core guides and supplements for D&D 5e and CoC7. You still need an AI client and access to a Foundry v14 world.
+Use the DMG and `concordium.zip` supplied together. The app targets Apple Silicon and macOS 15 or later. It includes Node.js, the local server, six core guides and supplements for D&D 5e, CoC7 and Dungeon Crawler Carl. You still need an AI client and access to a Foundry v14 world.
 
 1. Open the DMG, drag **Concordium** to **Applications**, then eject the disk image. Open the copy in Applications. This build has no Developer ID signature or notarization. If macOS blocks the first launch, verify the source and follow [Apple's guidance](https://support.apple.com/en-us/102445) only if you trust the download.
 2. With the world closed, [install the matching ZIP](#2-install-the-module-where-foundry-runs) on the Foundry host. Use the ZIP beside the DMG. This private build requires file access to the host.
@@ -184,9 +184,21 @@ With both skills verified, `start_coc7_opposed` posts one public card. Confirm t
 
 For an injured patient with positive HP and no active conditions, `apply_coc7_first_aid` checks the successful card, healer, revision and current HP. It reserves the card before healing. If interrupted, inspect the card and patient before doing anything else. The reservation prevents a second application through Concordium even when the outcome is uncertain.
 
+### Dungeon Crawler Carl
+
+Use the [Carl guide](systems/dungeon-crawler-carl/guide.md) for independent worlds. Concordium has been tested with Carl 2.0.0 on Foundry 14.371. Other stable 2.x versions offer inspection only. Check the current operations when connecting.
+
+> Prepare a delivery van with Mira as driver. Show me who is at the wheel before we roll a public Driving check.
+
+Use `inspect_actor` for the current sheet and revision. The adapter can set starting stats, create skills and attacks, assign a driver to an empty vehicle and roll native action cards. You decide hits and consequences. Give damage in points before resistance, one hit at a time. Give healing in whole Health Bar slots.
+
+> Kit earned the rescue achievement. Check the prepared rewards and claim the box. Leave it closed until I confirm the party is in a saferoom.
+
+Award, claim and opening are separate decisions. After an interruption, inspect the achievement, box and inventory before proceeding. A reserved reward requires manual review. Check marked skills before an independent session or floor checkpoint. Ending a session adds a pending level. Use the native sheet for level-up and GM-screen progression.
+
 ### Built-in Foundry guides
 
-Your AI app can read six core guides and both game supplements before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
+Your AI app can read six core guides and three game supplements before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
 
 | Guide | Use it for |
 | --- | --- |
@@ -196,6 +208,7 @@ Your AI app can read six core guides and both game supplements before you connec
 | **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
 | **Combat & Gameplay** | Initiative, player requests, targeting, token placement and scene transitions |
 | **D&D 5e** | Character planning, verification, setup and advancement, sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
+| **Dungeon Crawler Carl** | Crawler, mob and vehicle sheets, action cards, Health Bar, achievements, loot and independent advancement |
 | **CoC7** | Investigator skills, native player prompts, percentile checks, revised cards and Keeper decisions |
 | **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
 

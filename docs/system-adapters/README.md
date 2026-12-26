@@ -1,8 +1,10 @@
-# System adapters • Milestones B.1–D
+# System adapters • Milestones B.1–E
+
+**Milestone E** adds [Dungeon Crawler Carl](milestone-e.md) as the third bundled adapter. The [GM brief](prize.md) doubles as a build input. The remaining review is the observed playthrough.
 
 **B.9** adds [reviewed area templates](templates.md) before the next showcase.
 
-**B.8 review point.** See the [core scene review](scene-review.md), [D&D5e character pilot](character-review.md) and [native advancement decision](native-advancement.md). The foundation, fictional test package and D&D5e adapter are implemented. CoC7 is the second bundled adapter in C. The full switching matrix follows in D.
+**B.8 review point.** See the [core scene review](scene-review.md), [D&D5e character pilot](character-review.md) and [native advancement decision](native-advancement.md). The foundation, fictional test package and D&D5e adapter are implemented. CoC7 is the second bundled adapter in C. The full switching matrix passed in D.
 
 - [Roadmap](../roadmap.md#system-adapters) · [Four-system study](study.md) · [Acceptance scenarios](scenarios.md)
 - [Milestone B](milestone-b.md) · [Compatibility](compatibility.md) · [Hardening](hardening.md)
@@ -28,7 +30,7 @@ Exercise the [C1–C7 cases](scenarios.md#call-of-cthulhu--the-last-broadcast) o
 
 ## Design decisions
 
-Keep one module, one companion, one local MCP server and one active GM world. Bundle D&D 5e and Call of Cthulhu as peers. Exercise Alien and Dungeon Crawler Carl as core-only cases in [Milestone D](milestone-d.md). After integration, add Carl as a third bundled peer, leaving Alien core-only. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
+Keep one module, one companion, one local MCP server and one active GM world. Bundle D&D 5e, Call of Cthulhu and Dungeon Crawler Carl as peers. [Milestone D](milestone-d.md) tested Carl and Alien as core-only. [Milestone E](milestone-e.md) switches into the Carl adapter and retains Alien as core-only. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
 
 A GM switching worlds keeps the same client registration. Once the next GM tab connects, a fresh capability read identifies the world, system, versions, available actions and limitations. A GM can use journals and maps even when Concordium has no rules expertise for that world.
 

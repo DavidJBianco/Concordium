@@ -11,7 +11,7 @@ const fixtures = {
   [dnd]: [process.env.DND5E_PATH, "character", "use_activity"],
   [coc]: [process.env.COC7_PATH, "character", "check_coc7_skill"],
   [alien]: [process.env.ALIEN_PATH, "character"],
-  [carl]: [process.env.CARL_PATH, "pc"],
+  [carl]: [process.env.CARL_PATH, "pc", "change_carl_health"],
 };
 const sharedId = "RepeatedActor001";
 const invoke = (client, name, args = {}) => client.callTool({ name, arguments: args });
@@ -50,6 +50,7 @@ test("Two retained clients follow one companion across local Foundry worlds", { 
                   ? ["use_activity", "set_actor_hp"].includes(op)
                   : tool === "check_coc7_skill" && ["check_coc7_skill", "start_coc7_opposed"].includes(op),
               );
+            assert.equal(names.includes("change_carl_health"), id === carl);
             if (tool) {
               assert.equal(state.adapter.guide, id);
               assert.ok(!(await invoke(c, "get_skill", { skill: id })).isError);
@@ -126,7 +127,7 @@ async function rediscover(call) {
 }
 async function alienChecks(gm, player, call, subjectUuid) {
   const ids = await gm.evaluate(async (id) => {
-    const [s, ship, b] = await Actor.createDocuments(
+    const actors = await Actor.createDocuments(
       [
         { type: "synthetic", name: "Pilot" },
         { type: "spacecraft", name: "Tug" },
@@ -134,6 +135,7 @@ async function alienChecks(gm, player, call, subjectUuid) {
       ],
       { renderSheet: false },
     );
+    const [s, ship, b] = ["synthetic", "spacecraft", "creature"].map(type => actors.find(a => a.type === type));
     return {
       s: s.uuid,
       ship: ship.uuid,
@@ -316,5 +318,5 @@ async function carlChecks(gm, call, subjectUuid) {
   assert.deepEqual(evidence.marks, [false, true, 1, false, 2, 2]);
   console.log("Configured GM screen", evidence.screen);
   for (const id of [evidence.mob, evidence.cart])
-    assert.equal((await call("inspect_actor", { subjectUuid: id })).extensions, undefined);
+    assert.ok((await call("inspect_actor", { subjectUuid: id })).extensions[carl].revision);
 }

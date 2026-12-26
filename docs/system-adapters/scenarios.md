@@ -87,12 +87,14 @@ A tug docks with a silent freighter. Its bridge still has power, one air supply 
 
 ## Dungeon Crawler Carl • The Prize Is Probably Safe
 
+[Full authoring and play brief](prize.md) · [Milestone E evidence](milestone-e.md) · [Live checks](../../tests/live/carl.mjs)
+
 A shuttered department store has a timed evacuation contest. Two crawlers can rescue a rival with a delivery cart or take a shortcut to a saferoom. Prepare two PCs, one mob, a vehicle, a named achievement, a prepared loot box with one linked and one named reward, and marked skills at ranks four and five. Use ordinary world content. A configured GM screen is an optional comparison case only.
 
 | ID and GM request | Native comparison | Expected boundary and check |
 | --- | --- | --- |
 | K1 · “The cart clips the guard for 9 points.” | On a disposable subject with resistance 2 and slot divisor 3, compare native Health Bar changes, then heal one slot. | Expect two whole slots lost from a full bar and one restored. Check the smaller-than-one-slot case. Never send a D&D damage packet. Use a native handoff in core-only mode. |
-| K2 · “Recognize the rescue and open the prepared box in the saferoom.” | GM confirms the achievement and its recipient. Compare claim eligibility with the separate opening action. | Inspect both grants and box removal. A missing linked reward must leave the inventory unchanged. Simulate interrupted removal and failed compensation in a future test harness. Inspect evidence before any retry. Never guess contents from reward text. |
+| K2 · “Recognize the rescue and open the prepared box in the saferoom.” | GM confirms the achievement and its recipient. Compare claim eligibility with the separate opening action. | Inspect both grants and box removal. A missing linked reward must leave the inventory unchanged. Simulate interrupted removal and failed compensation in the procedure test. Inspect evidence before any retry. Never guess contents from reward text. |
 | K3 · “We played four hours and reached the stairs. Which marks are due?” | Reconcile the book's two-hour intervals with the session button. Record whether a new mark was earned after the first interval. Check the floor trigger separately. | Prompt for the exact checkpoint. A due rank-four mark clears even on a failed check. Rank five waits for floor end. Verify rank, marks, counters and history. No automatic advancement on disconnect. |
 | K4 · “End the floor for the roster.” | If an existing configured screen is usable, observe a sequence advance and one PC consuming it. Compare the second PC and an independent PC. | A second consumption by the first PC is blocked with no remaining credit. Verify independent eligibility, base membership versus token identity, and native undo restrictions. Without a screen record the conditional case as blocked. Never create one through hidden APIs. |
 

@@ -54,8 +54,8 @@ async function launch(t, fixture, presentation) {
       }
     }
     // Preserve only a requested run or a verified preparation. Never copy config, modules or license.
-    if ((fixture.watchtower || fixture.broadcast) && fixture.archive && child?.pid) {
-      if (fixture.broadcast) {
+    if ((fixture.watchtower || fixture.broadcast || fixture.prize) && fixture.archive && child?.pid) {
+      if (fixture.broadcast || fixture.prize) {
         const assets = "campaign-assets-" + world;
         await cp(path(dir,"Data",assets),path(fixture.archive,assets),{recursive:true,force:false,errorOnExist:true});
       }
@@ -73,7 +73,7 @@ async function launch(t, fixture, presentation) {
     path(config, "options.json"),
     JSON.stringify({ dataPath: dir, port, world, upnp: false, telemetry: false, hostname: "127.0.0.1" }),
   );
-  if (fixture.broadcast && fixture.baseline) {
+  if ((fixture.broadcast || fixture.prize) && fixture.baseline) {
     for (const name of ["worlds", "campaign-assets-" + world])
       await cp(path(fixture.baseline, "Data", name), path(dir, "Data", name), { recursive: true });
   } else if (fixture.watchtower) {
@@ -85,7 +85,7 @@ async function launch(t, fixture, presentation) {
     JSON.stringify({
       id: world,
       coreVersion,
-      title: fixture.broadcast ? "The Last Broadcast" : "Concordium local test",
+      title: fixture.prize ? "The Prize Is Probably Safe" : fixture.broadcast ? "The Last Broadcast" : "Concordium local test",
       system: system.id,
       systemVersion: system.version,
       compatibility: { minimum: "14", verified: "14" },
@@ -213,7 +213,7 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
   assert.match(caps.foundryVersion, /^14\./);
   assert.equal(caps.system, fixture.id);
   console.log("Local", caps.foundryVersion, caps.system, caps.systemVersion, caps.adapter.support);
-  const user = fixture.watchtower ? "Watchtower player" :
+  const user = fixture.prize && fixture.baseline ? "Mira Lane" : fixture.watchtower ? "Watchtower player" :
     fixture.broadcast && fixture.baseline ? "Tomas Reed" : await gm.evaluate(async () => {
     const name = "Fixture " + Date.now();
     await User.create({ name, role: 1 });
