@@ -2,7 +2,7 @@
 
 The first public prerelease target is **0.8.0-alpha.1**, followed by a stable **0.8.0** for D&D 5e on Foundry v14, with a macOS companion for Apple Silicon. A GM should be able to install the app from a DMG and the module from a manifest URL without a development checkout.
 
-**Status.** This document records the agreed procedure. The [current workflow](../.github/workflows/source.yml) runs source checks, builds a development module ZIP and tests the checkout-based companion. The [local installer build](desktop-checks.md#test-the-disk-image) produces a self-contained Apple Silicon DMG, its matching module ZIP and checksums. Release automation, public hosting and URL installation are pending. Track implementation in the [roadmap](roadmap.md#release-preparation).
+**Status.** The [source checks](../.github/workflows/source.yml) run on pushes and PRs. Release operations use separate workflows. Publication requires a successful manual qualification run and the repository owner’s approval of the exact archive. [PR #2](https://github.com/DavidJBianco/Concordium/pull/2) installs the workflow definitions on the default branch without publishing a release. See the [roadmap](roadmap.md#release-preparation) for remaining qualification work.
 
 ## Branches and approval
 
@@ -13,12 +13,14 @@ Dependabot alerts monitor the default branch. Run `npm audit` against the develo
 | Branch | Role | Destination |
 | --- | --- | --- |
 | `feature/*` | Develop a change from `dev`. | `dev` |
-| `dev` | Integrate tested work and prepare prereleases. | Cut `release/*` when the scope is ready. |
-| `release/*` | Stabilize a version from `dev`. Limit changes to fixes, packaging and documentation. | Reviewed pull request to `main`, then bring fixes back to `dev`. |
+| `dev` | Integrate tested work and publish approved alphas. | Cut `release/*` when the scope is ready. |
+| `release/*` | Cut one temporary branch per base version from `dev` at beta. Publish betas and release candidates here. Limit changes to fixes, packaging and documentation. | Reviewed pull request to `main`, then bring fixes back to `dev`. |
 | `hotfix/*` | Fix an urgent issue from `main`. Use a new patch version and the stable checks. | Reviewed pull request to `main`, then bring the fix back to `dev`. |
-| `main` | Keep the approved stable source. Protect against direct development pushes and force pushes. | Tag each stable release. |
+| `main` | Keep the latest stable software, with narrow documentation exceptions. Protect against direct development pushes and force pushes. | Publish the qualified files automatically on merge. |
 
-Pushes and pull requests run checks. Preparing a release, promoting to `main` and distributing externally require deliberate actions. The GM approves the specific candidate for stable promotion and the intended audience for distribution. Passing CI alone grants neither approval.
+Fix alpha issues on `dev`. During stabilization, fix issues on `release/<base>` and bring each fix back to `dev`. Do the same for `hotfix/<base>` from `main`. Avoid pulling new development into a frozen release. After publication, reconcile the branches and retire the temporary branch. Protected tags preserve every published version, including prereleases.
+
+The GM explicitly initiates prerelease publication. Approving and merging a qualified stable PR authorizes automatic publication of those exact files. Further software promotions must wait for successful publication. Do not merge a release through a documentation exception.
 
 ## Versions and builds
 
@@ -78,10 +80,32 @@ Concordium’s source is public under the [MIT license](../LICENSE). Promotion t
 
 ## Prepare a release candidate
 
-1. Verify the reviewed commit, [product version](#versions-and-builds), unused tag, bridge protocol, platform and intended audience. Build from a clean checkout on a trusted Mac with `CONCORDIUM_RELEASE_FILE` unset. Keep build records and logs in access-controlled storage outside the source tree.
-2. Use the local packager for the DMG, matching `concordium.zip` and `SHA256SUMS.txt`. For URL testing, stage a matching standalone `module.json` and verify its links before installation. Public builds require final URLs before packaging. Include licenses, notices, compatibility notes, workarounds and upgrade instructions.
-3. Keep unpublished release packages in access-controlled storage outside this repository and its Actions artifacts, caches, logs, issues and releases. Use restricted runners and an explicit retention policy for automated candidate builds.
-4. Run the [verification checks](#verification). Record the platform, system versions, skipped checks and GM assessment privately. Obtain approval for the exact files before [publishing through GitHub Releases](#public-github-release).
+1. Choose the next stage and review the version on the candidate branch. Keep the checkout and lockfile in sync. Use the current version for the first alpha. A new stable version requires its own build even if the last RC passed.
+2. Run source CI, including privacy checks, dependency audit, compilation, source tests, development ZIP and companion checks. A red run blocks packaging.
+3. Build the distribution files once on a fresh Apple Silicon runner. Retain only the DMG, installed module ZIP, matching standalone manifest, release notes and checksums as a seven-day GitHub Actions artifact. Bind the file set to the exact commit and checksum digest.
+4. On a separate fresh Mac runner, verify the downloads and run the installer from a disposable profile. Exercise an upgrade when an earlier release exists. On the trusted Mac, qualify the same files against local licensed Foundry. Never connect a persistent local runner to public pull requests. Review the files, notices, results and notes before approval.
+5. For a failing candidate, fix the source on its branch and repeat qualification. A changed commit invalidates the previous approval. Only the reviewed files may be published.
+
+### Run the workflows
+
+The [manual workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch) become available from Actions after bootstrap. The only elevated publication job runs after the read-only checks. Keep `actions/checkout`, `actions/setup-node` and `actions/upload-artifact` on approved full commit pins.
+
+1. **Prepare release** runs from `main`. Skip this step for the already versioned first alpha. Select the [source and stage](../.github/workflows/prepare.yml). From `dev`, choose `alpha` to increment, `beta` to open the release line, or `major`, `minor` or `patch` to begin the next base at alpha 1. From `release/X.Y.Z`, choose `beta`, `rc` or `stable`. Choose `hotfix` from stable `main` for an urgent patch. Stable and hotfix preparations open a draft PR. Review the resulting commit before qualification.
+2. **Qualify release** runs on the candidate branch. Select the exact branch in Actions. The [workflow](../.github/workflows/qualify.yml) runs the shared source suite and dependency audit before packaging. The installer job downloads the same archive to a fresh runner. Use **Re-run all jobs** for a fresh attempt. Review the five files in the artifact and record the run ID. An explicit `[rehearse release]` marker in a push commit on `dev` exercises the hosted jobs without qualifying for publication.
+3. **Local qualification** runs in a clean, reviewed checkout of that exact commit. Follow the [Foundry harness setup](system-adapters/compatibility.md) and authenticate GitHub CLI as the repository owner. Use a trusted Mac with Node 24, Xcode tools and the licensed local test installation. Run the commands below with the numeric run ID. Without `--approve`, no status is posted. Review the remaining [manual checks](#verification) before repeating with approval.
+4. **Publish release** runs [manually for prereleases](../.github/workflows/publish.yml) on the same branch. Confirm the exact version without `v`. For stable or hotfix candidates, rerun the PR’s `source` job after local approval and follow [stable promotion](#stable-promotion). Only a merge to `main` triggers stable publication. A Markdown-only change in `docs/` or to the root README, contribution guide, credits, security policy or agent guide skips publication.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+node scripts/release/verify.mjs local "$RUN_ID"
+# After completing the manual checks and reviewing the candidate
+node scripts/release/verify.mjs local "$RUN_ID" --approve
+```
+
+The [local check](../scripts/release/verify.mjs) compares the archive digest with GitHub, verifies each file, installs from the DMG, tests the packaged server and module through MCP, and runs the About and Watchtower tests with GM and player clients. It records only the run link, artifact ID and digest in a commit status. Keep local evidence private. If the archive expires, requalify before merging. Avoid merging near expiry. After a failed publication, check the draft and retained files before retrying. Never substitute a fresh build for an already approved archive.
+
+For automatic preparation, restrict the GitHub environment `release-preparation` to `main`. Set its secret `RELEASE_PREP_TOKEN` to a short-lived, repository-scoped credential with Contents and Pull requests write access. The default token cannot open PRs under this repository’s settings. If the push succeeds but opening the PR fails, open a draft from the prepared branch without bumping again. The other workflows require no custom credentials.
 
 ### Companion
 
@@ -98,7 +122,7 @@ Keep the module ID `concordium`. Put `module.json` at the ZIP root and publish t
 | URL | Purpose |
 | --- | --- |
 | Version-specific `module.json` | Install a particular published build. Prereleases point their `manifest` back to that fixed URL. |
-| Stable `module.json` | The only moving URL initially. Stable builds use it as their `manifest` so Foundry's Update action follows stable releases. |
+| Stable `module.json` | The moving URL is `https://github.com/DavidJBianco/Concordium/releases/latest/download/module.json`. Stable builds use it as their `manifest` so Foundry's Update action follows stable releases. |
 | Version-specific `concordium.zip` | The manifest's `download` always identifies the exact ZIP for its build. |
 
 Reserve moving alpha, beta and nightly URLs for later. Switching from a pinned prerelease to stable is explicit. Document backup and reinstall steps when switching would downgrade the module. Test channel changes before recommending them.
@@ -108,7 +132,7 @@ Reserve moving alpha, beta and nightly URLs for later. Switching from a pinned p
 | When | Required evidence |
 | --- | --- |
 | Every release build | Run applicable [source and companion tests](desktop-checks.md#build-and-test). Verify checksums, versions, manifests, ZIP layout, referenced assets, protocol compatibility, simulated GM connection and update ordering. Confirm a prerelease cannot move stable. |
-| Every installer build | In a separate [fresh hosted runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) job, install from the finished artifact with a disposable profile and no checkout. On macOS, mount, copy and eject the DMG before launch. Restrict PATH and verify the bundled runtime and resources. Check MCP, guides, settings, quit and relaunch. Upgrade from the prior release when available and verify retained data. |
+| Every installer build | On a [fresh hosted runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), use the checkout only for test tooling. Install the finished artifact into a disposable profile and launch outside the checkout. On macOS, mount, copy and eject the DMG before launch. Restrict PATH and verify the bundled runtime and resources. Check MCP, guides, settings, quit and relaunch. Upgrade from the prior release when available and verify retained data. |
 | First release on each platform and material installer, OS, runtime or startup changes | Manually qualify a clean machine. Download the installer, verify first launch and OS prompts, then exercise the desktop walkthrough. Routine releases need no dedicated physical test host. |
 | Initial module distribution and material packaging, install, compatibility or update changes | Exercise real Foundry installation and upgrade locally. Repeat on routine releases when practical. Hosted servers are optional. |
 
@@ -118,10 +142,10 @@ Pair the GM browser with the installed companion, connect the AI client and conf
 
 ## Stable promotion
 
-1. Review the release or hotfix pull request, test evidence and release notes. Resolve outstanding risks of data loss, unintended disclosure or unsafe writes. Document minor limitations and workarounds. Review representative GM workflows and player privacy with the GM.
-2. Prepare the final stable version privately. Moving from a prerelease to stable changes the version and manifest, so rebuild and rerun the applicable [verification checks](#verification) on the final DMG, ZIP and manifest. Reuse those exact files for publication.
-3. Obtain explicit GM approval for the tested source and artifacts. Merge through the protected `main` pull request. Confirm the merged source matches what passed, then tag the stable commit. If the source or packages change, repeat the affected checks and obtain approval for the revised candidate.
-4. Follow the publication steps below for an approved external release. Bring stabilization fixes back to `dev` and record the release, verification and remaining limits in the [roadmap](roadmap.md).
+1. Review the PR into `main`, test evidence, release notes and recovery plan. Resolve outstanding risks of data loss, unintended disclosure or unsafe writes. Verify GM workflows and player privacy.
+2. Require passing source checks and completed qualification for the exact PR head. Verify that the proposed merge leaves the candidate tree unchanged. If the base diverges, reconcile it on the candidate branch and qualify again.
+3. Obtain GM approval and merge. The publication workflow compares the merged tree with the qualified head and verifies the retained artifacts before publishing. It never recompiles. If publication fails, stop further software promotions and retry the same run after inspection.
+4. Bring fixes back to `dev` and update the [roadmap](roadmap.md).
 
 ## External distribution
 
@@ -130,6 +154,6 @@ The [build script](../scripts/build.mjs) copies the MIT [license](../LICENSE) in
 ### Public GitHub release
 
 1. Publish approved builds through [GitHub Releases in this repository](https://github.com/DavidJBianco/Concordium/releases) after the [public repository checks](#source-publication). Grant publishing permissions only to the approved release job. Keep source checks read-only.
-2. Confirm the release tag points to the tested commit. Match the internal build record and checksums to the approval. Create a draft release for that tag. Attach only the approved DMG, `concordium.zip`, `module.json`, checksums, notices and public documentation. Inspect nested contents for credentials, private paths, source maps, fixtures and campaign data.
+2. Confirm the release tag points to the tested commit. Match the internal build record and checksums to the approval. Create a draft release for that tag. Attach only the approved DMG, `concordium.zip`, `module.json`, checksums and release notes. Notices ship inside the packages. Inspect nested contents for credentials, private paths, source maps, fixtures and campaign data.
 3. Publish the draft with the correct release designation. Fetch the manifest and downloads anonymously, verify checksums and check the manifest's download target. For stable only, update the moving manifest last and verify it. Record the public URLs with the source commit and private test results.
 4. Keep published tags and files immutable. If publication is interrupted, inspect existing files and channel state before resuming. If verification fails, keep or restore the last known good stable pointer. Users who already installed a faulty build need a corrected newer release or explicit recovery instructions.

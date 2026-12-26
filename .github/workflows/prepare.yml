@@ -1,0 +1,46 @@
+name: Prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Source branch (dev, release/X.Y.Z or main for hotfix)
+        type: string
+        required: true
+        default: dev
+      stage:
+        description: Next stage (major, minor and patch begin a new alpha cycle)
+        required: true
+        type: choice
+        options: [alpha, beta, rc, stable, hotfix, patch, minor, major]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'DavidJBianco/Concordium' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-preparation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Update version and open a draft PR for stable releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PREP_TOKEN }}
+          SOURCE: ${{ inputs.source }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "Configure the release-preparation environment first"; exit 1; }
+          gh auth setup-git
+          node scripts/release/prepare.mjs "$SOURCE" "$STAGE"

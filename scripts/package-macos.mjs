@@ -118,7 +118,8 @@ export async function packageMac({ version, buildNumber, appResources, moduleZip
     // Finder also supports a file icon, stored separately in local metadata.
     run("swift", "scripts/macos-icons.swift", "--set-icon", icon, join(stage, image));
     await moduleZip(join(stage, "concordium.zip"), true);
-    const files = [image, "concordium.zip"];
+    await writeFile(join(stage, "module.json"), execFileSync("unzip", ["-p", join(stage, "concordium.zip"), "module.json"]));
+    const files = [image, "concordium.zip", "module.json"];
     const lines = await Promise.all(files.map(async f => await digest(join(stage, f)) + "  " + f));
     await writeFile(join(stage, "SHA256SUMS.txt"), lines.join("\n") + "\n");
     await mkdir(output, { recursive: true });

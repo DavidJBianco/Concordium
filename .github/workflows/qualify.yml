@@ -1,0 +1,80 @@
+name: Qualify release
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  checks:
+    if: >-
+      github.repository == 'DavidJBianco/Concordium' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[rehearse release]'))
+    runs-on: macos-latest
+    timeout-minutes: 20
+    outputs:
+      folder: ${{ steps.plan.outputs.folder }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/gate.mjs qualify
+      - uses: ./.github/actions/source
+      - run: npm audit --audit-level=high
+
+  package:
+    needs: checks
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run package:macos
+      - run: node scripts/release/stage.mjs
+      - name: Retain candidate for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ needs.checks.outputs.folder }}
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  installer:
+    needs: package
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Compile only the test harness dependencies
+        run: npm run build
+      - name: Download and exercise the candidate in an isolated profile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/verify.mjs hosted "$GITHUB_RUN_ID"

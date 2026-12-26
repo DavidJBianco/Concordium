@@ -15,11 +15,13 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 export const cli = fileURLToPath(new URL("../../dist/server/cli.js", import.meta.url));
 export const origin = "https://foundry.example";
 
-export async function startNative(t, { http = true, args = [], profile, pinned = true, origin: allowedOrigin = origin } = {}) {
+export async function startNative(t, { http = true, args = [], profile, pinned = true, origin: allowedOrigin = origin, app } = {}) {
   const home = await mkdtemp(path.join(tmpdir(), "concordium-test-"));
   profile ??= path.join(home, "Private profile");
   const env = { ...process.env, HOME: home };
-  const child = spawn(process.execPath, [cli, "companion-server", "--owner-pid", String(process.pid), "--profile", profile,
+  const node = app ? path.join(app, "Contents/MacOS/node") : process.execPath;
+  const entry = app ? path.join(app, "Contents/Resources/dist/server/cli.mjs") : cli;
+  const child = spawn(node, [entry, "companion-server", "--owner-pid", String(process.pid), "--profile", profile,
     ...(pinned ? ["--origin", allowedOrigin] : []), "--port", "0", ...(http ? ["--http"] : []), ...args],
     { cwd: home, env, stdio: ["pipe", "ignore", "pipe"] });
   const closed = once(child, "close");
@@ -49,7 +51,7 @@ export async function startNative(t, { http = true, args = [], profile, pinned =
       }
     });
   });
-  registerCLI(address, cli, profile, env);
+  registerCLI(address, entry, profile, env, node);
   const tokenFile = http ? (await control(address, "status")).tokenFile : undefined;
   const token = http ? (await readFile(tokenFile, "utf8")).trim() : undefined;
   const headers = token ? { Authorization: "Bearer " + token } : {};
@@ -57,7 +59,7 @@ export async function startNative(t, { http = true, args = [], profile, pinned =
     const client = new Client({ name, version: "1" });
     clients.push(client);
     await client.connect(transport === "stdio"
-      ? new StdioClientTransport({ command: process.execPath, args: [cli, "stdio", "--profile", profile], cwd: home, env: { HOME: home } })
+      ? new StdioClientTransport({ command: node, args: [entry, "stdio", "--profile", profile], cwd: home, env: { HOME: home } })
       : new StreamableHTTPClientTransport(new URL("http://" + address + transport), { requestInit: { headers } }));
     return client;
   }

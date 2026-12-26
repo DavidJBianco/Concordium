@@ -23,9 +23,9 @@ async function until(check, message) {
   assert.fail(message());
 }
 
-test("install, eject, launch, pair, replace and reconnect from the DMG", { timeout: 120000 }, async t => {
+test("install, eject, launch, pair, replace and reconnect from the DMG", { timeout: process.env.CONCORDIUM_LIVE_RELEASE ? 420000 : 120000 }, async t => {
   const { version, buildNumber, moduleVersion } = await buildRelease();
-  const current = resolve("dist/macos", version + "-" + buildNumber);
+  const current = resolve(process.env.CONCORDIUM_CANDIDATE_DIR || join("dist/macos", version + "-" + buildNumber));
   const previous = process.env.CONCORDIUM_PREVIOUS_DIR ? resolve(process.env.CONCORDIUM_PREVIOUS_DIR) : current;
   const home = await realpath(await mkdtemp(join(tmpdir(), "Concordium test ")));
   const mount = join(home, "Disk image");
@@ -163,5 +163,15 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
   assert.equal(JSON.parse(run("settings")).profile, profile);
   await replacement.disconnect();
   await stop();
+  if (process.env.CONCORDIUM_LIVE_RELEASE) {
+    const live = { ...process.env, CONCORDIUM_TEST_APP: app, TEST_MODULE_PATH: join(home, "new-module") };
+    // Node skips nested test runs if the parent test runner markers are inherited.
+    delete live.NODE_TEST_CONTEXT;
+    delete live.NODE_TEST_WORKER_ID;
+    execFileSync(process.execPath, ["--test", "--test-concurrency=1", "tests/live/about.mjs", "tests/live/watchtower.mjs"], {
+      env: live,
+      stdio: "inherit", timeout: 290000
+    });
+  }
   t.diagnostic(previous === current ? "Same-build replacement" : "Upgrade from " + previous);
 });

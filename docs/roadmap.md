@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — publish the security policy.** The repository is public. Work on `dev` and keep promotion to `main`, release distribution and advisory publication subject to separate maintainer approval.
+**Next up — publish the security policy.** The repository is public. Work on `dev`. Keep PR #2 as a source-only bootstrap. After setup, merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
@@ -16,12 +16,12 @@ The first public prerelease target is **0.8.0-alpha.1**. The [build](releases.md
 
 The [showcase builders](../showcases/README.md) work with the extracted module ZIP. The ZIP excludes agent notes, tests and showcase assets. Next, stage version-specific manifests and verify installation and updates through Foundry Setup in an isolated local world.
 
-- [ ] **Package the module.** Generate version-specific manifests and ZIPs. Automate install and upgrade through Foundry Setup in an isolated local D&D 5e world. Check the packaged companion through MCP and verify GM and player behavior.
-- [ ] **Qualify the release candidate.** Confirm the tag matches the reviewed product version and has never been published. Keep unpublished packages in restricted storage outside the source repository. Automate installation and upgrade checks on a fresh runner in an isolated build environment. Complete initial manual Mac qualification and record [release checks](releases.md#verification) and any limits.
+- [ ] **Verify the packaged module.** The Mac packager now emits matching standalone and embedded manifests with pinned downloads. Automate install and upgrade through Foundry Setup in an isolated local D&D 5e world. Check the packaged companion through MCP and verify GM and player behavior.
+- [ ] **Qualify the release candidate.** Confirm the tag matches the reviewed product version and has never been published. Retain candidate artifacts for seven days in Actions. Verify fresh-runner installation and upgrade from the previous published version when available. Complete initial manual Mac qualification and record [release checks](releases.md#verification) and any limits.
 - [ ] **Review release contents.** Check each package’s third-party notices against [Credits](../CREDITS.md) and verify that test and showcase dependencies stay outside the release. Review [artwork](desktop-checks.md#artwork-and-release-review) and prepare GM installation and upgrade instructions. Verify the DMG, module ZIP and installation manifest all identify the same build.
 - [ ] **Review before promotion.** Check the candidate diff and CI evidence with the GM. Finish the candidate checks above and obtain explicit approval before merging into `main`.
 - [ ] **After promotion**, verify the default branch, Hono alert and final [repository checks](releases.md#source-publication), including any new logs or refs.
-- [ ] **Prepare public distribution.** With approval, configure the restricted publishing workflow and stable manifest for [GitHub Releases in this repository](releases.md#public-github-release). Rehearse publication privately first.
+- [ ] **Enable release automation after bootstrap.** Restrict the preparation environment to `main` and provision its credential. Follow the [release workflows](releases.md#run-the-workflows). Qualify `0.8.0-alpha.1` on `dev`, rehearse without publishing, then obtain explicit approval for the first prerelease. Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
 ## System adapters

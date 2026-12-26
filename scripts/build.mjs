@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
+import { releaseURLs } from "./release/policy.mjs";
 import { buildRelease } from "./release.mjs";
 import { installedModuleId, treeId } from "../dist/server/environment.js";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
@@ -99,7 +100,9 @@ async function moduleZip(file, installed) {
   const files = sources.filter(name => name.endsWith(".ts") && !name.endsWith(".d.ts"))
     .map(name => name.slice(0, -3) + ".js");
   for (const name of ["module.json", "LICENSE", "setup.html", "control.css", "build-info.js", "asset-path.js", "pairing-wire.js", "tssrp6a-LICENSE", "zod-LICENSE", "installed.js", ...files.sort()]) {
-    if (installed && name === "build-info.js") zip.addBuffer(Buffer.from(moduleInfo(installedModuleId)), name);
+    if (installed && name === "module.json")
+      zip.addBuffer(Buffer.from(JSON.stringify({ ...manifest, ...releaseURLs({ version, base }) }, null, 2) + "\n"), name);
+    else if (installed && name === "build-info.js") zip.addBuffer(Buffer.from(moduleInfo(installedModuleId)), name);
     else zip.addFile(new URL(name, moduleDir), name);
   }
   zip.end();

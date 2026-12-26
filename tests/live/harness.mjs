@@ -125,7 +125,7 @@ async function launch(t, fixture, presentation) {
 export async function runWorld(t, fixture, scenario, { positionWindow, presentation = !!positionWindow, single = !!positionWindow && gmOnly() } = {}) {
   const world = worldId(fixture);
   const { origin, version } = await launch(t, fixture, presentation);
-  const { address, connect } = fixture.server ?? await startNative(t, { origin });
+  const { address, connect } = fixture.server ?? await startNative(t, { origin, app: process.env.CONCORDIUM_TEST_APP });
   const client = fixture.client ?? await connect("adapter-test");
   const openPage = await scenarioBrowsers(t, chromium, positionWindow, presentation, single);
   async function join(role, {background = false} = {}) {
