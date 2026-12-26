@@ -1,14 +1,14 @@
 # Concordium development roadmap
 
-**Next up — publish the security policy.** The repository is public. Work on `dev`. Keep PR #2 as a source-only bootstrap. After setup, merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — qualify the first public alpha.** Work on `dev`. PR #2 installed the workflows on `main` without publishing a release. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
 The [security policy](../SECURITY.md) covers GitHub-only reporting, response targets and [public disclosure](../SECURITY.md#public-disclosure). Private vulnerability reporting is enabled. The maintainer watches all activity with email notifications enabled. Secret scanning, push protection, Dependabot alerts and automatic security updates are enabled.
 
-- [ ] **Publish the policy on `main`.** The default branch requires the `source` check and currently lacks its [workflow](../.github/workflows/source.yml). Include the workflow and its prerequisites, `SECURITY.md` and the linked usage guide in the reviewed promotion from `dev`. Confirm the check passes before merging. Verify the policy appears on GitHub’s Security page and above the report form. Check the reporting link and recovery instructions.
-- [ ] **Verify reporting as a reader.** Confirm a signed-in non-maintainer can open the form. Email delivery remains untested. Follow the [repository checks](releases.md#source-publication).
-- [ ] **Review public repository settings.** Recheck protections, workflows, logs, artifacts and new refs since the last audit.
+- [x] **Publish the policy on `main`.** Verified the [live policy](https://github.com/DavidJBianco/Concordium/security/policy), the advisories link and the pairing and recovery anchors.
+- [ ] **Verify reporting as a reader.** The maintainer sees the advisory dashboard. Confirm a signed-in non-maintainer can open the private report form and see the policy above it. Email delivery remains untested. Follow the [repository checks](releases.md#source-publication).
+- [x] **Review public repository settings.** Checked branch and tag rules, workflow permissions, active workflows, recent logs, artifacts, caches and advertised refs after the merge.
 
 ## Release preparation
 
@@ -20,7 +20,7 @@ The [showcase builders](../showcases/README.md) work with the extracted module Z
 - [ ] **Qualify the release candidate.** Confirm the tag matches the reviewed product version and has never been published. Retain candidate artifacts for seven days in Actions. Verify fresh-runner installation and upgrade from the previous published version when available. Complete initial manual Mac qualification and record [release checks](releases.md#verification) and any limits.
 - [ ] **Review release contents.** Check each package’s third-party notices against [Credits](../CREDITS.md) and verify that test and showcase dependencies stay outside the release. Review [artwork](desktop-checks.md#artwork-and-release-review) and prepare GM installation and upgrade instructions. Verify the DMG, module ZIP and installation manifest all identify the same build.
 - [ ] **Review before promotion.** Check the candidate diff and CI evidence with the GM. Finish the candidate checks above and obtain explicit approval before merging into `main`.
-- [ ] **After promotion**, verify the default branch, Hono alert and final [repository checks](releases.md#source-publication), including any new logs or refs.
+- [x] **Verify the initial merge.** The tree on `main` matches the reviewed `dev` commit. GitHub marked the Hono alert fixed. The publication gate skipped release creation and no tags were created.
 - [x] **Configure release preparation.** Verified the `main` environment restriction, read-only defaults and Actions PR permission. Preparation uses the built-in token. A local Git rehearsal verified the commit passed to read-only CI even when draft creation failed.
 - [ ] **Verify release automation after bootstrap.** Follow the [release workflows](releases.md#run-the-workflows). Qualify the already versioned `0.8.0-alpha.1` on `dev`, rehearse without publishing, then obtain explicit approval for the first prerelease. Verify hosted preparation and its `prepared-source` check on the next version bump. Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
