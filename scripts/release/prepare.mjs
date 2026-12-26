@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { gh, git } from "./github.mjs";
+import { gh, git, output } from "./github.mjs";
 import { prepare, repo } from "./policy.mjs";
 
 // Run from the default branch. Never execute package scripts from the target branch.
@@ -26,6 +26,7 @@ git("add", "--", "package.json", "package-lock.json");
 git("-c", "user.name=github-actions[bot]", "-c", "user.email=github-actions[bot]@users.noreply.github.com",
   "commit", "-m", "Prepare Concordium " + tag);
 git("push", "origin", "HEAD:refs/heads/" + branch);
+output({ sha: git("rev-parse", "HEAD") });
 if (info.version === info.base) {
   const existing = gh("pr", "list", "--repo", repo, "--base", "main", "--head", branch, "--json", "url", "--jq", ".[0].url // empty");
   console.log(existing || gh("pr", "create", "--repo", repo, "--base", "main", "--head", branch,

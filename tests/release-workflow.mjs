@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { releaseInfo } from "../scripts/release.mjs";
 import { artifactName, bootstrap, checkBranch, prepare, releaseURLs, repo, sourceOnly, stableURL, url,
   verifyCandidate } from "../scripts/release/policy.mjs";
@@ -31,6 +32,42 @@ test("stage choices freeze a release line and keep hotfixes separate", () => {
   assert.throws(() => prepare("0.8.0-rc.1", "beta", "release/0.8.0"));
   assert.throws(() => checkBranch(alpha, "release/0.8.0"));
   assert.throws(() => checkBranch(releaseInfo({ version: "0.8.0-dev.1" }), "release/0.8.0"));
+});
+
+test("preparation reports the pushed commit even when opening its draft fails", t => {
+  const dir = mkdtempSync(join(tmpdir(), "concordium-prepare-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const output = join(dir, "output");
+  const env = {
+    PATH: dir + ":" + process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+    GITHUB_REPOSITORY: repo, GITHUB_REF: "refs/heads/main", GITHUB_OUTPUT: output
+  };
+  const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: dir, env, encoding: "utf8", stdio: "pipe" }).trim();
+  const git = (...args) => run("git", ...args);
+  const script = fileURLToPath(new URL("../scripts/release/prepare.mjs", import.meta.url));
+  const bump = (...args) => run(process.execPath, script, ...args);
+  git("init", "--initial-branch=main");
+  git("init", "--bare", "remote.git");
+  git("remote", "add", "origin", join(dir, "remote.git"));
+  const pkg = { version: alpha.version };
+  writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
+  writeFileSync(join(dir, "package-lock.json"), JSON.stringify({ ...pkg, packages: { "": pkg } }));
+  git("add", "package.json", "package-lock.json");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "Fixture");
+  git("push", "origin", "main:dev");
+  writeFileSync(join(dir, "gh"), '#!/bin/sh\necho "$@" >> calls\ntest "$1 $2" = "pr list"\n', { mode: 0o755 });
+
+  bump("dev", "beta");
+  const branch = "release/0.8.0";
+  const remoteHead = () => git("--git-dir=remote.git", "rev-parse", "refs/heads/" + branch);
+  const beta = remoteHead();
+  assert.equal(readFileSync(output, "utf8"), "sha=" + beta + "\n");
+  git("switch", "main");
+  git("branch", "-D", branch);
+  assert.throws(() => bump(branch, "stable"), /gh pr create/);
+  assert.match(readFileSync(join(dir, "calls"), "utf8"), /^pr list .*\npr create .*--base main .*--draft .*\n$/);
+  assert.notEqual(remoteHead(), beta);
+  assert.equal(readFileSync(output, "utf8"), "sha=" + beta + "\nsha=" + remoteHead() + "\n");
 });
 
 test("only the bootstrap PR and a narrow documentation list bypass publication", () => {

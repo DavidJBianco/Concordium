@@ -26,6 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: release-preparation
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,11 +41,34 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Update version and open a draft PR for stable releases
+        id: version
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PREP_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ inputs.source }}
           STAGE: ${{ inputs.stage }}
         run: |
-          test -n "$GH_TOKEN" || { echo "Configure the release-preparation environment first"; exit 1; }
-          gh auth setup-git
+          gh auth setup-git --hostname github.com
           node scripts/release/prepare.mjs "$SOURCE" "$STAGE"
+
+  # Token-authenticated pushes don't trigger push workflows. Check the pushed
+  # commit even if creating its draft PR subsequently failed.
+  prepared-source:
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.outputs.sha != '' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify prepared commit
+        env:
+          EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: ./.github/actions/source

@@ -105,7 +105,9 @@ node scripts/release/verify.mjs local "$RUN_ID" --approve
 
 The [local check](../scripts/release/verify.mjs) compares the archive digest with GitHub, verifies each file, installs from the DMG, tests the packaged server and module through MCP, and runs the About and Watchtower tests with GM and player clients. It records only the run link, artifact ID and digest in a commit status. Keep local evidence private. If the archive expires, requalify before merging. Avoid merging near expiry. After a failed publication, check the draft and retained files before retrying. Never substitute a fresh build for an already approved archive.
 
-For automatic preparation, restrict the GitHub environment `release-preparation` to `main`. Set its secret `RELEASE_PREP_TOKEN` to a short-lived, repository-scoped credential with Contents and Pull requests write access. The default token cannot open PRs under this repository’s settings. If the push succeeds but opening the PR fails, open a draft from the prepared branch without bumping again. The other workflows require no custom credentials.
+Keep the `release-preparation` environment restricted to `main`, default workflow permissions read-only and Actions PR creation enabled. Only the `prepare` job in this workflow gets Contents and Pull requests write access through GitHub’s built-in `GITHUB_TOKEN`. It never approves or merges PRs. If opening a draft fails after the push, open it from the prepared branch without bumping again.
+
+GitHub [suppresses push workflows for this token](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow). Check the read-only `prepared-source` job in **Prepare release** for the full source suite on the exact pushed commit. The required PR check, `source`, also verifies promotion eligibility. If the draft shows **Approve workflows to run**, a maintainer can start that check after local qualification. This authorizes the checks only.
 
 ### Companion
 
