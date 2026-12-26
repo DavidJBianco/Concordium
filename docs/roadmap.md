@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — verify module installation and updates** for the private 0.8.0 build. Stage version-specific manifests for the installer ZIPs and exercise Foundry Setup in an isolated local world. Keep the system-adapter research separate. A [direct tester handoff](releases.md#direct-handoff-to-a-tester) can precede public hosting once licensing and installation checks are complete.
+**Next up — verify module installation and updates** for the private 0.8.0 build. Stage version-specific manifests for the installer ZIPs and exercise Foundry Setup in an isolated local world. Integrate the verified system-adapter baseline before starting the Carl adapter. A [direct tester handoff](releases.md#direct-handoff-to-a-tester) can precede public hosting once licensing and installation checks are complete.
 
 **Combat follow-up.** The [mixed Hold Person test](combat-072-results.md#split-decision-on-072) exposed the manual safeguard now covered by a reviewed D&D5e workflow. Keep native checks for other spells. Resume the [guide selection check](desktop-checks.md#guide-selection-check) separately. Revisit GM-directed NPC turns after resolving the high-impact combat gaps.
 
@@ -9,6 +9,19 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 ## Active work
 
 ### System adapters
+
+#### D · Verify switching before integration
+
+- [x] [Local matrix and failure review](system-adapters/milestone-d.md). All 186 source tests and six local worlds passed with one companion and two retained clients. Confirmed core-only fallback, same-system replacement, stale preview rejection and recovery after interrupted requests. Conditional Carl GM-screen credits and third-party desktop refresh remain unverified.
+- [ ] Integrate into dev after the pre-merge review. Begin E on a new branch.
+
+#### E · Dungeon Crawler Carl
+
+- [ ] E.1. Branch from integrated dev. Compare the supplied rules with the installed system. Verify what an ordinary world supports without a purchased compendium or configured GM screen.
+- [ ] E.2. Add a peer adapter for crawler, mob and vehicle sheets, character and item preparation, native actions, Health Bar, achievements, rewards and advancement. Separate conditional features and GM decisions. Test stale requests and interruption.
+- [ ] E.3. Expand *The Prize Is Probably Safe* into an original 45–60 minute showcase. Author a standalone brief and assets for connected locations, hazards, rival rescue, vehicle encounter, saferoom and floor exit.
+- [ ] E.4. Build from the brief in a blank local world through Concordium. Verify uploads, maps, walls, permissions, distinctive portraits, linked rewards, private clues and player handouts. Report any native setup separately.
+- [ ] E.5. Rehearse diverging choices as GM and players in copies of the exact build. Verify mechanics, inventories and progression. Hold the fresh opening for the GM's review before observed play. Keep Alien core-only.
 
 #### C · Call of Cthulhu 7th Edition
 
@@ -20,11 +33,11 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 - [x] C.6. Verify native Sanity readings, two-party opposed setup and guarded one-point First Aid through MCP. Keep adjudication and participant choices explicit.
 - [x] C.7. Rebuild the paused opening with portraits, visible names, the gallery, three survivors and two power indicators. Test separate player control, framing, attribution, action logging and private recap on a disposable copy.
 
-**Review checkpoint.** [Milestone C results](system-adapters/milestone-c.md) and [The Last Broadcast](system-adapters/last-broadcast.md) are ready. The revised local opening is paused. The original opening and completed session are preserved. Next, review before another observed run or Milestone D.
+**Review checkpoint.** [Milestone C results](system-adapters/milestone-c.md) and [The Last Broadcast](system-adapters/last-broadcast.md) are ready. The revised local opening is paused. The original opening and completed session are preserved. Continue to D. Wait for the GM before another observed run.
 
 All 184 source tests, companion checks and the local Foundry 14.371 procedures passed. Tested CoC7 9.2 and 8.18 with independent Keeper and player clients and reran the D&D 6.1.2 regression. The module ZIP matched all 33 build files. A single companion followed compiled GM fixtures through D&D → CoC7 → D&D. No shared runtime change was needed. Shared guidance now defers to a verified adapter prompt when present.
 
-The follow-up passed all 184 source tests, both CoC7 procedure suites, the D&D regression, the 33-file ZIP comparison and a five-client rehearsal on CoC7 9.2. Native controls handle contested rolls, push, Luck, combat and Sanity application. The fixture supplies investigator sheet data and token display preferences. Pulp rules, other Foundry builds, the live switching matrix and the revised voice pacing remain unverified.
+The follow-up passed all 184 source tests, both CoC7 procedure suites, the D&D regression, the 33-file ZIP comparison and a five-client rehearsal on CoC7 9.2. Native controls handle contested rolls, push, Luck, combat and Sanity application. The fixture supplies investigator sheet data and token display preferences. Pulp rules, other Foundry builds, the revised voice pacing and desktop UI refresh remain unverified.
 
 #### B.9 · Area templates before the next rehearsal
 
@@ -59,7 +72,7 @@ The party escaped with Orin and the ledger after the alarm. Both clients confirm
 - [x] **Readable clue.** Verified editable Markdown and four separate clue lines in the player handout.
 - [x] **Physical key.** Two pickup attempts produced one illustrated key. Verified possession at the cell lock on a copy. The opening inventory remains unchanged.
 
-All 169 source tests and the packaged local Foundry regression passed. The three-scene [previous rehearsal](system-adapters/showcase-rebuild.md) stopped during round two. Its data remains separate. B.8 is complete. Retain the [shared guidance](system-adapters/scene-review.md) and [native advancement decisions](system-adapters/native-advancement.md). Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution and CoC7 implementation remain deferred.
+All 169 source tests and the packaged local Foundry regression passed. The three-scene [previous rehearsal](system-adapters/showcase-rebuild.md) stopped during round two. Its data remains separate. B.8 is complete. Retain the [shared guidance](system-adapters/scene-review.md) and [native advancement decisions](system-adapters/native-advancement.md). Use Foundry 14 locally. Hosted work requires explicit GM authorization. External distribution remains deferred. See C above for the later CoC7 implementation.
 
 [Architecture](system-adapters/README.md) · [Implementation](system-adapters/milestone-b.md) · [Compatibility](system-adapters/compatibility.md) · [Hardening](system-adapters/hardening.md) · [Local showcase](system-adapters/showcase-build.md) · [Pre-play fixes and research](system-adapters/showcase-checks.md)
 
@@ -101,7 +114,7 @@ All 169 source tests and the packaged local Foundry regression passed. The three
 - [x] **Integrate dev at `a07395e`.** Merged Apple Silicon packaging and automatic pairing into the adapter branch. Keep per-client world context and refresh active tools when a paired site or system changes. Passed 165 source tests, companion checks, the DMG same-build replacement test with seven guides, and three packaged loopback tests on Foundry 14.371 including core only and D&D5e 6.1.2. Separate temporary copies of the paused showcase passed all 46 character goals with the original and merged checkout modules. The saved game remains intact.
 - **Packaging limit.** The two local build 4 checkouts use different bridge protocols. Use matching artifacts. Allocate a distinct build number before sharing. A cross-branch installer upgrade, hosted testing and a clean-machine installation remain unverified.
 - [x] **C · 8–9.** Implemented the CoC7 proof of concept and prepared The Last Broadcast for review. See C.1–C.7 above.
-- [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
+- [x] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 
 ### Release preparation
 

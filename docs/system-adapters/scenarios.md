@@ -2,7 +2,7 @@
 
 [Design review](README.md) · [Mechanics and source evidence](study.md)
 
-These are original briefs and proposed tests. See [original Milestone B coverage](milestone-b.md) and the [B.5 matrix and reusable local scenario](compatibility.md). Use only local disposable worlds unless the GM explicitly authorizes a hosted test. The agent can operate independent GM and player browser sessions. Human participation is optional for usability. The D&D and CoC7 scenarios are initial adapter targets. Alien and Carl exercise the core, native comparison and design limits. The fifth system runs only in a test checkout.
+These are original briefs and proposed tests. See [original Milestone B coverage](milestone-b.md) and the [B.5 matrix and reusable local scenario](compatibility.md). Use only local disposable worlds unless the GM explicitly authorizes a hosted test. The agent can operate independent GM and player browser sessions. Human participation is optional for usability. The D&D and CoC7 scenarios are initial adapter targets. Alien and Carl exercise core-only behavior in D. Repeat the Carl cases with a real adapter and a separate authoring and playthrough test in E. The fifth system runs only in a test checkout.
 
 ## B.7 feasibility checkpoint
 

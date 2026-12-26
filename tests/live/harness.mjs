@@ -14,9 +14,9 @@ import assert from "node:assert/strict";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
 const root = process.env.FOUNDRY_APP_PATH || "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app";
 const data = process.env.FOUNDRY_DATA_PATH || path(homedir(), "Library/Application Support/FoundryVTT");
-const worldId = fixture => fixture.broadcast ? "last-broadcast" : fixture.watchtower ? "bell-watchtower-five" : "concordium-local-test";
+const worldId = fixture => fixture.world ?? (fixture.broadcast ? "last-broadcast" : fixture.watchtower ? "bell-watchtower-five" : "concordium-local-test");
 
-async function loopbackPort() {
+export async function loopbackPort() {
   const probe = createServer();
   probe.listen(0, "127.0.0.1");
   await once(probe, "listening");
@@ -28,6 +28,7 @@ async function loopbackPort() {
 // Never accept a server URL. Only a fresh process we started may receive a browser session.
 async function launch(t, fixture, presentation) {
   const world = worldId(fixture);
+  assert.match(world, /^[a-z][a-z0-9-]*$/);
   const systemDir = fixture.directory ?? path(data, "Data", "systems", fixture.id);
   const system = JSON.parse(await readFile(path(systemDir, "system.json"), "utf8"));
   assert.equal(system.id, fixture.id);
@@ -38,7 +39,7 @@ async function launch(t, fixture, presentation) {
     .slice(0, 2)
     .join(".");
   assert.match(coreVersion, /^14[.]\d+$/);
-  const port = await loopbackPort();
+  const port = fixture.port ?? await loopbackPort();
   let child, closed;
   t.after(async () => {
     if (child?.pid) {
@@ -124,8 +125,8 @@ async function launch(t, fixture, presentation) {
 export async function runWorld(t, fixture, scenario, { positionWindow, presentation = !!positionWindow, single = !!positionWindow && gmOnly() } = {}) {
   const world = worldId(fixture);
   const { origin, version } = await launch(t, fixture, presentation);
-  const { address, connect } = await startNative(t, { origin });
-  const client = await connect("adapter-test");
+  const { address, connect } = fixture.server ?? await startNative(t, { origin });
+  const client = fixture.client ?? await connect("adapter-test");
   const openPage = await scenarioBrowsers(t, chromium, positionWindow, presentation, single);
   async function join(role, {background = false} = {}) {
     const page = await openPage(role === "Gamemaster", background);

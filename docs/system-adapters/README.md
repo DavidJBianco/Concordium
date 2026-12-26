@@ -1,4 +1,4 @@
-# System adapters • Milestones B.1–C
+# System adapters • Milestones B.1–D
 
 **B.9** adds [reviewed area templates](templates.md) before the next showcase.
 
@@ -28,7 +28,7 @@ Exercise the [C1–C7 cases](scenarios.md#call-of-cthulhu--the-last-broadcast) o
 
 ## Design decisions
 
-Keep one module, one companion, one local MCP server and one active GM world. Bundle D&D 5e and Call of Cthulhu as peers. Keep Alien and Dungeon Crawler Carl as design cases and real-world tests of core-only behavior. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
+Keep one module, one companion, one local MCP server and one active GM world. Bundle D&D 5e and Call of Cthulhu as peers. Exercise Alien and Dungeon Crawler Carl as core-only cases in [Milestone D](milestone-d.md). After integration, add Carl as a third bundled peer, leaving Alien core-only. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
 
 A GM switching worlds keeps the same client registration. Once the next GM tab connects, a fresh capability read identifies the world, system, versions, available actions and limitations. A GM can use journals and maps even when Concordium has no rules expertise for that world.
 
