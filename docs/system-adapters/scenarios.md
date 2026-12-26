@@ -56,6 +56,8 @@ Repeat D2–D3 with changed targets during the dialog, a cancelled use and an in
 
 ## Call of Cthulhu • The Last Broadcast
 
+See the [Keeper brief](last-broadcast.md) for the paused opening and the [C1–C7 evidence](milestone-c.md#local-evidence) for the separate local tests.
+
 In 1927 a coastal transmitter is broadcasting the crew's voices three days after their disappearance. The operator's log ends tomorrow. Repairing the receiver reveals a tidal warning. An injured technician has locked the only safe route to the caves. The investigators can cut power, follow the broadcast or evacuate. A failed check should change the cost of reaching the caves rather than strand the investigation.
 
 Prepare four original investigators. Eleanor is a radio engineer with Electrical Repair 60 and Sanity 55. Ruth is a reporter with Persuade 55. Leon is a medic with First Aid 65. Tomas is a surveyor with Spot Hidden 50. Give each a distinct controller or record an explicit substitute. Create the harbormaster and technician, a public tide chart, a private log, two copies of a spare radio and a sealed service door. Use existing owned Skill Items except in the missing-skill test.
@@ -70,7 +72,7 @@ Prepare four original investigators. Eleanor is a radio engineer with Electrical
 | C6 · Caves — “Only the two who saw the signal make a 0/1d6 Sanity check.” | Use a fresh named reason for both investigators. Record initial Sanity, individual cards and loss application. | With no modifiers or prior exposure, a success loses zero. A non-fumble failure with a loss of 3 takes Eleanor from 55 to 52. Verify the reason and actual loss once. Test earlier exposure and a larger loss requiring a further check separately. No prompt or disclosure to the other two. |
 | C7 · Exit — “Read back the last check after reconnecting.” | Retain an ordinary card, change its state through native controls and reopen chat. | Require fresh discovery and inspect the current result. A saved pending action from the prior context cannot be replayed. Preserve the Keeper's edits and existing visibility. |
 
-**Initial pass criteria.** Require inspection, verified authorized existing-skill checks and supported result reads. Keep native handoffs for unverified opposed initiation, push, damage and Sanity. Prove that manual steps are reported accurately. Record missing automation separately. Repeat against another version before claiming compatibility.
+**Initial pass criteria.** Require inspection, verified authorized existing-skill checks and supported result reads. Start public two-skill contests through the adapter. Verify one confirmed First Aid point and reject stale or reused evidence. Check a Sanity percentile of 10 when the generic dice sum is 20. Keep native handoffs for participant rolls, pushes, damage and Sanity decisions. Prove that manual steps are reported accurately. Record missing automation separately. Repeat against another version before claiming compatibility.
 
 ## Alien Evolved • The Silent Cargo
 

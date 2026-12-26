@@ -33,7 +33,7 @@ When someone joins a fight, reconcile the exact token and roll only missing init
 
 1. For a named group, resolve each PC independently. For “everyone,” include every actively controlled PC, including one explicitly played by a GM. Skip absent uncontrolled PCs in that collective request. For an explicitly named absent PC, ask what to do.
 2. Use `list_chat_recipients` and `get_document_ownership` for availability and permissions. Prefer the assigned player, then a designated substitute. Ask about uncertain assignments. Ownership or GM privileges alone do not establish control. One person playing two PCs needs two prompts.
-3. The bridge lacks verified character-specific prompts for checks, initiative and item use. Ask whether the GM wants to use the native interface or send a plain reminder via `post_chat` to identified recipients. A whisper is text only. Do not substitute an automated roll. Do not track responses or send follow-ups.
+3. Check the active adapter guide for a verified character-specific prompt. When available, confirm the recipient and audience, follow that procedure and wait for the player to answer on the original card. Otherwise ask whether the GM wants to use the native interface or send a plain reminder via `post_chat` to identified recipients. A whisper is text only. Do not substitute an automated roll. For plain reminders, do not track responses or send follow-ups.
 
 ## Area placement
 

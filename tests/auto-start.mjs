@@ -146,7 +146,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
   assert.equal(tool.annotations.openWorldHint, false);
   const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
   const { resources } = await client.listResources();
-  const guides = ["setup", "content", "delivery", "combat", "storage", "review", "dnd5e"];
+  const guides = ["setup", "content", "delivery", "combat", "storage", "review", "CoC7", "dnd5e"];
   assert.deepEqual(tool.inputSchema.properties.skill.enum, guides);
   assert.deepEqual(resources.map(r => r.uri).sort(),
     guides.map(id => `concordium://skills/concordium-${id}/SKILL.md`).sort());
@@ -158,7 +158,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
     const summary = `skill="${skill}" — ${resource.description}`;
     assert.ok(instructions.includes(`${summary} ${uri}`));
     assert.ok(tool.description.includes(summary));
-    const text = await readFile(skill === "dnd5e" ? "systems/dnd5e/guide.md" : path.join(checkout.directory, "skills", name), "utf8");
+    const text = await readFile(["CoC7","dnd5e"].includes(skill) ? "systems/"+skill+"/guide.md" : path.join(checkout.directory, "skills", name), "utf8");
     if (skill === "review") {
       assert.deepEqual([...text.matchAll(/^## (Plan|Review|Apply|Verify)$/gm)].map(m => m[1]),
         ["Plan", "Review", "Apply", "Verify"]);
@@ -169,6 +169,10 @@ test("MCP instructions route to readable guides before a GM connects, without em
     if (skill === "combat") {
       for (const term of ["inspect_token_selection", "set_token_selection", "combat.end"]) assert.ok(text.includes(term));
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity|roll_actor_check/i);
+    }
+    if (skill === "CoC7") {
+      for (const term of ["check_coc7_skill", "inspect_coc7_card", "Keeper", "Sanity", "Luck"]) assert.ok(text.includes(term));
+      assert.doesNotMatch(text, /dnd5e|D&D|use_activity/i);
     }
     if (skill === "dnd5e") {
       for (const term of ["review_character", "use_activity", "manual fallback",

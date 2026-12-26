@@ -113,9 +113,11 @@ export async function scenarioBrowsers(t, chromium, positionWindow, presentation
   };
   const gm = await launch(!!positionWindow);
   const player = single ? await launch(false) : gm;
-  return async (isGM) => {
-    const visible = positionWindow && (isGM || !single);
-    const page = await (isGM ? gm : player).newPage({ viewport: visible ? null : { width: 1400, height: 900 } });
+  let extra = single || !positionWindow ? player : undefined;
+  return async (isGM, background = false) => {
+    const visible = !background && positionWindow && (isGM || !single);
+    if (background && !extra) extra = await launch(false);
+    const page = await (background ? extra : isGM ? gm : player).newPage({ viewport: visible ? null : { width: 1400, height: 900 } });
     if (visible) await positionWindow(page, isGM);
     return page;
   };

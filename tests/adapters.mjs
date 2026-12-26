@@ -40,6 +40,69 @@ test("exact version probes, partial support, hook cleanup and core fallback", as
   deactivate();
 });
 
+test("CoC7 gates exact systems, native readers, writers and future versions independently", () => {
+  const adapter = browser.find(a => a.contract.id === "CoC7");
+  const {compatibility} = adapter.contract;
+  assert.equal(compatibility("9.2","14.371"), "verified");
+  assert.equal(compatibility("8.18","14.372"), "compatible");
+  assert.equal(compatibility("9.2","13.352"), undefined);
+  for (const version of ["9.2-beta", "10.0", "9.2.1.preview", "8", ""]) assert.equal(compatibility(version,"14.371"), undefined);
+  globalThis.game = { system:{id:"coc7",version:"9.2"},version:"14.371",settings:{ get:()=>false } };
+  globalThis.CONFIG = { Actor:{documentClass:{prototype:{skillCheck(){}}}} };
+  assert.equal(probe(), undefined);
+  game.system.id="CoC7";
+  assert.deepEqual(probe().operations, []);
+  game.CoC7={messageResults(){}};
+  assert.deepEqual(probe().operations, ["CoC7.inspect_coc7_card","CoC7.check_coc7_skill"]);
+  CONFIG.Actor.documentClass.prototype.setHp=()=>{};
+  CONFIG.CoC7Link={documentClass:{_onLinkActorClick(){}}};
+  assert.deepEqual(probe().operations, ["CoC7.inspect_coc7_card","CoC7.check_coc7_skill","CoC7.start_coc7_opposed","CoC7.apply_coc7_first_aid"]);
+  delete game.CoC7.messageResults;
+  assert.deepEqual(probe().operations, []);
+  game.CoC7.messageResults=()=>{};
+  game.system.version="9.3";
+  // A provisional build keeps sheet inspection but disables all native checks.
+  assert.deepEqual(probe().operations, []);
+  game.system.version="9.2";
+  delete CONFIG.CoC7Link;
+  delete CONFIG.Actor.documentClass.prototype.setHp;
+  delete CONFIG.Actor.documentClass.prototype.skillCheck;
+  assert.deepEqual(probe().operations, ["CoC7.inspect_coc7_card"]);
+});
+
+test("one companion follows D&D, CoC7 and D&D again without reusing authority", async t => {
+  const {address,connect}=await startNative(t);
+  const client=await connect("keeper");
+  const call=(name,args={})=>client.callTool({name,arguments:args});
+  const discover=async()=> (await call("describe_capabilities")).structuredContent;
+  const tools=async()=> (await client.listTools()).tools.map(x=>x.name);
+  const first=await openGMTab(t,address);
+  const dnd=await discover();
+  assert.ok(!(await tools()).includes("check_coc7_skill"));
+  await first.disconnect();
+  const second=await openGMTab(t,address,{system:{id:"CoC7",version:"9.2"},world:"broadcast"},config=>{
+    const get=game.settings.get.bind(game.settings);
+    game.settings.get=(scope,key)=>scope==="CoC7"?false:get(scope,key);
+    game.CoC7={messageResults(){}};
+    config.Actor.documentClass.prototype.skillCheck=()=>{};
+  });
+  const keeper=await discover();
+  assert.equal(keeper.adapter.guide,"CoC7");
+  assert.ok((await tools()).includes("check_coc7_skill"));
+  assert.ok(!(await tools()).includes("use_activity"));
+  assert.equal(second.events.preCreateChatMessage,undefined);
+  assert.equal((await call("read_journal_title",{worldContext:dnd.worldContext})).structuredContent.status,"not_started");
+  assert.match((await call("get_skill",{skill:"CoC7"})).content[0].text,/check_coc7_skill/);
+  await second.disconnect();
+  await openGMTab(t,address);
+  const back=await discover();
+  assert.equal(back.adapter.id,"dnd5e");
+  assert.ok((await tools()).includes("use_activity"));
+  assert.ok(!(await tools()).includes("inspect_coc7_card"));
+  for (const {worldContext} of [dnd,keeper])
+    assert.equal((await call("read_journal_title",{worldContext})).structuredContent.status,"not_started");
+});
+
 test("same clients across systems reject expired, cross-client, read-channel and malformed operations", async t => {
   const {address, connect} = await startNative(t);
   const client = await connect("one");

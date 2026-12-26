@@ -16,7 +16,7 @@ Choose the instructions for the files you have. If you used an earlier installat
 
 ### Install from a private Mac build
 
-Use the DMG and `concordium.zip` supplied together. The app targets Apple Silicon and macOS 15 or later. It includes Node.js, the local server, six core guides and the D&D 5e guide. You still need an AI client and access to a Foundry v14 world.
+Use the DMG and `concordium.zip` supplied together. The app targets Apple Silicon and macOS 15 or later. It includes Node.js, the local server, six core guides and supplements for D&D 5e and CoC7. You still need an AI client and access to a Foundry v14 world.
 
 1. Open the DMG, drag **Concordium** to **Applications**, then eject the disk image. Open the copy in Applications. This build has no Developer ID signature or notarization. If macOS blocks the first launch, verify the source and follow [Apple's guidance](https://support.apple.com/en-us/102445) only if you trust the download.
 2. With the world closed, [install the matching ZIP](#2-install-the-module-where-foundry-runs) on the Foundry host. Use the ZIP beside the DMG. This private build requires file access to the host.
@@ -156,7 +156,7 @@ For troubleshooting, open **Help & Troubleshooting → Technical details → Com
 
 Foundry and game support are reported separately. Check `actions` and `core.checks` before changing initiative, status effects or turn order. Some systems have their own procedures and can restrict those commands.
 
-The world default can be 2014 or 2024. Check individual actor and item sources too, especially with imported material. Native Foundry rules control play. You still decide whether to roll saves, spend reactions, apply damage or select recipients for effects.
+In D&D 5e the world default can be 2014 or 2024. Check individual actor and item sources too, especially with imported material. Native Foundry rules control play. You still decide whether to roll saves, spend reactions, apply damage or select recipients for effects.
 
 When changing worlds, disconnect the previous GM tab, open the next world and confirm its identity. Keep the same AI client registration. For live work, call `describe_capabilities` first and pass its `worldContext` on every subsequent game or live asset call. After any reconnect, get a fresh context and review the current world before continuing. The example inputs below omit that common argument. Local campaign tools and built-in help work offline.
 
@@ -164,9 +164,29 @@ Use the named tools shown for the current session. If the client cached its tool
 
 System replies separate `delivery`, `execution.status` and `result`. A confirmed reply can still report an unknown outcome. For `pending`, read `execution.pendingSteps` to find the original card, decision maker and manual instructions. After D&D damage or healing, `result.evidence` separates a confirmed HP change from a completed operation with no change and an unconfirmed outcome. For `partial` or `unknown`, inspect chat and resources before deciding what remains. Never repeat an unconfirmed use. An independent check does not fulfill a save on an existing card.
 
+### Call of Cthulhu 7th Edition
+
+The [CoC7 guide](systems/CoC7/guide.md) covers the proof of concept tested on Foundry 14.371 with CoC7 9.2 and 8.18. Other stable 8.x and 9.x versions keep sheet inspection, with native check tools withheld. Check the reported era, Pulp and standby settings. The tests used the standard era with Pulp off.
+
+> Ask Tomas’s player for a public Spot Hidden check. Wait for the player to roll, then tell me the degree of success.
+
+Concordium uses `inspect_actor` to locate an existing skill, then `check_coc7_skill` to post a native standby card when player ownership and the Keeper’s settings allow it. To roll immediately instead, give explicit permission and use a compatible Keeper setting. The requested audience must match the Keeper’s chat mode. Resolve a missing skill on the sheet before proceeding.
+
+> Eleanor has pushed her check in Foundry. Read the original card again and tell me what changed.
+
+Use `inspect_coc7_card` with the original message UUID. A roll can achieve a regular success and still miss a Hard requirement. For Sanity, use the CoC7 percentile result on the witness’s card. The generic dice total can differ. The Keeper controls exposure, loss and further consequences in Foundry. Pushes, optional Luck and melee also stay in native controls.
+
+> Ask Ruth to contest the harbormaster’s story, using Persuade against Psychology. Wait for each side and report their degrees of success.
+
+With both skills verified, `start_coc7_opposed` posts one public card. Confirm the player is online before starting the dice in Foundry. CoC7 can roll for an absent owner. Review both results on that card and let the Keeper adjudicate.
+
+> Leon’s First Aid succeeded. I confirm Ada’s burn qualifies and hasn’t been treated. Restore one hit point and verify it.
+
+For an injured patient with positive HP and no active conditions, `apply_coc7_first_aid` checks the successful card, healer, revision and current HP. It reserves the card before healing. If interrupted, inspect the card and patient before doing anything else. The reservation prevents a second application through Concordium even when the outcome is uncertain.
+
 ### Built-in Foundry guides
 
-Your AI app can read six core guides and the D&D supplement before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
+Your AI app can read six core guides and both game supplements before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
 
 | Guide | Use it for |
 | --- | --- |
@@ -176,11 +196,12 @@ Your AI app can read six core guides and the D&D supplement before you connect t
 | **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
 | **Combat & Gameplay** | Initiative, player requests, targeting, token placement and scene transitions |
 | **D&D 5e** | Character planning, verification, setup and advancement, sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
+| **CoC7** | Investigator skills, native player prompts, percentile checks, revised cards and Keeper decisions |
 | **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
 
 Your AI app can use several guides together. The example above uses Setup and Content Management. For a change involving several steps, try “Use Review and Content to plan these updates. Show me which entries conflict and how you would check them. Stop before applying anything.” Review is guidance for using existing tools. It does not create a saved plan or guarantee rollback. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
 
-The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Concordium cannot yet send character-specific native roll prompts.
+The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Native prompts depend on the active adapter and the particular check.
 
 The server loads these files from the app bundle or its own development checkout at startup. Restart it and reconnect your AI app after changing the compiled server or guides. Concordium leaves any skills installed separately in the AI app untouched.
 

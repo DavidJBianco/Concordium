@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
 const root = process.env.FOUNDRY_APP_PATH || "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app";
 const data = process.env.FOUNDRY_DATA_PATH || path(homedir(), "Library/Application Support/FoundryVTT");
-const worldId = fixture => fixture.watchtower ? "bell-watchtower-five" : "concordium-local-test";
+const worldId = fixture => fixture.broadcast ? "last-broadcast" : fixture.watchtower ? "bell-watchtower-five" : "concordium-local-test";
 
 async function loopbackPort() {
   const probe = createServer();
@@ -52,8 +52,12 @@ async function launch(t, fixture, presentation) {
         }
       }
     }
-    // Preserve only an explicitly requested observed run. Never copy config, modules or license.
-    if (fixture.watchtower && fixture.archive && child?.pid) {
+    // Preserve only a requested run or a verified preparation. Never copy config, modules or license.
+    if ((fixture.watchtower || fixture.broadcast) && fixture.archive && child?.pid) {
+      if (fixture.broadcast) {
+        const assets = "campaign-assets-" + world;
+        await cp(path(dir,"Data",assets),path(fixture.archive,assets),{recursive:true,force:false,errorOnExist:true});
+      }
       await cp(path(dir,"Data","worlds",world), path(fixture.archive,"worlds",world),
         {recursive:true,force:false,errorOnExist:true});
     }
@@ -68,7 +72,10 @@ async function launch(t, fixture, presentation) {
     path(config, "options.json"),
     JSON.stringify({ dataPath: dir, port, world, upnp: false, telemetry: false, hostname: "127.0.0.1" }),
   );
-  if (fixture.watchtower) {
+  if (fixture.broadcast && fixture.baseline) {
+    for (const name of ["worlds", "campaign-assets-" + world])
+      await cp(path(fixture.baseline, "Data", name), path(dir, "Data", name), { recursive: true });
+  } else if (fixture.watchtower) {
     const base = "Data/watchtower-five/baseline/Data";
     for (const name of ["worlds", "campaign-assets-bell-watchtower-five"])
       await cp(path(base, name), path(dir, "Data", name), { recursive: true });
@@ -77,7 +84,7 @@ async function launch(t, fixture, presentation) {
     JSON.stringify({
       id: world,
       coreVersion,
-      title: "Concordium local test",
+      title: fixture.broadcast ? "The Last Broadcast" : "Concordium local test",
       system: system.id,
       systemVersion: system.version,
       compatibility: { minimum: "14", verified: "14" },
@@ -120,8 +127,8 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
   const { address, connect } = await startNative(t, { origin });
   const client = await connect("adapter-test");
   const openPage = await scenarioBrowsers(t, chromium, positionWindow, presentation, single);
-  async function join(role) {
-    const page = await openPage(role === "Gamemaster");
+  async function join(role, {background = false} = {}) {
+    const page = await openPage(role === "Gamemaster", background);
     await page.route("**/*", (r) =>
       r
         .request()
@@ -205,7 +212,8 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
   assert.match(caps.foundryVersion, /^14\./);
   assert.equal(caps.system, fixture.id);
   console.log("Local", caps.foundryVersion, caps.system, caps.systemVersion, caps.adapter.support);
-  const user = fixture.watchtower ? "Watchtower player" : await gm.evaluate(async () => {
+  const user = fixture.watchtower ? "Watchtower player" :
+    fixture.broadcast && fixture.baseline ? "Tomas Reed" : await gm.evaluate(async () => {
     const name = "Fixture " + Date.now();
     await User.create({ name, role: 1 });
     return name;

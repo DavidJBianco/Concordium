@@ -10,6 +10,22 @@ Use the [interview decisions](skill-decisions.md) for agreed behavior, the [gap 
 
 ### System adapters
 
+#### C · Call of Cthulhu 7th Edition
+
+- [x] C.1. Consult the Keeper Rulebook and pinned system sources. Verify a compatible local Foundry 14 release.
+- [x] C.2. Register CoC7 alongside D&D. Inspect investigators and owned skills without writing, perform explicitly authorized percentile checks, report native success levels and distinguish prompts.
+- [x] C.3. Exercise bonus and penalty dice, opposition, pushing, optional Luck, melee and selective Sanity. Keep Keeper and player choices in native controls where needed.
+- [x] C.4. Test changes between D&D and CoC7, old contexts, guide discovery and the D&D baseline. Document core edits and compatibility limits. Leave the wider switching matrix to D.
+- [x] C.5. Prepare [The Last Broadcast](system-adapters/scenarios.md#call-of-cthulhu--the-last-broadcast) and check C1–C7 on disposable fixtures. The first observed run is archived separately.
+- [x] C.6. Verify native Sanity readings, two-party opposed setup and guarded one-point First Aid through MCP. Keep adjudication and participant choices explicit.
+- [x] C.7. Rebuild the paused opening with portraits, visible names, the gallery, three survivors and two power indicators. Test separate player control, framing, attribution, action logging and private recap on a disposable copy.
+
+**Review checkpoint.** [Milestone C results](system-adapters/milestone-c.md) and [The Last Broadcast](system-adapters/last-broadcast.md) are ready. The revised local opening is paused. The original opening and completed session are preserved. Next, review before another observed run or Milestone D.
+
+All 184 source tests, companion checks and the local Foundry 14.371 procedures passed. Tested CoC7 9.2 and 8.18 with independent Keeper and player clients and reran the D&D 6.1.2 regression. The module ZIP matched all 33 build files. A single companion followed compiled GM fixtures through D&D → CoC7 → D&D. No shared runtime change was needed. Shared guidance now defers to a verified adapter prompt when present.
+
+The follow-up passed all 184 source tests, both CoC7 procedure suites, the D&D regression, the 33-file ZIP comparison and a five-client rehearsal on CoC7 9.2. Native controls handle contested rolls, push, Luck, combat and Sanity application. The fixture supplies investigator sheet data and token display preferences. Pulp rules, other Foundry builds, the live switching matrix and the revised voice pacing remain unverified.
+
 #### B.9 · Area templates before the next rehearsal
 
 - [x] Keep GM placement as the default. Report card and placement separately.
@@ -84,8 +100,7 @@ All 169 source tests and the packaged local Foundry regression passed. The three
 - [x] **B.7 · Rebuild after B.8.6.** [Fresh local authoring and restore](system-adapters/showcase-rebuild.md) passed with the packaged module on Foundry 14.371 and D&D5e 6.1.2. Verified 46 character goals, ten uploads, three scenes, 20 path and visibility predictions, native journal source, permissions, player visibility and both doors on a separate copy. Native progression choices remain. The previous build is intact.
 - [x] **Integrate dev at `a07395e`.** Merged Apple Silicon packaging and automatic pairing into the adapter branch. Keep per-client world context and refresh active tools when a paired site or system changes. Passed 165 source tests, companion checks, the DMG same-build replacement test with seven guides, and three packaged loopback tests on Foundry 14.371 including core only and D&D5e 6.1.2. Separate temporary copies of the paused showcase passed all 46 character goals with the original and merged checkout modules. The saved game remains intact.
 - **Packaging limit.** The two local build 4 checkouts use different bridge protocols. Use matching artifacts. Allocate a distinct build number before sharing. A cross-branch installer upgrade, hosted testing and a clean-machine installation remain unverified.
-- **Stop for review.** Review the regenerated showcase before launching it. Wait for a separate go-ahead for C.
-- [ ] **C · 8–9.** When the GM approves moving on to CoC7, consult the locally supplied Keeper Rulebook and implement the CoC7 proof of concept and exercise The Last Broadcast.
+- [x] **C · 8–9.** Implemented the CoC7 proof of concept and prepared The Last Broadcast for review. See C.1–C.7 above.
 - [ ] **D · 10–11.** Verify version and world switching, including Alien and Carl in core-only mode. Review [release gates](system-adapters/scenarios.md#release-gates) before merging. Leave independent adapter distribution and other proposed extensions deferred.
 
 ### Release preparation

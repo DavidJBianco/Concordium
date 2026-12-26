@@ -6,7 +6,7 @@
 
 ## Evidence and scope
 
-This is a source study. The links below pin the exact revisions inspected. The versions identify the code sampled, **not** the installations on GM TESTING. No world was opened, changed or switched. “Native” below means a code path in the system. It carries no promise that another module can call it, that the path is enabled, or that the upstream code matches every rule. Proposed support is separate from existing Concordium behavior.
+For the subsequent CoC7 runtime checks and Keeper Rulebook review, see [Milestone C](milestone-c.md). This is a source study. The links below pin the exact revisions inspected. The versions identify the code sampled, **not** the installations on GM TESTING. No world was opened, changed or switched. “Native” below means a code path in the system. It carries no promise that another module can call it, that the path is enabled, or that the upstream code matches every rule. Proposed support is separate from existing Concordium behavior.
 
 | System ID (case sensitive) | Primary sample | Additional comparison | Local rules evidence |
 | --- | --- | --- | --- |

@@ -1,12 +1,22 @@
-# System adapters • Milestones B.1–B.9
+# System adapters • Milestones B.1–C
 
 **B.9** adds [reviewed area templates](templates.md) before the next showcase.
 
-**B.8 review point.** See the [core scene review](scene-review.md), [D&D5e character pilot](character-review.md) and [native advancement decision](native-advancement.md). The foundation, fictional test package and D&D5e adapter are implemented. CoC7 remains a proposal for C. Full cross-system testing follows in D.
+**B.8 review point.** See the [core scene review](scene-review.md), [D&D5e character pilot](character-review.md) and [native advancement decision](native-advancement.md). The foundation, fictional test package and D&D5e adapter are implemented. CoC7 is the second bundled adapter in C. The full switching matrix follows in D.
 
 - [Roadmap](../roadmap.md#system-adapters) · [Four-system study](study.md) · [Acceptance scenarios](scenarios.md)
 - [Milestone B](milestone-b.md) · [Compatibility](compatibility.md) · [Hardening](hardening.md)
 - [Demonstration design](demonstration.md) · [The Bell at Broken Watchtower](bell-at-broken-watchtower.md) · [Paused showcase](showcase-rebuild.md)
+
+## C · Call of Cthulhu proof of concept
+
+**Implemented.** See [C results and operation boundaries](milestone-c.md) and the [Keeper brief](last-broadcast.md). No shared runtime changes were needed. The shared combat guide checks for native prompts in the active adapter. The CoC7 adapter uses `check_coc7_skill`, `inspect_coc7_card`, `start_coc7_opposed` and `apply_coc7_first_aid`. Native Sanity interpretation, contest setup and treatment safeguards stay in CoC7. Rehearsal clients and camera cues stay in the test harness. A standard result, an outstanding player prompt and a revised roll have different meanings. Preserve that distinction across client reconnects.
+
+Use the existing contract, module adapter and system guide boundary with the exact ID `CoC7`. A single registration should serve both games. Keep investigator resources, embedded skills, percentile difficulty, degrees of success and Keeper decisions in CoC7. Share only operations with the same meaning across systems. Record each necessary shared change.
+
+A Keeper needs to locate an existing skill, call for a roll or authorize it directly, and inspect the revised result on the same chat card. Use `inspect_actor` and the existing inventory with adapter extensions for discovery. Add typed operations for missing rules procedures. Never create a missing skill during a read. Check the actor, owned item, current value, audience and roll settings before spending a roll. Read outcomes through native APIs and re-read after native intervention. Preserve visibility, stop on ambiguity and never replay a roll after reconnecting.
+
+Exercise the [C1–C7 cases](scenarios.md#call-of-cthulhu--the-last-broadcast) on disposable local clients. A documented native handoff is acceptable for opposition, pushes, Luck, combat and Sanity. Test a second version before claiming compatibility. Prepare the untouched adventure separately for review and leave it closed.
 
 ## Agreed constraints
 
@@ -14,11 +24,11 @@
 - Keep the same module ID, world settings, flags, links, campaign folder layout, native library roots and S3 paths. Separate worktrees have independent build products and development profiles. Both can select the same campaign folder. Use one matching module/companion pair at a time and avoid concurrent writes to shared materials. Pair again when a build identity changes.
 - Read the D&D world default and relevant Actor and Item source editions independently. Test 2014, 2024 and mixed content. Native rules remain authoritative. Do not change an edition setting on behalf of the GM.
 - Keep Level 2 operation. A requested use may spend resources and roll the initial attack. Tracking progress never authorizes automatically resolving saves, follow-up damage, effects or reactions.
-- Use disposable **local** Foundry worlds and agent-controlled GM and player clients. No hosted access without explicit GM authorization. Human usability testing is optional. The Keeper Rulebook is available locally for C.
+- Use disposable **local** Foundry worlds and agent-controlled GM and player clients. No hosted access without explicit GM authorization. Human usability testing is optional. Milestone C used the locally supplied Keeper Rulebook.
 
 ## Design decisions
 
-Keep one module, one companion, one local MCP server and one active GM world. Ship D&D 5e in the first development build. Add Call of Cthulhu as a peer only after review. Keep Alien and Dungeon Crawler Carl as design cases and real-world tests of core-only behavior. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
+Keep one module, one companion, one local MCP server and one active GM world. Bundle D&D 5e and Call of Cthulhu as peers. Keep Alien and Dungeon Crawler Carl as design cases and real-world tests of core-only behavior. Use a fictional system as a test of unforeseen mechanics. No preference setting chooses the active ruleset.
 
 A GM switching worlds keeps the same client registration. Once the next GM tab connects, a fresh capability read identifies the world, system, versions, available actions and limitations. A GM can use journals and maps even when Concordium has no rules expertise for that world.
 
@@ -98,7 +108,7 @@ Build on [bridge session and game epoch](../../server/foundry-bridge.ts) and [mo
 - Discovery returns the authenticated context and the intersection of system, build, probe and package support. [Compatibility](compatibility.md) distinguishes tested builds from reviewed families and restricted sessions. The report and its refresh are local. Guard a live request by its current context even when tool names are cached.
 - Keep actor, item and encounter identity in core. Place interpretations in `extensions[systemId]` on the relevant object. The adapter validates optional copy overrides and contributes supported document paths. No system can replace core identity with its own data.
 - Use `query_system` for an advertised read or an explicit eligibility check. That path never invokes the action being checked. `invoke_system` and named aliases share input validation, the subject check, execution and result validation. Each operation describes its own `result` schema. The server adds the common delivery and execution envelope.
-- The D&D 5e package supplies a guide, probes, subject checks, progress and handlers. Bellkeepers remains a test-only package. All bundled guides remain available for explicit offline advice. CoC7, persisted continuations and automatic resolution remain outside this build.
+- The D&D 5e package supplies a guide, probes, subject checks, progress and handlers. Bellkeepers remains a test-only package. All bundled guides remain available for explicit offline advice. Persisted continuations and automatic resolution remain outside this build.
 
 ## Extensible operations
 
