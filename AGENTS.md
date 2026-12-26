@@ -6,7 +6,7 @@ Concordium helps a GM prepare and run a game through an open Foundry VTT browser
 
 Check the working tree and preserve existing edits. Read the [development roadmap](docs/roadmap.md) for the current priority, completed work and deferred items. When asked to continue, pick up the next unchecked item in the active work unless the user directs otherwise.
 
-Read the relevant workflow and tests before changing behavior. Use the [README](README.md) for GM setup and worked examples, and the [development checks](docs/desktop-checks.md#build-and-test) for build and test commands. Check the [module manifest](module/module.json) for supported Foundry versions. Before live work, call `describe_capabilities` to identify the connected world and game system.
+Read the relevant workflow and tests before changing behavior. Use the [usage guide](docs/usage.md) for GM setup and worked examples, and the [development checks](docs/desktop-checks.md#build-and-test) for build and test commands. Check the [module manifest](module/module.json) for supported Foundry versions. Before live work, call `describe_capabilities` to identify the connected world and game system.
 
 ## Choose the right tool
 
@@ -50,7 +50,7 @@ Follow the [release procedure](docs/releases.md) for versioning, verification an
 
 Use one product version and build number across the companion, server and module. Generate a four-part numeric Foundry version. Version the bridge protocol independently. Test the packaged downloads and record which installation and upgrade checks ran.
 
-Keep the source repository private. Prepare prereleases privately by default. Obtain explicit GM approval before external distribution and settle licensing before the first such distribution. Publish only approved files to the separate distribution repository. Never replace published artifacts or point stable updates at a prerelease.
+Keep the source repository private until the GM explicitly approves changing visibility. Concordium uses the MIT license. Keep private test builds, evidence and tester details outside this repository and its Actions artifacts, logs and caches. Approve source publication and external build distribution separately with the GM. Publish only approved files to the separate distribution repository. Never replace published artifacts or point stable updates at a prerelease.
 
 Before making source public, repeat the review across all branches, tags, reachable history, deleted files and commit metadata. Check GitHub issues, pull requests, workflow logs, caches and artifacts for unintended disclosure. Verify the default branch, protections, dependency advisories, license notices and release contents. Report any inaccessible material and obtain explicit approval before changing visibility.
 

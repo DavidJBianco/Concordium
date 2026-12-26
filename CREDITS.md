@@ -2,6 +2,10 @@
 
 The packaged companion and module include their software libraries. For normal play, you supply [Foundry Virtual Tabletop](https://foundryvtt.com/), your world’s game system and a compatible AI client. You can skip everything under [Tests and showcases](#tests-and-showcases).
 
+## License scope
+
+The [MIT license](LICENSE) covers the project’s source and original artwork, including the icons and showcase portraits, to the extent the contributors hold rights in them. Outside works remain subject to their own terms. References to installed assets do not grant redistribution rights.
+
 ## Concordium companion and Foundry module
 
 | Component | Outside software | Where to find the credits |

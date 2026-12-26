@@ -2,7 +2,7 @@
 
 ## Build and test
 
-Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout. The [roadmap](roadmap.md) tracks pending development and verification.
+Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout. Install Gitleaks for the [privacy tests](#local-privacy-checks) and rclone for the local S3 fixture. The [roadmap](roadmap.md) tracks pending development and verification.
 
 | Command | What it covers |
 | --- | --- |
@@ -173,15 +173,15 @@ Both clients must return the same world, system and bridge protocol. Both coding
 
 ## Desktop walkthrough
 
-Use a disposable profile and a copy of the designated local test world. Follow the [quickstart](../README.md#quickstart).
+Use a disposable profile and a copy of the designated local test world. Follow the [quickstart](usage.md#quickstart).
 
 1. Use a clean Mac account. Open the companion without a saved address. Check for Waiting for Foundry. Stop the server, select a disposable campaign directory and restart it. Confirm the expected profile, CLI and skills under Help & Troubleshooting → Technical details. Verify that first launch opens General Settings. Turn on **Start with the window closed**, quit, relaunch and use the anvil icon to reopen the window. Check that the anvil fills in when the server starts and returns to an outline when it stops. Confirm the server and Foundry indicators separately in the window and menu, first with the GM tab closed and again with it connected. Check the About panel and license.
 2. Open a world as GM. Check the automatic request’s site, world, user and browser ID. Decline once and check that both prompts close. Click the anvil, enter the new code and choose **Pair & Connect**. Reload to check silent reconnection. Confirm the pairing in **Paired Worlds**. In **AI Apps**, verify that the file path, settings and test question remain copyable before and after using **Configure** for each app. Restart the apps. In each mode, check for exactly one Concordium registration and request the world and system with `describe_capabilities`. Compare both with the GM tab. Record unavailable modes separately.
 3. Connect both clients at once and close one. Check that the other can still read the first journal title. Confirm it independently in Foundry. Click the green anvil to disconnect and confirm local campaign tools remain available.
 4. Reconnect using the anvil. Stop the server and check for an orange ring. Check that a new stdio session cannot restart the server. Start it from the companion, reopen a stdio session and wait for a solid green anvil. Verify that clicking while waiting cancels retries, and clicking after timeout starts another attempt. Verify the same world again. Leave clients connected, quit the companion and verify the local server exits.
-5. For [bridge updates](../README.md#bridge-updates), compare the ZIP manifest, Module Management, the companion’s **Module** version and the result of `describe_capabilities` after relaunching the world. Confirm the expected world and game system too.
+5. For [bridge updates](usage.md#bridge-updates), compare the ZIP manifest, Module Management, the companion’s **Module** version and the result of `describe_capabilities` after relaunching the world. Confirm the expected world and game system too.
 6. Pair a second GM using a separate local server. Verify the same world on both. Confirm that a player has no pairing controls. Grant an assistant GM access and revoke a single browser from **Access & Permissions**. Check that the first GM stays connected. Forget a pairing locally and confirm that reconnect requires a new code.
-7. In a disposable world, configure [native S3](../README.md#connect-foundrys-file-browser) and restart Foundry. Check the bucket in the native picker. Choose **Campaign Storage → S3 in Foundry**. Confirm the service address and bucket list, test a missing region and save a valid region and folder. Reopen to confirm the saved selection. Check that a missing bucket does not silently select a replacement.
+7. In a disposable world, configure [native S3](usage.md#connect-foundrys-file-browser) and restart Foundry. Check the bucket in the native picker. Choose **Campaign Storage → S3 in Foundry**. Confirm the service address and bucket list, test a missing region and save a valid region and folder. Reopen to confirm the saved selection. Check that a missing bucket does not silently select a replacement.
 8. In **Storage**, check that the inherited service address, bucket and sharing choices are read-only. Change the connected world while the form is open and verify the previous keys cannot be tested against a new address. Without credentials, check that journal reads work while both the asset library and direct picker uploads are unavailable. Test a separate limited key per GM, confirm the same prefix and verify private files remain local.
 9. Verify the world with `describe_capabilities` and confirm `asset_library` reports the expected root and readable picker. Upload a disposable image with `upload_campaign_asset`. Check the native picker and a separate test player’s view of the image on a test scene. Download a copy, back up the library, review and replace the image, then verify the archive and restore the original under a new name. Compare both files. Check that another GM can see the shared images and cannot see local archives.
 10. Remove temporary registrations and restore the test state. Keep hosted tests and public distribution separate.

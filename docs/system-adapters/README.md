@@ -1,5 +1,7 @@
 # System adapters • Milestones B.1–E
 
+[Architecture overview](../architecture.md) · [Create an adapter](create-an-adapter.md)
+
 **Milestone E** adds [Dungeon Crawler Carl](milestone-e.md) as the third bundled adapter. The [GM brief](prize.md) doubles as a build input. The remaining review is the observed playthrough.
 
 **B.9** adds [reviewed area templates](templates.md) before the next showcase.

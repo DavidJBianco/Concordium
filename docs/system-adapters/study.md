@@ -46,7 +46,7 @@ Book references use printed pages. In the supplied PDFs add one to the Cthulhu p
 
 **Version finding.** In [6.0.6](https://github.com/foundryvtt/dnd5e/blob/87e94dbd9f930135e0694cd7e7d49f210603cd2c/module/documents/activity/mixin.mjs#L292) message finalization is called synchronously. [6.1.2 awaits it](https://github.com/foundryvtt/dnd5e/blob/75750bf1b8bd79f8448af40495c8bb5c99f49551/module/documents/activity/mixin.mjs#L293) and [defines activity likeness](https://github.com/foundryvtt/dnd5e/blob/75750bf1b8bd79f8448af40495c8bb5c99f49551/module/documents/activity/mixin.mjs#L1315) in this mixin. The older file lacks that helper. Keep the exact subtype path and probe for the optional helper. Recheck custom save-like activities and delayed message creation against both releases. A matching method name is insufficient to establish completion semantics.
 
-**First extraction target.** Separate the enriched sheet, native check methods, item field policy, activity execution, chat hook, damage and history additions together. Preserve the [current manual safeguards](../../skills/concordium-combat/SKILL.md#saving-throws). The extraction should introduce no new combat automation.
+**First extraction target.** Separate the enriched sheet, native check methods, item field policy, activity execution, chat hook, damage and history additions together. Preserve the [current manual safeguards](../../systems/dnd5e/guide.md#saving-throws). The extraction should introduce no new combat automation.
 
 ## Call of Cthulhu • an outcome can change on the same message
 

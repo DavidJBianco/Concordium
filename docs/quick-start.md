@@ -9,7 +9,7 @@ Concordium lets your chat app work with your open Foundry game. You’ll install
 
 **NOTE: Concordium requires Game Master (GM) access to Foundry. Assistant GMs can use it if a GM grants them permission. Players and Trusted Players cannot connect to Concordium.**
 
-**You’ll need** a Mac with an Apple M-series chip running macOS 15 or later, ChatGPT or Claude Desktop, and GM access to a Foundry VTT v14 world. The current version supports only the D&D 5e game system.
+**You’ll need** a Mac with an Apple M-series chip running macOS 15 or later, ChatGPT or Claude Desktop, and GM access to a Foundry VTT v14 world. The examples below include D&D 5e. See the [usage guide](usage.md#game-systems-and-switching-worlds) for other game systems and supported versions.
 
 🚨 **This is a prerelease build of Concordium. Both Concordium and your AI assistant can make mistakes, potentially causing unintended changes to your Foundry world or campaign files. Use a test world and keep current backups of anything important.** 🚨
 

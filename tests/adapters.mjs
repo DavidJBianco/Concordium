@@ -188,8 +188,11 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
     assert.equal(reply.structuredContent.execution.status, "complete");
     return reply.structuredContent.result;
   };
-  const request = {keeper:"Ada",revision:0};
+  const initial = await success("inspect", {keeper:"Ada"});
+  assert.deepEqual(initial, {revision:0, remaining:2, actions:["draw"]});
+  const request = {keeper:"Ada",revision:initial.revision};
   const draw = await success("draw", request);
+  assert.equal(draw.remaining, 1);
   const offer = await success("offer",{keeper:"Ada",revision:1,ticket:draw.ticket,to:"Bo"});
   for (const keeper of ["Ada","Bo","Cy"]) {
     const view = await success("inspect",{keeper});
