@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { releaseInfo } from "../scripts/release.mjs";
+import { buildRelease, releaseInfo } from "../scripts/release.mjs";
 import { artifactName, bootstrap, checkBranch, prepare, releaseURLs, repo, sourceOnly, stableURL, url,
   verifyCandidate } from "../scripts/release/policy.mjs";
 import { digest, fileNames, verifyBundle } from "../scripts/release/bundle.mjs";
@@ -96,69 +96,128 @@ test("promotion requires the approved run, branch, head and original unexpired a
     assert.throws(() => verifyCandidate({ ...valid, ...change }));
 });
 
-test("candidate binds the standalone manifest, ZIP, notes and installer to one version", t => {
-  const dir = mkdtempSync(join(tmpdir(), "concordium-bundle-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const [image, zip, manifest, sums, notes] = fileNames(alpha);
+test("candidate binds only the installer, module ZIP, manifest and checksums", async t => {
+  const root = mkdtempSync(join(tmpdir(), "concordium-bundle-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const info = await buildRelease();
+  const dir = join(root, "dist/macos", info.version + "-" + info.buildNumber);
+  mkdirSync(dir, { recursive: true });
+  const [image, zip, manifest, sums] = fileNames(info);
+  assert.deepEqual(fileNames(alpha), ["Concordium-0.8.0-alpha.1-101-macos-arm64.dmg",
+    "concordium.zip", "module.json", "SHA256SUMS.txt"]);
   const inputs = join(dir, "inputs");
   mkdirSync(inputs);
   const entries = ["bridge.js", "installed.js", "LICENSE", "zod-LICENSE", "tssrp6a-LICENSE", "control.css"];
   for (const name of entries) writeFileSync(join(inputs, name), name);
-  const urls = releaseURLs(alpha);
-  assert.ok(urls.manifest.endsWith("/v0.8.0-alpha.1/module.json"));
+  const urls = releaseURLs(info);
+  assert.ok(releaseURLs(alpha).manifest.endsWith("/v0.8.0-alpha.1/module.json"));
   assert.equal(releaseURLs(stable).manifest, stableURL);
   assert.ok(releaseURLs(stable).download.endsWith("/v0.8.0/concordium.zip"));
-  writeFileSync(join(dir, manifest), JSON.stringify({ id: "concordium", version: alpha.moduleVersion, ...urls }));
+  writeFileSync(join(dir, manifest), JSON.stringify({ id: "concordium", version: info.moduleVersion, ...urls }));
   writeFileSync(join(dir, image), "test");
-  writeFileSync(join(dir, notes), "release");
   execFileSync("zip", ["-qj", zip, manifest, ...entries.map(n => join(inputs, n))], { cwd: dir });
   rmSync(inputs, { recursive: true });
-  const sign = () => writeFileSync(join(dir, sums), [image, zip, manifest, notes]
+  const sign = () => writeFileSync(join(dir, sums), [image, zip, manifest]
     .map(n => digest(readFileSync(join(dir, n))) + "  " + n + "\n").join(""));
   sign();
-  verifyBundle(dir, alpha);
-  assert.throws(() => verifyBundle(dir, stable));
-  writeFileSync(join(dir, notes), "changed");
-  assert.throws(() => verifyBundle(dir, alpha));
-  sign();
+  verifyBundle(dir, info);
+  assert.throws(() => verifyBundle(dir, info.version === stable.version ? alpha : stable));
+  const original = readFileSync(join(dir, sums), "utf8");
+  const stage = fileURLToPath(new URL("../scripts/release/stage.mjs", import.meta.url));
+  execFileSync(process.execPath, [stage], { cwd: root });
+  verifyBundle(dir, info);
+  assert.equal(readFileSync(join(dir, sums), "utf8"), original);
+  writeFileSync(join(dir, "RELEASE.md"), "old notes");
+  assert.throws(() => verifyBundle(dir, info), /Unexpected candidate contents/);
+  rmSync(join(dir, "RELEASE.md"));
+  writeFileSync(join(dir, sums), original + digest("old notes") + "  RELEASE.md\n");
+  assert.throws(() => verifyBundle(dir, info));
+  writeFileSync(join(dir, sums), original);
+  writeFileSync(join(dir, image), "changed");
+  assert.throws(() => verifyBundle(dir, info));
   writeFileSync(join(dir, manifest), "{}");
   sign();
-  assert.throws(() => verifyBundle(dir, alpha));
+  assert.throws(() => verifyBundle(dir, info));
 });
 
-test("interrupted drafts resume without overwrites, prereleases never move latest and stable moves last", () => {
-  for (const info of [alpha, stable]) {
-    const hashes = { "module.json": "abc", "concordium.zip": "xyz" };
-    const data = { info, hashes, dir: "files", commit: "tested", notes: "reviewed" };
-    let current, fail = true, uploads = 0, latest = 0;
-    const github = (path, body) => {
-      if (path.startsWith("releases?")) return current ? [current] : [];
-      if (path === "releases") current = { ...body, id: 5, assets: [] };
-      else if (path === "releases/5" && body) {
-        if (body.make_latest === "true") latest++;
-        Object.assign(current, body);
-      } else if (path.startsWith("git/ref/")) return { object: { sha: "tested" } };
-      return current;
-    };
+function publication(info = alpha) {
+  const hashes = Object.fromEntries(fileNames(info).map(name => [name, digest(name)]));
+  const data = { info, hashes, dir: "files", commit: "tested", branch: info === alpha ? "dev" : "main" };
+  const current = { id: 5, tag_name: "v" + info.version, name: "Reviewed title", body: "Reviewed **notes**",
+    target_commitish: data.branch, draft: true, prerelease: info === alpha, assets: [] };
+  const releases = [current];
+  const patches = [];
+  const github = (path, body) => {
+    if (path.startsWith("releases?")) return structuredClone(releases);
+    if (path.startsWith("git/ref/")) return { object: { sha: "tested" } };
+    if (path === "releases/latest") return current;
+    assert.equal(path, "releases/5");
+    if (body) {
+      assert.equal(body.method, "PATCH");
+      assert.ok(!("body" in body || "name" in body));
+      patches.push(body);
+      Object.assign(current, body);
+    }
+    return structuredClone(current);
+  };
+  const send = ({ input = data, afterUpload, get = link => hashes[link.split("/").pop()] } = {}) => {
     const upload = (action, op, tag, path) => {
-      assert.equal(op, "upload");
       const name = path.split("/").pop();
-      if (fail && uploads === 1) throw Error("interrupted");
+      assert.deepEqual([action, op, tag], ["release", "upload", "v" + info.version]);
+      assert.ok(Object.hasOwn(hashes, name));
       current.assets.push({ name, digest: "sha256:" + hashes[name] });
-      uploads++;
+      afterUpload?.();
     };
-    const send = (input = data, get = link => hashes[link.split("/").pop()]) => publish(input, github, upload, get);
-    assert.throws(() => send(), /interrupted/);
+    publish(input, github, upload, get);
+  };
+  return { current, releases, data, patches, send };
+}
+
+test("publication needs one matching, nonempty draft and stops on concurrent editorial changes", () => {
+  for (const change of [{ body: null }, { body: "  " }, { tag_name: "v0.1.0" },
+    { prerelease: false }, { target_commitish: "elsewhere" }]) {
+    const { current, patches, send } = publication();
+    Object.assign(current, change);
+    assert.throws(() => send());
+    assert.deepEqual(current.assets, []);
+    assert.deepEqual(patches, []);
+  }
+  const { releases, current, send, patches } = publication();
+  releases.push({ ...current, id: 6 });
+  assert.throws(() => send(), /Expected one/);
+  releases.length = 0;
+  assert.throws(() => send(), /Expected one/);
+  releases.push(current);
+  assert.throws(() => send({ afterUpload: () => { current.body = "Edited"; } }), /changed during upload/);
+  assert.deepEqual(patches, []);
+  assert.ok(current.draft);
+  send();
+  assert.equal(current.body, "Edited");
+  assert.equal(current.assets.length, 4);
+});
+
+test("interrupted drafts resume with revised notes and unchanged downloads, stable moves last", () => {
+  for (const info of [alpha, stable]) {
+    const { current, data, patches, send } = publication(info);
+    if (info === alpha) current.target_commitish = data.commit;
+    assert.throws(() => send({ afterUpload: () => { throw Error("interrupted"); } }), /interrupted/);
     assert.ok(current.draft);
-    fail = false;
-    assert.throws(() => send({ ...data, commit: "other" }));
-    assert.throws(() => send({ ...data, hashes: { ...hashes, "module.json": "wrong" } }));
-    assert.throws(() => send(data, () => "bad download"));
-    assert.equal(latest, 0);
+    current.body = "Revised **before publication**";
+    assert.throws(() => send({ input: { ...data, commit: "other", branch: "other" } }));
+    const hashes = { ...data.hashes, [current.assets[0].name]: "wrong" };
+    assert.throws(() => send({ input: { ...data, hashes } }), /asset differs/);
+    assert.throws(() => send({ get: () => "bad download" }));
+    assert.deepEqual(patches, [{ method: "PATCH", draft: false, target_commitish: "tested", make_latest: "false" }]);
+    assert.equal(current.body, "Revised **before publication**");
+    current.body = "Edited on GitHub after publication";
     send();
-    assert.equal(latest, info === stable ? 1 : 0);
+    assert.equal(current.body, "Edited on GitHub after publication");
+    assert.equal(patches.length, info === stable ? 2 : 1);
+    if (info === stable) assert.equal(patches.at(-1).make_latest, "true");
     assert.equal(current.prerelease, info === alpha);
     assert.equal(current.draft, false);
-    assert.equal(uploads, 2);
+    assert.deepEqual(current.assets.map(a => a.name), fileNames(info));
+    current.assets.push({ name: "RELEASE.md" });
+    assert.throws(() => send(), /Unexpected release asset/);
   }
 });

@@ -24,6 +24,10 @@ Quit any installed companion first. Run `npm run companion` from this same check
 
 To check the module’s About dialog with the [local Foundry harness](system-adapters/compatibility.md), run `node --test tests/live/about.mjs` after building. The test compares the GM dialog with the active module’s MCP metadata and verifies that a player cannot open it from settings.
 
+Run [the multi-GM check](../tests/live/desktop.mjs) with `node --test tests/live/desktop.mjs` after building. It uses the same local harness, D&D 5e and `rclone serve s3`. For a release candidate, set `TEST_MODULE_PATH` to the extracted module and `CONCORDIUM_TEST_APP` to the matching Mac app bundle. The test creates a disposable world, three companion profiles and a loopback S3 service with temporary keys. It checks recovery after a socket interruption, assistant access and revocation, native bucket selection, player image rendering and restoration from a private backup. Cloud provider policies require separate verification.
+
+For visual review, set `COMPANION_PREVIEW` to an absolute output filename in a temporary directory when running `npm run test:companion`. Compare the `.inherited.png` and `.inherited.png.switched.png` previews. The open form should retain its original read-only destination and disable **Test Bucket** and **Save** when the simulated world changes.
+
 After module changes, run `npm run package:module` again, replace the test module with the world closed and verify the [running versions](usage.md#bridge-updates). Relaunch the companion after server or guide changes.
 
 ## Local privacy checks

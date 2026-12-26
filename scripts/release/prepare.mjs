@@ -31,6 +31,7 @@ if (info.version === info.base) {
   const existing = gh("pr", "list", "--repo", repo, "--base", "main", "--head", branch, "--json", "url", "--jq", ".[0].url // empty");
   console.log(existing || gh("pr", "create", "--repo", repo, "--base", "main", "--head", branch,
     "--draft", "--title", "Release Concordium " + tag, "--body",
-    "Qualify this exact head, review the downloads and rerun the promotion check before merging. Merge authorizes publication."));
+    "Qualify this exact head, review the downloads and rerun the promotion check. " +
+    "Save and review the GitHub release draft for " + tag + " targeting main before merging. Merge authorizes publication."));
 }
 console.log("Review " + branch + " and dispatch Qualify release for " + tag);

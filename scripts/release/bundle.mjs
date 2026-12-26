@@ -9,7 +9,7 @@ import { run } from "./github.mjs";
 export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 export const fileNames = info => [
   "Concordium-" + info.version + "-" + info.buildNumber + "-macos-arm64.dmg",
-  "concordium.zip", "module.json", "SHA256SUMS.txt", "RELEASE.md"
+  "concordium.zip", "module.json", "SHA256SUMS.txt"
 ];
 
 export function verifyBundle(dir, info) {

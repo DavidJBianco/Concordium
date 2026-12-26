@@ -268,7 +268,10 @@ import SwiftUI
         precondition(!pinned.current(nil) && !pinned.current(model.status?.bridge))
         let switched = try liveStatus(#""connected":true,"id":"one","world":"bay","library":{"provider":"s3","bucket":"other","region":"test-1"}"#)
         precondition(!pinned.current(switched.bridge))
+        let otherWorld = try liveStatus(#""connected":true,"id":"two","world":"pier","library":{"provider":"s3","bucket":"harbor","region":"test-1","endpoint":"https://other.example","prefix":"maps","forcePathStyle":true,"objectPublicRead":true,"publicBaseUrl":"https://media.example"}"#)
+        precondition(!pinned.current(otherWorld.bridge))
         precondition(pinned.form.endpoint == "https://store.example")
+        precondition(pinned.form.secretAccessKey == "test")
         model.status = try liveStatus(#""connected":false,"issue":"module""#)
         precondition(model.serverStatus == ConnectionStatus("Server running", .success))
         precondition(model.foundryStatus == ConnectionStatus("Foundry connection failed", .error))
@@ -318,6 +321,11 @@ import SwiftUI
             try await preview(VStack(alignment: .leading, spacing: 16) {
                 StorageView(model: model, info: model.settings!)
             }.padding(22), width: 640, height: 680, output: output + ".storage.png")
+            model.status = inherited
+            try await preview(StorageView(model: model, info: model.settings!).padding(22),
+                              width: 640, height: 680, output: output + ".inherited.png",
+                              then: { model.status = otherWorld })
+            model.status = stopped
             try await preview(SpacesHelp(origin: "https://foundry.example").padding(22),
                               width: 640, height: 530, output: output + ".spaces.png")
             model.appearance = .dark
@@ -366,17 +374,25 @@ import SwiftUI
         print("Companion launch and appearance preferences, About metadata, settings, start, shutdown on release, stop and restart passed.")
     }
 
-    @MainActor static func preview<V: View>(_ content: V, width: CGFloat, height: CGFloat, output: String) async throws {
+    @MainActor static func preview<V: View>(_ content: V, width: CGFloat, height: CGFloat, output: String,
+                                           then change: (() -> Void)? = nil) async throws {
         let view = NSHostingView(rootView: content.frame(width: width, height: height).background(Color(nsColor: .windowBackgroundColor)))
         view.frame = NSRect(x: 0, y: 0, width: width, height: height)
         let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = view
         window.orderBack(nil)
-        try await Task.sleep(for: .milliseconds(350))
-        view.layoutSubtreeIfNeeded()
-        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-        view.cacheDisplay(in: view.bounds, to: rep)
-        try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: output))
-        window.orderOut(nil)
+        defer { window.orderOut(nil) }
+        func capture(_ path: String) async throws {
+            try await Task.sleep(for: .milliseconds(350))
+            view.layoutSubtreeIfNeeded()
+            let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        }
+        try await capture(output)
+        if let change {
+            change()
+            try await capture(output + ".switched.png")
+        }
     }
 }

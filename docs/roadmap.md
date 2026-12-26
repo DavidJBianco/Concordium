@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — qualify the first public alpha.** Work on `dev`. PR #2 installed the workflows on `main` without publishing a release. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — requalify Alpha 1 on the updated `dev` branch and review its GitHub draft.** The manual walkthrough is complete with the deferrals below. Work on `dev`. PR #2 installed the workflows on `main` without publishing a release. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
@@ -14,15 +14,16 @@ The [security policy](../SECURITY.md) covers GitHub-only reporting, response tar
 
 The first public prerelease target is **0.8.0-alpha.1**. The [build](releases.md#versions-and-builds) derives build 101 and Foundry version `0.8.0.101` from that version. Local checks passed for Foundry version ordering, companion metadata, DMG installation, replacement and upgrade from development build 4 with a simulated GM tab. The [About check](../tests/live/about.mjs) verified the GM dialog and player restrictions in a disposable Foundry world.
 
-The [showcase builders](../showcases/README.md) work with the extracted module ZIP. The ZIP excludes agent notes, tests and showcase assets. Next, stage version-specific manifests and verify installation and updates through Foundry Setup in an isolated local world.
+Hosted and local checks passed for the earlier five-file candidate. The revised [release process](releases.md#release-notes) keeps notes in a GitHub draft and qualifies four downloads. Local tests cover draft changes, interrupted uploads and retries. Hosted publication remains untested. The [showcase builders](../showcases/README.md) and their assets stay outside the distribution.
 
-- [ ] **Verify the packaged module.** The Mac packager now emits matching standalone and embedded manifests with pinned downloads. Automate install and upgrade through Foundry Setup in an isolated local D&D 5e world. Check the packaged companion through MCP and verify GM and player behavior.
-- [ ] **Qualify the release candidate.** Confirm the tag matches the reviewed product version and has never been published. Retain candidate artifacts for seven days in Actions. Verify fresh-runner installation and upgrade from the previous published version when available. Complete initial manual Mac qualification and record [release checks](releases.md#verification) and any limits.
+- [x] **Verify the packaged module.** Foundry Setup installed Alpha 1 directly and upgraded development build 4 using locally served test manifests. Build 4 needed a local update URL in its installed manifest. Both paths produced identical files from the unchanged Alpha 1 ZIP. GM and player tests passed for both installs with the packaged companion, including MCP reconnection, private Markdown, scene setup and combat.
+- [ ] **Qualify the release candidate.** Confirm the tag matches the reviewed product version and has never been published. Retain candidate artifacts for seven days in Actions. Verify fresh-runner installation and upgrade from the previous published version when available. Compare the new packages with the manually tested build and repeat affected [release checks](releases.md#verification). The Mac walkthrough used a clean companion profile on an existing account.
 - [ ] **Review release contents.** Check each package’s third-party notices against [Credits](../CREDITS.md) and verify that test and showcase dependencies stay outside the release. Review [artwork](desktop-checks.md#artwork-and-release-review) and prepare GM installation and upgrade instructions. Verify the DMG, module ZIP and installation manifest all identify the same build.
 - [ ] **Review before promotion.** Check the candidate diff and CI evidence with the GM. Finish the candidate checks above and obtain explicit approval before merging into `main`.
 - [x] **Verify the initial merge.** The tree on `main` matches the reviewed `dev` commit. GitHub marked the Hono alert fixed. The publication gate skipped release creation and no tags were created.
 - [x] **Configure release preparation.** Verified the `main` environment restriction, read-only defaults and Actions PR permission. Preparation uses the built-in token. A local Git rehearsal verified the commit passed to read-only CI even when draft creation failed.
-- [ ] **Verify release automation after bootstrap.** Follow the [release workflows](releases.md#run-the-workflows). Qualify the already versioned `0.8.0-alpha.1` on `dev`, rehearse without publishing, then obtain explicit approval for the first prerelease. Verify hosted preparation and its `prepared-source` check on the next version bump. Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
+- [ ] **Review the first prerelease.** Follow the [release workflows](releases.md#run-the-workflows). Confirm the reviewed commit is still the head of `dev` and its artifact is unexpired. Record local qualification only after manual review. Review the GitHub draft separately and obtain explicit approval before publication.
+- [ ] **Verify hosted preparation** and its `prepared-source` check on the next version bump. Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
 ## System adapters
@@ -37,8 +38,13 @@ Concordium bundles D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl.
 
 ### Companion and local server
 
-- [ ] Verify the candidate build after restarting the companion and reloading the GM tab. Test a brief network loss and a full Foundry restart with a paired GM, then confirm status and world identity through the original MCP client. See the [desktop checks](desktop-checks.md#build-and-test).
-- [ ] Check automatic reconnection in each desktop chat UI after restarting the companion. For clients that miss the connection, reopen the AI app after the companion reports **Server running**.
+- [ ] **After Alpha 1**, align the Foundry module and Mac companion About dialogs. Show the same product version, build, copyright notice and **View MIT License** link in both. Use the bundled [license](../LICENSE) as the source for the notice and license text. Verify both dialogs against the packaged files and retain the module version and bridge protocol in Foundry.
+- [x] Verify recovery after reloading the paired GM tab. The same ChatGPT session confirmed Alpha 1 build 101 and read the same world and journal.
+- [x] Verify recovery after a brief Foundry socket interruption through the original MCP client. The [multi-GM check](desktop-checks.md#run-from-a-checkout) also covers player and assistant access, single-browser revocation, shared local S3 storage and private backup recovery. SwiftUI previews cover the storage form across a simulated world change.
+- [x] Verify the same world and journal through the original ChatGPT session after a full local Foundry server restart. The installed companion detected shutdown and the paired browser reconnected after GM login.
+- [ ] **After Alpha 1**, investigate ChatGPT recovery after restarting the companion. Foundry reconnects automatically, but the existing ChatGPT session reported a closed connection until ChatGPT was restarted. Determine whether Concordium can restore the connection and test reading the same world and journal in the original session.
+- [ ] **After Alpha 1**, give the downloaded Mac disk image a custom Finder icon. Check the downloaded `.dmg` before mounting it, independently of the mounted volume and installed app icons.
+- [ ] Complete the deferred manual checks for Claude Desktop, simultaneous clients and the retry timeout. The automated timeout check uses a simulated clock.
 
 ### Verify guide selection
 

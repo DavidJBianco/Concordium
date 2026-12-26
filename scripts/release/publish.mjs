@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -15,17 +15,17 @@ function publicHash(link) {
 }
 
 // Never replace a tag or asset. A retry can fill a partial draft, or verify a published release.
-export function publish({ info, commit, dir, hashes, notes }, github = api, upload = gh, hash = publicHash) {
+export function publish({ info, commit, branch, dir, hashes }, github = api, upload = gh, hash = publicHash) {
   const tag = "v" + info.version;
   const prerelease = info.version !== info.base;
-  const releases = github("releases?per_page=100");
-  let release = releases.find(r => r.tag_name === tag);
-  const target = { tag_name: tag, target_commitish: commit, name: "Concordium " + info.version, body: notes, prerelease };
-  if (!release) release = github("releases", { ...target, draft: true });
+  const matches = github("releases?per_page=100").filter(r => r.tag_name === tag);
+  assert.equal(matches.length, 1, "Expected one reviewed GitHub release draft or published release for " + tag);
+  let [release] = matches;
   const path = "releases/" + release.id;
-  assert.equal(release.target_commitish, commit);
+  const { target_commitish: target, name, body } = release;
+  assert.ok(target === commit || (release.draft && branch && target === branch), "Wrong release target");
   assert.equal(release.prerelease, prerelease);
-  assert.equal(release.body.replaceAll("\r\n", "\n").trim(), notes.trim());
+  assert.ok(body?.trim(), "Add reviewed notes to the GitHub release draft");
   function verifyAssets(partial) {
     for (const asset of release.assets) {
       assert.ok(Object.hasOwn(hashes, asset.name), "Unexpected release asset");
@@ -39,8 +39,13 @@ export function publish({ info, commit, dir, hashes, notes }, github = api, uplo
       if (!release.assets.some(a => a.name === name)) upload("release", "upload", tag, join(dir, name), "--repo", repo);
     }
     release = github(path);
+    assert.ok(release.draft && release.tag_name === tag && release.prerelease === prerelease &&
+      release.target_commitish === target && release.name === name && release.body === body,
+      "Release draft changed during upload. Review it before retrying.");
     verifyAssets(false);
-    release = github(path, { method: "PATCH", draft: false, make_latest: "false" });
+    // Pin a branch-targeted draft to the tested commit. Leave the reviewed title and notes in GitHub.
+    release = github(path, { method: "PATCH", target_commitish: commit, draft: false, make_latest: "false" });
+    assert.ok(release.body === body && release.name === name, "Published notes differ from the draft");
   }
   assert.equal(release.draft, false);
   assert.equal(github("git/ref/tags/" + tag).object.sha, commit);
@@ -70,7 +75,7 @@ if (import.meta.main) {
     const dir = join(work, "verified");
     download({ id: env.ARTIFACT_ID, digest: "sha256:" + env.ARTIFACT_DIGEST }, dir);
     const hashes = verifyBundle(dir, info);
-    publish({ info, dir, hashes, commit, notes: readFileSync(join(dir, "RELEASE.md"), "utf8") });
+    publish({ info, dir, hashes, commit, branch: env.GITHUB_REF_NAME });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

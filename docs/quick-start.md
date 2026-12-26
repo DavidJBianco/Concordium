@@ -11,8 +11,19 @@ See the [current release status](../README.md#quickstart) before downloading.
 ## Step 1. Install the Mac companion
 
 1. Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) on GitHub. Expand **Assets** under the latest release and download the file ending in `-macos-arm64.dmg`. Keep the release page open for Step 3.
-2. Open the disk image, drag **Concordium** into **Applications**, then eject the disk image. Open Concordium from Applications. If macOS blocks the first launch, verify the download’s source and review [Apple’s instructions](https://support.apple.com/en-us/102445).
-3. Look for **Server running** and **Waiting for Foundry**. Closing the window leaves the companion running. Click the anvil in the Mac menu bar and choose **Show Concordium** to reopen the window or **Quit Concordium** to stop the app and its server.
+2. Open the disk image, drag **Concordium** into **Applications**, then eject the disk image. Open Concordium from Applications.
+3. If the app opens, look for **Server running** and **Waiting for Foundry**. Continue to Step 2. If macOS blocks the app, see the first-launch instructions below.
+
+### If macOS blocks the first launch
+
+This alpha hasn’t been notarized by Apple. If Apple says it **could not verify that Concordium is free of malware**, follow these steps only if you trust the source. **Stop** if macOS says the app is damaged, contains malware or will damage your computer. See [Apple’s guide to these warnings](https://support.apple.com/en-us/102445).
+
+1. Click **Done**. Confirm you downloaded the disk image from [Concordium’s GitHub releases](https://github.com/DavidJBianco/Concordium/releases). Download `SHA256SUMS.txt` from the same release.
+2. In Terminal, type `shasum -a 256` followed by a space. Drag the downloaded DMG from Finder into Terminal and press **Return**. Compare the result with the long string beside the DMG’s filename in `SHA256SUMS.txt`. Stop if they differ.
+3. Open **Apple menu → System Settings → Privacy & Security**. Scroll down to **Security** and click **Open Anyway** beside the message about Concordium.
+4. Confirm that you want to open Concordium and authenticate if prompted. When the app shows **Server running** and **Waiting for Foundry**, continue to [Step 2](#step-2-connect-your-chat-app).
+
+Closing the window leaves the companion running. Click the anvil in the Mac menu bar and choose **Show Concordium** to reopen the window or **Quit Concordium** to stop the app and its server.
 
 ## Step 2. Connect your chat app
 

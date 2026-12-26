@@ -69,9 +69,14 @@ async function launch(t, fixture, presentation) {
   await mkdir(config, { recursive: true });
   await mkdir(folder, { recursive: true });
   await cp(path(data, "Config", "license.json"), path(config, "license.json"));
+  if (fixture.s3) {
+    assert.match(fixture.s3.endpoint, /^http:\/\/127\.0\.0\.1:\d+$/);
+    await writeFile(path(config, "aws.json"), JSON.stringify(fixture.s3), { mode: 0o600 });
+  }
   await writeFile(
     path(config, "options.json"),
-    JSON.stringify({ dataPath: dir, port, world, upnp: false, telemetry: false, hostname: "127.0.0.1" }),
+    JSON.stringify({ dataPath: dir, port, world, upnp: false, telemetry: false, hostname: "127.0.0.1",
+      ...(fixture.s3 && { awsConfig: "aws.json" }) }),
   );
   if ((fixture.broadcast || fixture.prize) && fixture.baseline) {
     for (const name of ["worlds", "campaign-assets-" + world])
@@ -128,16 +133,14 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
   const { address, connect } = fixture.server ?? await startNative(t, { origin, app: process.env.CONCORDIUM_TEST_APP });
   const client = fixture.client ?? await connect("adapter-test");
   const openPage = await scenarioBrowsers(t, chromium, positionWindow, presentation, single);
-  async function join(role, {background = false} = {}) {
+  async function join(role, {background = false, bridgeAddress = address} = {}) {
+    assert.match(bridgeAddress, /^127\.0\.0\.1:\d+$/);
     const page = await openPage(role === "Gamemaster", background);
-    await page.route("**/*", (r) =>
-      r
-        .request()
-        .url()
-        .startsWith(origin + "/")
-        ? r.continue()
-        : r.abort(),
-    );
+    await page.route("**/*", (r) => {
+      const url = r.request().url();
+      const allowed = url.startsWith(origin + "/") || (fixture.s3 && url.startsWith(fixture.s3.endpoint + "/"));
+      return allowed ? r.continue() : r.abort();
+    });
     page.on("pageerror", (e) => console.log("browser:", e.message.slice(0, 140)));
     await page.addInitScript((address) => {
       const Original = window.WebSocket;
@@ -146,7 +149,7 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
           super(String(url).replace("127.0.0.1:8765", address), ...rest);
         }
       };
-    }, address);
+    }, bridgeAddress);
     await page.goto(origin + "/join");
     await page.waitForSelector("select option", { state: "attached", timeout: 8000 });
 
