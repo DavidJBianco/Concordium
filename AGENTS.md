@@ -32,13 +32,27 @@ Build the affected components and run the relevant regression tests. For Foundry
 
 For player-visible behavior, check a player client when available and report which side you verified. Restore fixtures and scene state changed during testing. Use a hosted world only when hosted testing is in scope.
 
+## Keep private material out of Git
+
+Treat every commit as potentially public, including on private branches.
+
+- Before staging, check `git status --short` and select only intended changes. Keep local configuration, Foundry data, backups, logs, transcripts and rulebooks out of Git. Verify new exclusions with `git check-ignore -v` and check `git ls-files` for already tracked copies. Ignore rules do not protect tracked files.
+- Before committing or amending, review `git diff --cached --name-status` and `git diff --cached`, including docs, fixtures and generated files. Check the proposed commit message and author and committer identities for private information. Repeat after any staging change.
+- Follow the [local privacy checks](docs/desktop-checks.md#local-privacy-checks). Run `npm run privacy:check` on staged changes and use the installed Git hooks. Resolve scanner errors before committing. Never upload private material to a scanner.
+- Replace personal paths, email addresses, live hostnames, account identifiers and real campaign or player details with portable paths and fictional examples. Preserve required attribution. Inspect new images, archives and other binaries for private content, embedded metadata and redistribution rights.
+- Resolve findings before committing. Preserve unrelated user edits. Report sensitive findings by type and location without quoting values. If a secret was already committed, flag it for rotation and review prior exposure before pushing. Do not rewrite shared history without approval.
+
 ## Prepare and promote releases
+
+Credit outside artwork, assets and ideas in [CREDITS.md](CREDITS.md) when incorporating them. Distinguish companion and module dependencies from tools and assets used only in tests or showcases. For an article that informs a skill, include the author, original link, idea and affected skill under Further reading. Keep required license notices with distributed material. Omit self-generated work from the credits.
 
 Follow the [release procedure](docs/releases.md) for versioning, verification and distribution. Branch features from `dev` and merge them back there. Stabilize releases on `release/*` from `dev`. Branch urgent fixes from `main` on `hotfix/*`. Promote to `main` only through a reviewed pull request with passing release checks and explicit GM approval. Bring release and hotfix changes back to `dev`.
 
 Use one product version and build number across the companion, server and module. Generate a four-part numeric Foundry version. Version the bridge protocol independently. Test the packaged downloads and record which installation and upgrade checks ran.
 
 Keep the source repository private. Prepare prereleases privately by default. Obtain explicit GM approval before external distribution and settle licensing before the first such distribution. Publish only approved files to the separate distribution repository. Never replace published artifacts or point stable updates at a prerelease.
+
+Before making source public, repeat the review across all branches, tags, reachable history, deleted files and commit metadata. Check GitHub issues, pull requests, workflow logs, caches and artifacts for unintended disclosure. Verify the default branch, protections, dependency advisories, license notices and release contents. Report any inaccessible material and obtain explicit approval before changing visibility.
 
 ## Finish and hand off
 

@@ -16,6 +16,24 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
 | `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
 
+## Local privacy checks
+
+In a trusted checkout, install Git hooks once per clone. The source tests also use Gitleaks 8.30.1 or compatible.
+
+```sh
+brew install gitleaks
+npm run privacy:install
+npm run privacy:check
+```
+
+The installer sets this repository’s `core.hooksPath` to `.githooks`. If you already use other hooks, integrate the checks into them manually. Git runs tracked hooks from the checked-out branch, so review changes to the hooks and scanner before running code from a contributor. Branches without these files lack this protection.
+
+Add private campaign names, player identifiers, hostnames and account IDs to the ignored root file `.concordium-private`, one literal per line. Matching ignores case and includes substrings. Use distinctive terms, keep the list local and never put credentials in it.
+
+The pre-commit and merge checks inspect staged files, including forced additions and partially staged changes. Gitleaks checks staged changes for secrets. The commit-message hook checks the proposed message. A missing scanner, a detected secret, a local-only path or a private term blocks the commit. Reports omit matching values. Review warnings about email addresses, account numbers and binaries manually, including visible details, embedded metadata and external rights.
+
+Run `npm run privacy:check` again after fixing and restaging. If a real secret reached a commit, stop and assess rotation and prior exposure before pushing. The source workflow checks the tracked snapshot and runs Gitleaks over reachable history without anyone’s private term list. It cannot prevent disclosure on push. Repeat the broader publication review before changing repository visibility.
+
 ## Test the disk image
 
 Use an Apple Silicon Mac with the Xcode command line tools. The build targets macOS 15. The [packager](../scripts/package-macos.mjs) fetches the official Node 24.24.0 arm64 archive on first use, checks its pinned SHA-256 digest on every build and copies the executable and license. It bundles the CLI, server and dependencies, includes notices, the core guides and the embedded adapter guides, then ad hoc signs the app and verifies it before creating the DMG. The developer launcher stays separate. Keep the [release record](releases.md#build-from-a-release-record) consistent across commands.
@@ -44,9 +62,9 @@ Check that both versions launch without npm, use the installed profile and run t
 
 ## Native combat on the hosted test world
 
-The local stdio MCP client connected to the hosted GM tab after the WebDAV update. `describe_capabilities` confirmed `concordium-test`, Foundry 14.371, D&D5e 6.1.2 and module 0.7.0. The original desktop tool connection had closed. The revised combat, content and delivery guides were retrieved explicitly. Automatic guide selection remains a separate test.
+The local stdio MCP client connected to the hosted GM tab after the WebDAV update. `describe_capabilities` confirmed the expected test world, Foundry 14.371, D&D5e 6.1.2 and module 0.7.0. The original desktop tool connection had closed. The revised combat, content and delivery guides were retrieved explicitly. Automatic guide selection remains a separate test.
 
-1. Duplicated Warehouse 51. Both scenes had eight tokens, 76 walls and one level. The copy kept the actor links, remained inactive and stayed out of navigation. Used a private GM view.
+1. Duplicated the original test scene. Both scenes had eight tokens, 76 walls and one level. The copy kept the actor links, remained inactive and stayed out of navigation. Used a private GM view.
 2. Imported a disposable SRD mage with two healing potions and staged two unlinked tokens. Inspected the base actor by name and both tokens by UUID. Read system, item and effect details. Selected one token and targeted the other.
 3. Used a one-handed dagger, cast Magic Missile with a second-level slot and drank a potion. The GM chat showed four whisper entries, including the native attack roll of 7 against the intended target. The caster went from three second-level slots to two and from two potions to one. The sibling token and world actor kept all three slots and both potions. No follow-up damage or healing was applied.
 4. Temporary targeting restored the previous target after the potion. During a second spell dialog, cleared the temporary target through MCP and closed the dialog in Foundry. The result was `unknown` with restoration skipped. The cleared target, first-level slots and prior cast count were preserved.
@@ -71,7 +89,7 @@ The three casters each spent one first-level slot. Verified HP and statuses usin
 
 These cases exercised separate operations. `use_activity` initiated the action and attack roll. The AI checked AC and DC, called `roll_actor_check` for saves and escape, used `roll_dice` and `apply_actor_damage` for each applicable damage component, and toggled Grappled with `set_condition`. The Ice Knife activity label reported Intelligence, the caster’s DC ability. The activity’s save field and spell description specified Dexterity for the defender. The bridge did not resolve follow-ups automatically.
 
-Rewound the round, verified the GM’s End Combat confirmation and restored Warehouse 51 with empty selection and targets. Removed the temporary scene and actors. Confirmed nine scenes, 37 actors and zero combats. Private activity cards were left for GM review. No player client was connected.
+Rewound the round, verified the GM’s End Combat confirmation and restored the original scene with empty selection and targets. Removed the temporary scene and actors. Confirmed nine scenes, 37 actors and zero combats. Private activity cards were left for GM review. No player client was connected.
 
 ### Saving throw audit for 0.7.1
 
@@ -93,7 +111,7 @@ Reviewed the D&D5e 6.1.2 implementation shipped for Foundry 14, the Concordium m
 
 ### Live save verification
 
-With the GM testing world at Setup, verified the backup against 0.7.0, uploaded the three changed files over WebDAV and compared all 24 installed files with the 0.7.1 package. After relaunch, the local server still reported an unresponsive 0.7.0 session. Restarted the idle local server and confirmed the reconnected GM session advertised 0.7.1 and `structured_saves` on D&D5e 6.1.2 through stdio MCP.
+With the hosted test world at Setup, verified the backup against 0.7.0, uploaded the three changed files over WebDAV and compared all 24 installed files with the 0.7.1 package. After relaunch, the local server still reported an unresponsive 0.7.0 session. Restarted the idle local server and confirmed the reconnected GM session advertised 0.7.1 and `structured_saves` on D&D5e 6.1.2 through stdio MCP.
 
 | Activity | Observed summary and independent check |
 | --- | --- |

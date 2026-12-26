@@ -6,6 +6,10 @@ The first stable target is **0.8.0** for D&D 5e on Foundry v14, with a macOS com
 
 ## Branches and approval
 
+`main` remains the default branch. Develop on `dev`. Both branches prohibit deletion and force pushes. A pull request into `main` must be up to date, pass the GitHub Actions `source` check and resolve review threads. While there is one maintainer, GitHub requires no independent approval. The GM still reviews and approves the candidate. Release tags matching `v*` cannot be updated or deleted.
+
+Dependabot alerts monitor the default branch. Run `npm audit` against the development lockfile too, and review open alerts again after promotion.
+
 | Branch | Role | Destination |
 | --- | --- | --- |
 | `feature/*` | Develop a change from `dev`. An approved feature branch can produce a named trial. | `dev` |

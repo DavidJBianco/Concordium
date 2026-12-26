@@ -1,6 +1,6 @@
 # Six rounds on Concordium 0.7.1
 
-Ran the [combat test plan](combat-test-plan.md) on the hosted GM testing world using Foundry 14.371 and D&D5e 6.1.2. One GM and no players were online. A local stdio MCP client drove the installed module. Foundry's own UI supplied independent evidence and actions outside MCP. Only the GM viewed the inactive, non-navigation scene. The game remained paused while the tracker advanced.
+Ran the [combat test plan](combat-test-plan.md) on the hosted test world using Foundry 14.371 and D&D5e 6.1.2. One GM and no players were online. A local stdio MCP client drove the installed module. Foundry's own UI supplied independent evidence and actions outside MCP. Only the GM viewed the inactive, non-navigation scene. The game remained paused while the tracker advanced.
 
 **Highest priority.** A weapon damage preview pointed to the wrong creature after a correctly targeted attack. A second issue hid the shortbow's normal range. Both can lead to incorrect combat outcomes even with a successful activity result.
 
@@ -79,7 +79,7 @@ Fireball spent one third-level slot. Concordium, the source and the native card 
 
 ## Cleanup and regressions
 
-The GM requested that all 103 private test messages be kept. End Combat returned `ended`. Verified the empty tracker and all 14 surviving tokens before removing the inactive test scene and ten test actors. Rechecked the original 37 actor UUIDs, nine scenes, no combats, the Warehouse 51 view and level, empty selection and targets, original roll mode, Actors sidebar and paused state. Rechecked the same 103 message IDs and whisper markers after cleanup. The deleted fixtures can no longer be used for follow-up actions on those cards. Combat turns advanced Foundry time. No clock rollback was attempted.
+The GM requested that all 103 private test messages be kept. End Combat returned `ended`. Verified the empty tracker and all 14 surviving tokens before removing the inactive test scene and ten test actors. Rechecked the original 37 actor UUIDs, nine scenes, no combats, the original scene’s view and level, empty selection and targets, original roll mode, Actors sidebar and paused state. Rechecked the same 103 message IDs and whisper markers after cleanup. The deleted fixtures can no longer be used for follow-up actions on those cards. Combat turns advanced Foundry time. No clock rollback was attempted.
 
 Added three [regression tests](../tests/native-play.mjs) covering same-name token routing during attack and target restoration, resource rejection before targeting, and cancellation of a multi-activity picker. All 97 tests passed. The separate damage preview after a roll is outside the simulated bridge. Keep that as a live regression until the follow-up operation is supported.
 

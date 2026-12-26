@@ -689,3 +689,7 @@ use a designated ordinary test account in a separate client. Create one only at
 the GM's request. Record the account, scene and observations. A permissions
 inspection alone leaves player view untested. A rehearsal on one target never
 authorizes a reveal or activation on another.
+
+## Credits
+
+See [Credits and further reading](CREDITS.md) for outside artwork, tools, rules references and sources behind the GM guides.

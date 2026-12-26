@@ -5,6 +5,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "privacy:install": "node scripts/privacy.mjs install",
+    "privacy:check": "node scripts/privacy.mjs staged",
     "build": "tsc && node scripts/build.mjs",
     "package:macos": "npm run build -- --macos",
     "test:installer": "node --test tests/installer.js",

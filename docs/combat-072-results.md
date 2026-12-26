@@ -2,7 +2,7 @@
 
 **Five hits, five correct damage previews and five matching HP changes on 0.7.2.** The prior [wrong-recipient case](combat-071-results.md#2-weapons-riders-and-reactions) passed with a different creature targeted. The system also recorded terrain costs and collisions correctly. The GM still had to adjudicate the walking limit, opportunity attacks and situational roll modifiers.
 
-Ran two [five-round encounters](combat-test-plan.md#tactical-movement-encounter) in the hosted GM testing world on Foundry 14.371 and D&D5e 6.1.2. Only the GM was connected. Both scenes were inactive and omitted from navigation. The game stayed paused. The local stdio MCP client staged and started each encounter, checked turns, selected tokens, used activities and read state. Foundry's GM controls handled movement, region behavior, damage dialogs and combat confirmation. Unconstrained Movement stayed off. No coordinate edits simulated a walk. Extra shots and over-budget steps were controlled probes.
+Ran two [five-round encounters](combat-test-plan.md#tactical-movement-encounter) in the hosted test world on Foundry 14.371 and D&D5e 6.1.2. Only the GM was connected. Both scenes were inactive and omitted from navigation. The game stayed paused. The local stdio MCP client staged and started each encounter, checked turns, selected tokens, used activities and read state. Foundry's GM controls handled movement, region behavior, damage dialogs and combat confirmation. Unconstrained Movement stayed off. No coordinate edits simulated a walk. Extra shots and over-budget steps were controlled probes.
 
 ## The Breach on 0.7.1
 
@@ -45,7 +45,7 @@ Longsword reach was 5 feet and the shortbow summary matched the card at 80/320 f
 
 The fix follows the latest linked attack on a targeted Concordium usage card. Unrelated damage, old cards, saves and missing attack associations need independent recipient checks. No duplicate-click protection was established. A stale member of a multi-target attack, the activity picker and a noncritical total of 20 were tested in the automated suite. Player visibility and player movement limits were unverified.
 
-Ended each encounter and checked the empty tracker. Returned to Warehouse 51 with the original level, selection, targets and roll mode. Removed only the test scenes and imported actors. The original 37 actors and nine scenes remained. Retained 10 private messages from The Breach and 20 from Crossfire. Did not rewind world time advanced by combat turns.
+Ended each encounter and checked the empty tracker. Returned to the original scene with its prior level, selection, targets and roll mode. Removed only the test scenes and imported actors. The original 37 actors and nine scenes remained. Retained 10 private messages from The Breach and 20 from Crossfire. Did not rewind world time advanced by combat turns.
 
 ## Split Decision on 0.7.2
 
