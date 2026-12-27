@@ -19,6 +19,7 @@ interface RollCard {
   system?: { targets?: RecordedTarget[] };
   getFlag(scope: string, key: string): unknown;
   getAssociatedRolls(type: string): RollCard[];
+  getAssociatedActivity?(): Activity | null;
   getOriginatingMessage(): RollCard;
   updateSource(data: Data): unknown;
 }
@@ -34,8 +35,17 @@ export function bindAttackDamage(card: RollCard) {
   const area = Array.isArray(recipients);
   if (!area && usage.getFlag("concordium", "attackTargets") !== true) return;
   const origin = area ? usage : usage.getAssociatedRolls("attack").at(-1);
-  if (!origin) return;
-  const targets = origin.system?.targets;
+  if (!origin) {
+    // The native picker also marks uses that turn out to be non-attacks.
+    // Only those may proceed without a linked attack after retargeting.
+    try {
+      const activity = usage.getAssociatedActivity?.();
+      if (activity && !behavesAs(activity, "attack")) return;
+    } catch {
+      // An unreadable source cannot establish that this was a non-attack.
+    }
+  }
+  const targets = origin?.system?.targets;
   if (!targets?.length || !canvas.ready ||
       (area && (targets.length !== recipients.length || !recipients.every(id => targets.some(t => t.token === id)))) ||
       !targets.every(t => {

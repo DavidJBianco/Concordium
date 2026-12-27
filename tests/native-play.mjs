@@ -216,6 +216,35 @@ test("linked damage uses the attack snapshot even after restoration, clearing, o
   assert.equal(updates.length, 3);
 });
 
+test("targeted damage stops when the linked attack is missing, even after retargeting", async () => {
+  const { calls, use, activity, targets } = local();
+  await use({ ammunitionId: "arrow" });
+  const flags = calls[0][3].data.flags;
+  const warnings = [];
+  globalThis.ui = { notifications: { warn: text => warnings.push(text) } };
+  canvas.tokens.setTargets(["a"]);
+  const selection = [...targets];
+  const sources = [
+    () => activity,
+    () => ({ type: "custom", isLike: kind => kind === "attack" }),
+    () => undefined,
+    () => { throw new Error("Missing activity"); }
+  ];
+  for (const getAssociatedActivity of sources) {
+    const usage = {
+      getFlag: (scope, key) => flags[scope][key],
+      getAssociatedActivity,
+      getAssociatedRolls: () => []
+    };
+    const damage = { type: "damage", getOriginatingMessage: () => usage,
+      updateSource: () => assert.fail("No verified recipients") };
+    assert.equal(bindAttackDamage(damage), false);
+    assert.deepEqual([...targets], selection);
+  }
+  assert.equal(warnings.length, sources.length);
+  for (const warning of warnings) assert.match(warning, /cancelled/i);
+});
+
 test("area damage refuses edited recipients and never falls back to the current selection", () => {
   const { actor } = local();
   const target = id => ({ token: "Scene.s.Token." + id, actor: actor.uuid });
@@ -346,7 +375,8 @@ test("a usage card from the activity picker does not confirm an attack or redire
   assert.equal(data.attackRolls, undefined);
   assert.deepEqual(calls, []);
   assert.equal(data.temporaryTargets, "restored");
-  const usage = { getFlag: () => true, getAssociatedRolls: () => [] };
+  const usage = { getFlag: (_, key) => key === "attackTargets", getAssociatedRolls: () => [],
+    getAssociatedActivity: () => item.system.activities.contents.find(a => a.id === "burst") };
   assert.equal(bindAttackDamage({ type: "damage", getOriginatingMessage: () => usage,
     updateSource: () => assert.fail("No linked attack") }), undefined);
 });

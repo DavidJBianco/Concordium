@@ -30,6 +30,7 @@ Hosted and local checks passed for the earlier five-file candidate. The revised 
 
 Concordium bundles D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl. See [compatibility](system-adapters/compatibility.md) for supported operations and [acceptance scenarios](../agents/system-adapters/scenarios.md) for regression coverage. The switching test uses Alien for core-only fallback. Native Foundry still handles shared Carl advancement.
 
+- [ ] Review how well each adapter supports common GM tasks. D&D 5e checks covered two player owners, private rolls, retargeting and linked damage. Assess CoC7 next, then Dungeon Crawler Carl. Verify fixes through MCP and the affected player views.
 - [ ] Verify that desktop clients refresh tools and guides after world changes. Test stale requests even if the client keeps old tool names.
 - [ ] Before broadening CoC7 compatibility claims, verify Pulp settings and additional Foundry builds.
 - [ ] On the GM’s cue, review [Watchtower](../showcases/watchtower/brief.md) recording audio, single-window legibility, timing and any unplayed attack, healing or reaction branches. Check the revised [Keeper rehearsal](../showcases/last-broadcast/brief.md) pacing separately. Evaluate reusable adventure packages and guided runs separately from adapter behavior.
@@ -74,7 +75,7 @@ Use the [guide selection check](desktop-checks.md#guide-selection-check) in a fr
 Use the [combat plan](../agents/combat-test-plan.md) for tactical movement and [mixed-save checks](../agents/combat-test-plan.md#saving-throws-after-retargeting). The reviewed Hold Person workflow covers one case. Check other effects independently.
 
 - [ ] Investigate a per-effect recipient check using linked saves and explicit GM choices. Test all-success, mixed, missing and repeated saves, effects that apply on success, multiple effects with different recipients and Legendary Resistance before automating.
-- [ ] Test missing or deleted attack cards, multiple linked rolls after a reload, and duplicate application prevention. Continue verifying multiattack, riders and reaction timing.
+- [ ] Test multiple linked rolls after a reload, deletion of the latest of several attacks and duplicate application prevention. With D&D 5e 6.1.2, deleting the only linked attack now cancels the damage card even after retargeting. Continue verifying multiattack, riders and reaction timing.
 - [ ] Evaluate native path checks, speed budgets, reaction eligibility and range modifiers before automating tactical movement. Exercise delegated NPC reactions and declined offers in a fresh client session.
 - [ ] Improve item detail serialization for D&D5e activities. In 6.1.2 the raw prepared activity collection serialized as an empty object. Source activities and structured summaries were available. Check other prepared collections for the same limitation.
 - [ ] Preserve the originating activity, target DC and roll bonus on native save requests. Verify linked chat outcomes, per-target damage multipliers, conditional effects and Legendary Resistance. Keep direct ability saves available separately.

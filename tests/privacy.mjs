@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 function repository(t) {
   const cwd = mkdtempSync(join(tmpdir(), "privacy-"));
@@ -58,6 +58,24 @@ test("Privacy checks read the index, redact local terms and keep commit messages
   blocked(/commit message/, term, "Mention " + term);
   git("commit", "-qm", "Safe change");
   assert.equal(git("show", "HEAD:notes with spaces"), "Safe copy");
+});
+
+test("Private playtest scenarios, intermediate results and final reports stay local", t => {
+  const { cwd, git, write, blocked } = repository(t);
+  const root = "adapter-playtesting/CoC7";
+  const files = [
+    "adapter-playtesting.md",
+    `${root}/scenarios/brief.md`,
+    `${root}/iterations/1/checkpoint.json`,
+    `${root}/results/final.md`,
+  ];
+  for (const file of files) {
+    mkdirSync(join(cwd, dirname(file)), { recursive: true });
+    write(file, "private playtest fixture");
+    git("check-ignore", file);
+  }
+  git("add", "-f", ...files);
+  blocked(/local-only file/, "private playtest fixture");
 });
 
 test("Forced local files, encoded paths, private hosts and credentials block a commit", t => {

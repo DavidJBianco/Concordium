@@ -35,5 +35,9 @@ id_ed25519
 # Local game-system rulebooks and reference material
 /system-rules/
 
+# Private adapter playtest plans, scenarios, checkpoints and reports
+/adapter-playtesting.md
+/adapter-playtesting/
+
 # macOS metadata
 .DS_Store

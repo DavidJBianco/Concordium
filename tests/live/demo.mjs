@@ -9,6 +9,12 @@ const controls = rehearse ? null : operator(process.stdin);
 const cue = async (action) => controls?.cue(action);
 
 async function setup(gm, player, call) {
+  // A first-run tour can appear after the scene loads and intercept sidebar clicks.
+  for (const page of [gm, player]) {
+    await page.addLocatorHandler(page.locator(".tour-overlay"), async () => {
+      await page.evaluate(() => foundry.nue.Tour.activeTour?.exit());
+    });
+  }
   await gm.evaluate(() => document.querySelector("#concordium-help")?.close());
   const profile = player.locator(".application").filter({ hasText: "Save Player Configuration" });
   if (await profile.isVisible()) await profile.locator('[data-action="close"]').click({ timeout: 4000 });
@@ -68,7 +74,7 @@ async function setup(gm, player, call) {
   await Promise.all(
     [gm, player].map((page) =>
       page.waitForFunction(
-        () => !document.querySelector("dialog[open],.application.windowed, #notifications .notification"),
+        () => !document.querySelector("dialog[open],.application.windowed, .tour-overlay, #notifications .notification"),
         undefined,
         { timeout: 10000 },
       ),
