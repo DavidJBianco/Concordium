@@ -307,7 +307,7 @@ test("failed checks disable only dependent paths and expire the session on API d
   const invalid = await call("give_actor_item",{worldContext,actorUuid:"Actor.x",itemUuid:"Item.x",overrides:{quantity:1}});
   assert.equal(invalid.structuredContent.status,"not_started");
   const input={subjectUuid:"Actor.x",key:"arc",kind:"skill"};
-  const denied=await call("invoke_system",{worldContext,operation:"dnd5e.roll_actor_check",revision:1,input});
+  const denied=await call("invoke_system",{worldContext,operation:"dnd5e.roll_actor_check",revision:2,input});
   assert.equal(denied.structuredContent.execution.status,"not_started");
   assert.equal(validSession(),true);
   CONFIG.Actor.documentClass.prototype.rollSkill=()=>{};

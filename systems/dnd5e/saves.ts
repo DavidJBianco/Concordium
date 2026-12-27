@@ -1,3 +1,4 @@
+import { holdPersonTarget } from "./sheet.js";
 import { actorFor, exclusive } from "../../module/session.js";
 import { resolve } from "../../module/documents.js";
 import type { Command } from "./contract.js";
@@ -27,7 +28,7 @@ interface Card {
   id: string;
   whisper: string[];
   blind: boolean;
-  system: { concentration: string; targets: { token: string; actor: string }[]; getEffects(): Promise<Effect[]> };
+  system: { scaling?: number; concentration: string; targets: { token: string; actor: string }[]; getEffects(): Promise<Effect[]> };
   getAssociatedActor(): Actor | undefined;
   getAssociatedActivity(): {
     item: { system: { identifier: string } };
@@ -92,6 +93,10 @@ function review(messageUuid: string) {
       : null;
   const records = card.getAssociatedRolls("save");
   const targets = card.system.targets;
+  // The native usage dialog can change the slot after the original preview.
+  const maxTargets = 1 + (card.system.scaling ?? 0);
+  if (!Number.isInteger(maxTargets) || targets.length > maxTargets)
+    throw Error("Ambiguous targets. Check Hold Person slot and target count on the native card.");
   const ids = new Set(targets.map((t) => t.token));
   if (
     !targets.length ||
@@ -138,11 +143,13 @@ function review(messageUuid: string) {
       saves.slice(0, -1).some((s) => s.success);
     const saved = saves.some((s) => s.success);
     const other = actor.statuses.has("paralyzed") && !effect;
+    const traits = holdPersonTarget(actor);
+    const eligible = !traits.paralysisImmune && traits.creatureType === "humanoid";
     let next: Next = null;
     if (focus && !expired && !blocked && !saves.at(-1)?.canResist) {
       if (saved && effect) next = "release";
-      else if (!saves.length && !effect) next = "initial";
-      else if (!saved && saves.length === 1 && !effect && !other) next = "apply";
+      else if (eligible && !saves.length && !effect) next = "initial";
+      else if (eligible && !saved && saves.length === 1 && !effect && !other) next = "apply";
       else if (
         !saved &&
         effect &&
@@ -163,16 +170,20 @@ function review(messageUuid: string) {
         saves,
         saved,
         effectUuid: effect?.uuid ?? null,
+        ...traits,
         otherParalysis: other,
         ambiguous: !!blocked,
         next,
       },
     };
   });
-  const canFinish = !!focus && !expired && rows.every((r) => r.info.saved && !r.effect && !r.info.ambiguous);
+  const canFinish = !!focus && !expired && rows.every(({ info, effect }) =>
+    !effect && !info.ambiguous && (info.saved || info.paralysisImmune ||
+      (!!info.creatureType && info.creatureType !== "humanoid" && info.creatureType !== "custom")));
   const state = {
     messageUuid,
     dc,
+    maxTargets,
     casterUuid: caster.uuid,
     concentrationUuid: focus?.uuid ?? null,
     expired,

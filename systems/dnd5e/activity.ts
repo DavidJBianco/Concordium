@@ -3,7 +3,7 @@ import { type Token, same, viewed, onCanvas, withTargets } from "../../module/pl
 import type { Command } from "./contract.js";
 import { resolve } from "../../module/documents.js";
 import { actorFor, exclusive } from "../../module/session.js";
-import { behavesAs, describeActivity, ownedItem, type Activity, type AttackRoll, type SheetActor, type SheetItem } from "./sheet.js";
+import { holdPersonTarget, behavesAs, describeActivity, ownedItem, type Activity, type AttackRoll, type SheetActor, type SheetItem } from "./sheet.js";
 
 type Data = Record<string, unknown>;
 type Use = Extract<Command, { action: "use_activity" }>;
@@ -137,6 +137,17 @@ export function prepareActivity(command: Use, checks?: string[]) {
       throw new Error("Save activity support unavailable. Use the native sheet.");
   }
   const plan = a && configure(actor, item, a, command);
+  if (item.type === "spell" && item.system.identifier === "hold-person" && a && behavesAs(a, "save")) {
+    const targets = command.targetUuids ?? Array.from(game.user.targets, t => t.document.uuid);
+    const slot = command.spellSlot && actor.system.spells?.[command.spellSlot];
+    if (slot && targets.length > slot.level - 1)
+      throw new Error("Too many Hold Person targets for this slot. Choose a higher slot or fewer targets.");
+    for (const uuid of targets) {
+      const { creatureType } = holdPersonTarget(actorFor(uuid));
+      if (creatureType !== "humanoid")
+        throw new Error("Hold Person requires Humanoid targets. Review the creature type on the native sheet.");
+    }
+  }
   return { actor, item, a, subject, plan };
 }
 

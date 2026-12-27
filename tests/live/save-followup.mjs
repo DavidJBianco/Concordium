@@ -76,14 +76,22 @@ for (const bothFail of [false, true])
       const spell = (await call("inspect_actor", { subjectUuid: caster })).inventory.find(
         (i) => i.name === "Hold Person",
       );
-      const use = await call("use_activity", {
+      const cast = {
         subjectUuid: caster,
         itemUuid: spell.uuid,
         activityId: spell.extensions.dnd5e.activities[0].id,
         spellSlot: "spell3",
         targetUuids: [gate, loft],
         audience: bothFail ? "public" : "self",
-      });
+      };
+      assert.match(await call("use_activity", { ...cast, spellSlot: "spell2" }, true), /Too many/);
+      const change = (key, value) => gm.evaluate(async ([id, key, value]) => {
+        await fromUuidSync(id).actor.update({ [key]: value });
+      }, [gate, key, value]);
+      await change("system.details.type.value", "beast");
+      assert.match(await call("use_activity", cast, true), /Humanoid/);
+      await change("system.details.type.value", "humanoid");
+      const use = await call("use_activity", cast);
       const messageUuid = use.result.messageUuid;
       const review = async () => (await call("inspect_save_card", { messageUuid })).result;
       let state = await review();
@@ -98,7 +106,17 @@ for (const bothFail of [false, true])
           state.targets.map((r) => [r.saved, r.next, r.saves.length]),
         );
       };
+      assert.equal(state.maxTargets, 2);
       await step("initial", gate);
+      await change("system.traits.ci.value", ["paralyzed"]);
+      const immune = (await review()).targets.find(t => t.tokenUuid === gate);
+      assert.equal(immune.paralysisImmune, true);
+      assert.equal(immune.next, null);
+      assert.match(await call("resolve_save_step", {
+        messageUuid, step: "apply", targetUuid: gate, expected: state.expected,
+      }, true), /changed/);
+      await change("system.traits.ci.value", []);
+      state = await review();
       await step("initial", loft);
       for (const r of state.targets) {
         await player.waitForFunction((id) => !!fromUuidSync(id), r.saves[0].messageUuid);

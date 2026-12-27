@@ -36,10 +36,16 @@ Use the `review` guide for a multi-step build. Advice only uses supplied details
 
 Use `roll_actor_check` for authorized rolls. For example, a rogue listening through a door makes a skill check with `kind: "skill"` and `key: "prc"`. Use `ste` for Stealth and `inv` for Investigation. Supply the exact token UUID as `subjectUuid` and choose the authorized audience. Let the system roll and post the named skill. Never substitute generic dice plus a copied modifier.
 
+For a skill, pass an alternate `ability` only when the DM calls for it. For Strength (Intimidation) use `key: "itm"` and `ability: "str"`. Pass situational `advantage` and `disadvantage` independently so the system can cancel opposing sources. Use `modifier` only for a separate flat adjustment. Read the native `mode`, kept `d20` and total. A missing die or mode means it could not be identified. Never spend Heroic Inspiration automatically.
+
+After changing Exhaustion, wait for the level and effects on the sheet to agree before rolling. Use Foundry for rests and confirm the resulting HP, spell slots and Exhaustion with `inspect_actor`. Check Hit Dice and feature recovery on the native sheet. A rest announcement alone changes nothing.
+
+Before casting **Hold Person**, check sight, the 60-foot range, Humanoid type, available slot and concentration. A level 2 slot allows one target, plus one more for each slot level above 2. In 2024 play, check whether the caster already spent a slot to cast a spell this turn. The adapter does not track that limit. Review targets again after changing the slot in a native dialog.
+
 For **Hold Person** only, when `inspect_save_card` and `resolve_save_step` are available, the GM can resume the original card after a pending `use_activity`.
 
 1. Inspect with `messageUuid` from the original use. Check the recorded targets, audience, DC, resources, any automation and reaction choices. Never recast to resume.
-2. Use the latest `result.expected` verbatim, the same `messageUuid`, one `targetUuid` and the offered `step`. Roll `initial` only for an authorized defender. Respect player rolls. Resolve both saves before using `apply` once per eligible failed defender. Never apply paralysis to a successful defender.
+2. Use the latest `result.expected` verbatim, the same `messageUuid`, one `targetUuid` and the offered `step`. Roll `initial` only for an authorized defender. Respect player rolls. Check each target’s `creatureType` and `paralysisImmune`. If the type is unknown or a custom rule applies, review the native sheet. Resolve the required saves before using `apply` once per eligible failed defender. Never apply paralysis to a successful defender.
 3. For each affected defender use `repeat` only at that defender’s turn end. Check linked dice before advancing. On success use `release` for the specific effect and recheck everyone else. Avoid clearing an unrelated condition. If `canFinish` is true, the GM can end the remaining concentration with `finish` and no target. Neither a successful save nor an exit alone ends other targets’ effects.
 4. Inspect again after each write or interruption. Stop on conflicting records, missing effects, no applicable next step, unsupported privacy, a pending resistance choice or a change outside this workflow. Use native controls for nonstandard modifiers, reactions, immunity, duration or other spells. Verify turn and effect ownership before resuming.
 
@@ -74,6 +80,10 @@ Roll follow-up damage from the same usage card. For targeted Concordium attacks 
 6. Use the linked card and check every recipient. Sculpted creatures count as successful saves with zero damage for this supported spell class. They stay inside the Region and are omitted from card recipients. No immunity is installed. Avoid applying separate damage or effects to them. Check other modules and resolve the remaining saves and damage separately.
 
 ## Damage and corrections
+
+For characters, read `zeroHP` even if HP did not move. `droppedToZero` calls for checking Unconscious and any exception. With `damageAtZero`, verify stability and record one failed death save, or two for a critical hit, only if still owed. For `massiveDamage`, have the DM check instant death first. Concordium uses the effective maximum and native damage before HP clamping. It does not declare death, change the tracker or clear conditions itself. Compare `deathSaves` on the sheet with existing rolls. Use the native sheet for maximum HP changes.
+
+When `concentrationDC` is present, check whether Foundry has already prompted or rolled for that damage source. Damage absorbed by temporary HP still counts. In 2024 play the DC ranges from 10 to 30. On `checkConcentrationEnd`, check incapacitation and linked effects before requesting another save.
 
 Read `result.evidence` after typed damage or healing. A confirmed `no_change` can reflect immunity or full HP. An `unconfirmed` result means check the sheet, chat and any native automation before deciding how to proceed. Do not repeat an uncertain operation. Where automation modules are active, verify what they have already applied before using a follow-up.
 

@@ -270,7 +270,7 @@ async function carlChecks(gm, call, subjectUuid) {
     const { openLootBox } = await import("/systems/dungeon-crawler-carl/module/rules/loot-boxes.mjs");
     const { canClaimRewards } = await import("/systems/dungeon-crawler-carl/module/rules/achievements.mjs");
     const prize = await Item.create({ type: "gear", name: "Voucher" }, { renderSheet: false });
-    const [award, box, bad, low, high] = await a.createEmbeddedDocuments(
+    const created = await a.createEmbeddedDocuments(
       "Item",
       [
         { type: "achievement", name: "Rescue", system: { contents: [{ name: "Badge" }] } },
@@ -288,6 +288,13 @@ async function carlChecks(gm, call, subjectUuid) {
       ],
       { renderSheet: false },
     );
+    // Identify each embedded document independently of batch return order.
+    const [award, box, bad, low, high] = ["Rescue", "Prepared", "Incomplete", "Test 4", "Test 5"].map(name => {
+      const item = created.find(i => i.name === name);
+      if (!item || item.parent !== a) throw Error("Missing Crawler fixture: " + name);
+      return item;
+    });
+    if (box.type !== "lootBox" || bad.type !== "lootBox") throw Error("Expected two owned Loot Boxes.");
     const before = a.items.size;
     let missing = false;
     try {

@@ -63,6 +63,7 @@ test("dialogue uses explicit identity and audience, map props allow only simple 
 
 function hold() {
   const { actor, token } = fixture();
+  actor.system = { details: { type: { value: "humanoid" } } };
   const focus = { id: "f", uuid: "Actor.c.ActiveEffect.f" };
   const caster = { uuid: "Actor.c", concentration: { effects: new Set([focus]) } };
   const save = {
@@ -136,4 +137,29 @@ test("release requires matching card, concentration and a unique single-status e
   }
   actor.effects.contents = [effect, effect];
   assert.equal(inspect().targets[0].next, null);
+});
+
+test("Hold Person binds creature type, immunity and cast level to the reviewed decision", async () => {
+  const { actor, card, token, inspect } = hold();
+  const previous = inspect();
+  const apply = () => resolveStep({ messageUuid: card.uuid, targetUuid: token.uuid,
+    step: "apply", expected: previous.expected }, () => true);
+  actor.system.traits = { ci: { value: new Set(["paralyzed"]) } };
+  assert.equal(inspect().targets[0].next, null);
+  assert.ok(inspect().canFinish);
+  await assert.rejects(apply(), /changed/);
+  actor.system.traits.ci.value.clear();
+  actor.system.details.type.value = "beast";
+  assert.equal(inspect().targets[0].next, null);
+  await assert.rejects(apply(), /changed/);
+  delete actor.system.details.type;
+  assert.equal(inspect().targets[0].next, null);
+  assert.equal(inspect().canFinish, false);
+  actor.system.details.type = { value: "humanoid" };
+  card.system.scaling = 1;
+  assert.equal(inspect().maxTargets, 2);
+  await assert.rejects(apply(), /changed/);
+  card.system.scaling = 0;
+  card.system.targets.push({ token: "Scene.s.Token.b", actor: "Actor.b" });
+  assert.throws(inspect, /target count/);
 });

@@ -165,3 +165,14 @@ export function ownedItem(actor: SheetActor, uuid: string) {
   if (!item) throw new Error("Inspect this subject and choose an item from its inventory.");
   return item;
 }
+
+// Read prepared traits, including changes from active effects, at each decision.
+export function holdPersonTarget(actor: unknown) {
+  const { system } = actor as { system?: {
+    details?: { type?: { value?: string } };
+    traits?: { ci?: { value?: Set<string> } };
+  } };
+  const creatureType = system?.details?.type?.value || null;
+  const paralysisImmune = system?.traits?.ci?.value?.has("paralyzed") ?? false;
+  return { creatureType, paralysisImmune };
+}

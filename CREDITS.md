@@ -15,6 +15,10 @@ The [MIT license](LICENSE) covers the project’s source and original artwork, i
 
 Concordium includes adapters for D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl. Foundry loads the game system installed for your world. The adapters use that system’s rules and data. The game systems and rulebooks are distributed separately.
 
+The D&D adapter and its guide adapt the rules for checks, damage, concentration and spell targets.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <https://www.dndbeyond.com/srd>. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at <https://creativecommons.org/licenses/by/4.0/legalcode>.
+
 The Carl adapter’s vehicle calculations, damage review and GM guidance also draw on Renegade Game Studios’ [Dungeon Crawler Carl RPG Core Rulebook](https://dungeoncrawlercarl.renegadegamestudios.com/dungeon-crawler-carl-rpg-core-rulebook/).
 
 ## Tests and showcases

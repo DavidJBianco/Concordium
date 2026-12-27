@@ -14,7 +14,13 @@ const audience = z.discriminatedUnion("kind", [
 const tokens = z.array(z.string().regex(/^Scene\.[^.]+\.Token\.[^.]+$/)).max(100)
   .refine(list => new Set(list).size === list.length, "Supply each token only once.");
 export const hpInput = z.strictObject({ ...actor, expectedHP: z.number().int().nonnegative(), hp: z.number().int().nonnegative() });
-export const checkInput = z.strictObject({ ...actor, kind: z.enum(["ability", "save", "skill"]), key: z.string().min(1), audience: audience.optional() });
+export const checkInput = z.strictObject({
+  ...actor, kind: z.enum(["ability", "save", "skill"]), key: z.string().min(1), audience: audience.optional(),
+  ability: z.string().min(1).optional().describe("Alternative ability for a skill only, as ruled by the DM."),
+  advantage: z.boolean().optional().describe("Include a situational source of advantage."),
+  disadvantage: z.boolean().optional().describe("Include a situational source of disadvantage."),
+  modifier: z.int().min(-100).max(100).optional().describe("Flat situational adjustment only. Exclude bonuses already on the sheet.")
+});
 export const activityInput = z.strictObject({
   subjectUuid: uuid.describe("Exact scene Token UUID or world Actor UUID."),
   itemUuid: uuid.describe("Owned item UUID from inspect_actor on this subject."),
@@ -59,7 +65,7 @@ export const advanceInput = z.strictObject({
 const hitPoints = z.object({ value: z.number(), max: z.number(), temp: z.number() });
 
 export const contract = {
-  id: "dnd5e", api: 2, version: "1.6.0", guide: "dnd5e",
+  id: "dnd5e", api: 2, version: "1.7.0", guide: "dnd5e",
   compatibility, checks, restrictions,
   observedModules: ["midi-qol", "dae", "dfreds-convenient-effects", "tidy5e-sheet"],
   dependencies: { save_followup: ["target_cards", "structured_saves", "save"], area_templates: ["spell_slots", "structured_saves", "linked_damage"], advancement: ["character_setup"], attack_details: ["activity", "target_cards"], linked_damage: ["attack_details"], spell_slots: ["activity"] },
@@ -123,21 +129,32 @@ export const contract = {
       readOnly: false, eligibility: true, audience: "visible on sheet",
       description: "Set current D&D5e HP on a world actor or the effective actor of a token. Supply the last observed HP.",
       output: z.strictObject({ subjectUuid: uuid, actorUuid: uuid, hp: hitPoints }) },
-    { id: "dnd5e.roll_actor_check", tool: "roll_actor_check", requiresAny: ["ability","skill","save"], revision: 1, input: checkInput,
+    { id: "dnd5e.roll_actor_check", tool: "roll_actor_check", requiresAny: ["ability","skill","save"], revision: 2, input: checkInput,
       capabilityFor: (input: Record<string, unknown>) => String(input.kind),
       readOnly: false, eligibility: true, audience: "MCP unless explicitly shared",
       description: "Roll a D&D5e check or save immediately for an actor or token. This does not prompt the player. Follow the combat guide for audience and player authorization. Omit audience to keep the result in MCP.",
-      output: z.looseObject({ rolls: z.array(z.object({ formula: z.string(), total: z.number() })) }) },
-    { id: "dnd5e.apply_actor_damage", tool: "apply_actor_damage", requiresAny: ["damage"], revision: 1, input: damageInput,
+      output: z.looseObject({ rolls: z.array(z.object({ formula: z.string(), total: z.number(),
+        d20: z.int().nullable(), mode: z.enum(["normal","advantage","disadvantage"]).nullable() })) }) },
+    { id: "dnd5e.apply_actor_damage", tool: "apply_actor_damage", requiresAny: ["damage"], revision: 2, input: damageInput,
       readOnly: false, eligibility: true, audience: "visible on sheet",
       description: "Apply typed D&D5e damage or healing to a token or world actor using system rules. Returns before and after hit points.",
       progress(result: Record<string, unknown>): Progress {
-        return result.evidence === "unconfirmed"
-          ? { status: "unknown", completedSteps: [], remainingSteps: ["Check HP and native automation before any retry."] }
-          : { status: "complete", completedSteps: ["native_damage"], remainingSteps: [] };
+        if (result.evidence === "unconfirmed")
+          return { status: "unknown", completedSteps: [], remainingSteps: ["Check HP and native automation before any retry."] };
+        const remainingSteps = [];
+        if (result.zeroHP === "massiveDamage") remainingSteps.push("Review instant death from massive damage and any exception before healing.");
+        if (result.zeroHP === "droppedToZero") remainingSteps.push("Check Unconscious and the death save tracker before the next turn.");
+        if (result.zeroHP === "damageAtZero") remainingSteps.push("Verify death saves and stability. Account for one failure or two on a critical hit only once.");
+        if (result.checkConcentrationEnd) remainingSteps.push("Check incapacitation and the end of concentration and linked effects.");
+        if (result.concentrationDC) remainingSteps.push("Review the native concentration save at DC " + result.concentrationDC + ". Check for an existing roll first.");
+        return { status: remainingSteps.length ? "pending" : "complete", completedSteps: ["native_damage"], remainingSteps,
+          pendingSteps: remainingSteps.map((instruction, index) => ({ id: "damage_review_" + index, instruction,
+            sourceUuid: String(result.subjectUuid), decisionMaker: "gm" })) };
       },
       output: z.strictObject({ subjectUuid: uuid, before: hitPoints, after: hitPoints.nullable(),
-        evidence: z.enum(["changed", "no_change", "unconfirmed"]) }) },
+        evidence: z.enum(["changed", "no_change", "unconfirmed"]), nativeAmount: z.number().optional(),
+        zeroHP: z.enum(["droppedToZero", "damageAtZero", "massiveDamage"]).optional(),
+        concentrationDC: z.int().optional(), checkConcentrationEnd: z.boolean().optional() }) },
   ] as const
 } satisfies Contract;
 export type Command = { [O in typeof contract.operations[number] as O["tool"]]:

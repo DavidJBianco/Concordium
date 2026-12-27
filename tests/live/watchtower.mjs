@@ -126,9 +126,11 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
         }),
       );
     const check = (operation, input) =>
-      call("query_system", { operation: "dnd5e." + operation, revision: 1, input, eligibility: true });
+      call("query_system", { operation: "dnd5e." + operation,
+        revision: caps.adapter.operations.find(op => op.tool === operation).revision, input, eligibility: true });
     assert.equal(roster.roster[0].extensions.dnd5e.hp.value, 12);
     assert.ok(roster.extensions.dnd5e.damageTypes.includes("fire"));
+    assert.ok(!roster.extensions.dnd5e.healingTypes.includes("maximum"));
     const before = await snapshot();
     await refresh();
     await call("describe_capabilities");
@@ -136,6 +138,7 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
     assert.equal(sheet.extensions.dnd5e.hp.value, 12);
     assert.equal((await check("set_actor_hp", { subjectUuid: gate, hp: 1, expectedHP: 12 })).eligible, true);
     assert.equal((await check("apply_actor_damage", { subjectUuid: gate, amount: 8, type: "fire" })).eligible, true);
+    assert.equal((await check("apply_actor_damage", { subjectUuid: gate, amount: 1, type: "maximum" })).eligible, false);
     assert.equal((await check("roll_actor_check", { subjectUuid: gate, kind: "save", key: "wis" })).eligible, true);
     assert.equal(
       (await check("roll_actor_check", { subjectUuid: gate, kind: "save", key: "invalid" })).eligible,
@@ -174,7 +177,7 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
     await call("set_actor_hp", { subjectUuid: loft, hp: 4, expectedHP: 12 });
     await call("invoke_system", {
       operation: "dnd5e.apply_actor_damage",
-      revision: 1,
+      revision: 2,
       input: { subjectUuid: loft, amount: 2, type: "healing" },
     });
     assert.match(await call("set_actor_hp", { subjectUuid: loft, hp: 4, expectedHP: 4 }, true), /changed/);
@@ -403,5 +406,50 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
 
     assert.equal(effected[0].length, 1);
     assert.equal(effected[1].length, 0);
+  }),
+);
+
+test("Native character checks and damage handoffs", { timeout: 90000 }, (t) =>
+  runWorld(t, dnd5e, async ({ gm, player, call, caps }) => {
+    if (caps.systemVersion !== "6.1.2") return;
+    const subjectUuid = await gm.evaluate(async (owner) => {
+      const actor = await Actor.create({
+        type: "character",
+        name: "Scout",
+        ownership: { [owner]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER },
+        system: {
+          abilities: { str: { value: 16 } },
+          attributes: { hp: { value: 5, max: 10, tempmax: 2 }, inspiration: true },
+        },
+      });
+      return actor.uuid;
+    }, await player.evaluate(() => game.user.id));
+    const sheet = async () => (await call("inspect_actor", { subjectUuid })).extensions.dnd5e;
+    const ownerHP = (value) => player.waitForFunction(
+      ([id, hp]) => fromUuidSync(id)?.system.attributes.hp.value === hp, [subjectUuid, value], { timeout: 5000 },
+    );
+    await ownerHP(5);
+    assert.equal((await sheet()).hp.max, 12);
+    const { result: check } = await call("roll_actor_check", {
+      subjectUuid, kind: "skill", key: "itm", ability: "str", modifier: -1, advantage: true, audience: { kind: "gm" },
+    });
+    const [roll] = check.rolls;
+    assert.equal(roll.mode, "advantage");
+    assert.equal(roll.total, roll.d20 + 2);
+    assert.equal(await gm.evaluate(id => fromUuidSync(id).system.ability, check.messageUuid), "str");
+    await player.waitForFunction(id => !!fromUuidSync(id), check.messageUuid);
+    assert.equal(await player.evaluate(id => fromUuidSync(id).isContentVisible, check.messageUuid), false);
+    assert.equal((await sheet()).heroicInspiration, true);
+    assert.match(await call("apply_actor_damage", { subjectUuid, amount: 1, type: "maximum" }, true), /maximum HP/);
+    assert.equal((await sheet()).hp.max, 12);
+    for (const [amount, reason] of [[16, "droppedToZero"], [1, "damageAtZero"], [12, "massiveDamage"]]) {
+      const { execution, result } = await call("apply_actor_damage", { subjectUuid, amount, type: "fire" });
+      assert.equal(result.nativeAmount, amount);
+      assert.equal(result.zeroHP, reason);
+      assert.equal(execution.status, "pending");
+      assert.equal(execution.pendingSteps[0].decisionMaker, "gm");
+      await ownerHP(0);
+    }
+    assert.deepEqual((await sheet()).deathSaves, { successes: 0, failures: 0 });
   }),
 );

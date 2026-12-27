@@ -63,7 +63,7 @@ for (const [index, key] of abilities.entries()) {
       assert.deepEqual(message, { create: false });
       return [{ formula: "1d20", total: 11 }];
     };
-    const result = await invokeSystem({ action: "system_operation", operation: "dnd5e.roll_actor_check", revision: 1, readOnly: false,
+    const result = await invokeSystem({ action: "system_operation", operation: "dnd5e.roll_actor_check", revision: 2, readOnly: false,
       input: { kind: "save", subjectUuid: actor.uuid, key: save.abilities[0] } });
     assert.equal(called, 1);
     assert.equal(result.data.rolls[0].total, 11);
@@ -137,11 +137,32 @@ test("shared checks preserve exact token, actor, author and audience boundaries"
     return { uuid: "ChatMessage.x", whisper: data.whisper };
   };
   const roll = input => invokeSystem({ action: "system_operation", operation: "dnd5e.roll_actor_check",
-    revision: 1, readOnly: false, input });
+    revision: 2, readOnly: false, input });
   await roll({ subjectUuid: token.uuid, kind: "skill", key: "ste", audience: { kind: "public" } });
   await roll({ subjectUuid: actor.uuid, kind: "save", key: "wis", audience: { kind: "gm" } });
   await roll({ subjectUuid: actor.uuid, kind: "save", key: "wis" });
   assert.deepEqual(messages.map(m => [m.speaker.alias, m.whisper]), [["Scout", []], ["Test caster", ["gm"]]]);
   assert.ok(messages.every(m => !("author" in m)));
   assert.ok(!messages[0].content.includes(actor.name));
+});
+
+test("alternate skill checks preserve native bonuses and report the kept die", async () => {
+  const actor = actorWith([]);
+  actor.system.skills = { itm: { ability: "cha" } };
+  let calls = 0;
+  actor.rollSkill = async (config, dialog, message) => {
+    calls++;
+    assert.deepEqual(config, { skill: "itm", ability: "str", advantage: true, rolls: [{ parts: ["-2"] }] });
+    assert.deepEqual(dialog, { configure: false });
+    assert.deepEqual(message, { create: false });
+    return [{ formula: "2d20kh + 5 - 2", total: 17, hasAdvantage: true,
+      d20: { results: [{ result: 14, active: true }, { result: 6, discarded: true }] } }];
+  };
+  const roll = ability => invokeSystem({ action: "system_operation", operation: "dnd5e.roll_actor_check",
+    revision: 2, readOnly: false, input: { subjectUuid: actor.uuid, kind: "skill", key: "itm",
+      ability, advantage: true, modifier: -2 } });
+  await assert.rejects(roll("unknown"), /alternate ability/);
+  const { data } = await roll("str");
+  assert.deepEqual(data.rolls, [{ formula: "2d20kh + 5 - 2", total: 17, mode: "advantage", d20: 14 }]);
+  assert.equal(calls, 1);
 });
