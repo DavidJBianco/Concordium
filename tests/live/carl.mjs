@@ -33,6 +33,21 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
       assert.equal((await health(pc, { kind: "damage", points })).after, n);
     assert.equal((await health(pc, { kind: "heal", slots: 1 })).after, 9);
     const img = "icons/svg/item-bag.svg";
+    const tick = { kind: "debuff", points: 4, portions: [{ type: "cold" }] };
+    const plan = await act("preview_carl_damage", pc, { preview: tick });
+    assert.deepEqual([plan.before, plan.absorbed, plan.after], [9, 0, 8]);
+    assert.equal((await look(pc)).slots, 9);
+    const change = { ...tick, eventId: crypto.randomUUID(), expectedAfter: plan.after };
+    assert.equal((await health(pc, change)).after, 8);
+    assert.match(
+      await call(
+        "change_carl_health",
+        { ...(await ref(pc)), change: { ...change, eventId: change.eventId.toUpperCase(), expectedAfter: 7 } },
+        true,
+      ),
+      /already applied/i,
+    );
+    assert.equal((await look(pc)).slots, 8);
     const skills = [];
     for (const rank of [4, 5])
       skills.push(
@@ -57,20 +72,66 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
     assert.match(
       await call(
         "roll_carl_action",
-        { ...(await ref(mob)), action: { kind: "attack", itemUuid: attack }, audience: "public" },
+        { ...(await ref(mob)), action: { kind: "damage", itemUuid: attack }, audience: "public" },
         true,
       ),
       /audience/,
     );
-    for (const kind of ["attack", "damage"]) {
-      const card = await roll(mob, { kind, itemUuid: attack }, "gm");
+    assert.ok(Number.isFinite((await look(mob)).mobEvade));
+    assert.ok(Number.isFinite((await sheet(mob)).inventory.find((row) => row.uuid === attack).extensions[id].mobToHit));
+    assert.match(
+      await call(
+        "roll_carl_action",
+        { ...(await ref(mob)), action: { kind: "attack", itemUuid: attack }, audience: "gm" },
+        true,
+      ),
+      /fixed target/i,
+    );
+    {
+      const card = await roll(mob, { kind: "damage", itemUuid: attack }, "gm");
       assert.ok(card.rolls.length);
       assert.equal(await player.evaluate((u) => !!fromUuidSync(u)?.isContentVisible, card.messageUuid), false);
     }
-    for (const kind of ["drive", "race", "ram"]) assert.ok((await roll(car, { kind, driverUuid: pc })).rolls.length);
+    for (const kind of ["drive", "race", "ram"])
+      assert.ok((await roll(car, { kind, driverUuid: pc, nativeRules: true })).rolls.length);
     const opponent = { ...(await ref(mob)), stat: "strength" };
     const arm = { kind: "stat", stat: "strength" };
     const untrained = { kind: "untrained", name: "Arm Wrestling", stat: "strength" };
+    const empty = await item(pc, "Pending", img, {
+      type: "skill",
+      stat: "strength",
+      mark: false,
+      checkType: "unopposed",
+      rank: 0,
+    });
+    const spellId = await gm.evaluate(async (u) => {
+      const actor = fromUuidSync(u);
+      await actor.update({ "system.mana.value": 3 });
+      const [spell] = await actor.createEmbeddedDocuments("Item", [
+        {
+          type: "spell",
+          name: "Light Weaving",
+          system: { rank: 2, stat: "intelligence", manaCost: 3, class: "Channeler", onHotlist: true },
+        },
+      ]);
+      return spell.id;
+    }, pc);
+    const cost = (await look(pc)).spellReview[0];
+    assert.equal(cost.nativeCost, 3);
+    assert.equal(cost.nativeAffordable, true);
+    assert.equal(cost.reviewClassCost, true);
+    const linked = await item(pc, "Luminous strand", img, {
+      type: "attack",
+      rank: 1,
+      stat: "intelligence",
+      die: "1d6",
+      damageBonus: 0,
+      damageType: "light",
+    });
+    await gm.evaluate(([u, s]) => fromUuidSync(u).setAttackSource(s), [linked, spellId]);
+    const link = (await sheet(pc)).inventory.find((row) => row.uuid === linked).extensions[id];
+    assert.ok(!link.linkedSkill);
+    assert.deepEqual(link.linkedItemIds, [spellId]);
     const before = await gm.evaluate((u) => fromUuidSync(u).toObject(), pc);
     const refuse = async (subject, action, reason) => {
       const count = await gm.evaluate(() => game.messages.size);
@@ -88,7 +149,11 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
         assert.match(text, pattern);
       }
     };
+    for (const kind of ["attack", "damage"]) await refuse(await ref(pc), { kind, itemUuid: linked }, /linked/);
+    assert.equal((await look(pc)).mana.value, 3);
     await refuse(await ref(pc), { ...untrained, name: " REPAIR 4 " }, /owned skill/i);
+    await refuse(await ref(pc), { ...untrained, name: "Light Weaving" }, /spell/i);
+    await refuse(await ref(pc), { kind: "skill", itemUuid: empty }, /rank-zero/i);
     await refuse(await ref(pc), { ...arm, opponent }, /whisper/i);
     await refuse(await ref(pc), { ...arm, opponent: { ...(await ref(pc)), stat: "strength" } }, /different/i);
     await act("configure_carl_actor", mob, {
@@ -97,6 +162,12 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
     await refuse(await ref(pc), { ...arm, opponent }, /stale/i);
     Object.assign(opponent, await ref(mob));
     await refuse(await ref(pc), { ...arm, opponent, difficulty: 10 }, /manual difficulty/i);
+    await refuse(
+      await ref(pc),
+      { ...untrained, chase: true, opponent: { ...opponent, stat: "dexterity" } },
+      /same stat/i,
+    );
+    await refuse(await ref(pc), { kind: "skill", itemUuid: skills[0], chase: true, opponent }, /same stat/i);
     // Fix only each disposable world's next d20(s). A high first die must lose to a lower second die.
     const faces = async (...values) =>
       gm.evaluate((ds) => {
@@ -148,12 +219,51 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
       checkType: "opposed",
     });
     await refuse(await ref(pc), { kind: "skill", itemUuid: talk }, /opponent/i);
-    await checkCard(await roll(pc, { kind: "skill", itemUuid: talk, opponent }), /Talk.*Opposed.*DC\s*13/i);
+    await gm.evaluate(() => game.settings.set("core", "messageMode", "gm"));
+    const secret = await roll(pc, { kind: "skill", itemUuid: talk, opponent }, "gm");
+    assert.equal(secret.advancementMark, "review");
+    assert.equal(await gm.evaluate((u) => fromUuidSync(u).system.mark, talk), false);
+    assert.equal(await player.evaluate((u) => !!fromUuidSync(u)?.isContentVisible, secret.messageUuid), false);
+    await gm.evaluate(() => game.settings.set("core", "messageMode", "public"));
+    await faces(12, 5);
+    const assisted = await roll(pc, {
+      kind: "skill",
+      itemUuid: talk,
+      opponent,
+      disadvantage: 1,
+      modifier: 2,
+      withholdOutcome: true,
+    });
+    assert.equal(assisted.advancementMark, "recorded");
+    assert.equal(assisted.check.natural, 5);
+    assert.equal(assisted.rolls[0].total, 13);
+    assert.doesNotMatch(
+      await gm.evaluate((u) => fromUuidSync(u).content, assisted.messageUuid),
+      /DC\s*13|Success|Failure/i,
+    );
+    const trained = await roll(pc, { kind: "skill", itemUuid: talk, opponent });
+    await checkCard(trained, /Talk.*Opposed.*DC\s*13/i);
+    assert.equal(trained.advancementMark, "alreadyMarked");
     await gm.evaluate(() => game.settings.set("core", "messageMode", "gm"));
     const privateCard = await roll(pc, { ...untrained, opponent }, "gm");
     assert.equal(await player.evaluate((u) => !!fromUuidSync(u)?.isContentVisible, privateCard.messageUuid), false);
     await gm.evaluate(() => game.settings.set("core", "messageMode", "public"));
-    const drive = { kind: "drive", driverUuid: pc };
+    const road = { driverUuid: pc, move: 50 };
+    const brake = await roll(car, { ...road, kind: "drive", maneuver: "stop" });
+    assert.equal(brake.vehicle.difficulty, 20);
+    await checkCard(brake, /stop.*DC\s*20/i);
+    const race = await roll(car, { ...road, kind: "race", advantage: 2 });
+    assert.match(race.rolls[0].formula, /2d20kh/);
+    const jump = await roll(car, { ...road, kind: "drive", maneuver: "accelerate", advantage: 1, difficulty: 14 });
+    assert.match(jump.rolls[0].formula, /^1d20/);
+    assert.equal(jump.vehicle.difficulty, 14);
+    await refuse(await ref(car), { ...road, kind: "drive", maneuver: "stop", difficulty: 14 }, /determined by Move/i);
+    await refuse(await ref(car), { kind: "race", driverUuid: pc, advantage: 1, nativeRules: true }, /native vehicle/i);
+    const ram = await roll(car, { ...road, kind: "ram", targetEvade: 13 });
+    assert.equal(ram.rolls.length, 1);
+    assert.equal(ram.vehicle.ramDice, 9);
+    await refuse(await ref(car), { kind: "race", driverUuid: pc }, /Move/);
+    const drive = { kind: "drive", driverUuid: pc, nativeRules: true };
     const carRef = await ref(car);
     await refuse(carRef, { ...drive, driverUuid: mob, maneuver: "stop" }, /driver/i);
     await gm.evaluate(
@@ -217,7 +327,7 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
     }, tokenUuid);
     const clone = await sheet(tokenUuid);
     const copyAttack = clone.inventory.find((row) => row.name === "Tongs").uuid;
-    const card = await roll(tokenUuid, { kind: "attack", itemUuid: copyAttack }, "gm");
+    const card = await roll(tokenUuid, { kind: "damage", itemUuid: copyAttack }, "gm");
     assert.equal(
       await gm.evaluate((u) => fromUuidSync(u).speaker.token, card.messageUuid),
       tokenUuid.split(".").at(-1),
@@ -232,9 +342,22 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
       contents: [{ uuid: gear, name: "Ticket" }],
     });
     const award = await item(pc, "Reward", img, { type: "achievement", contents: [{ uuid: box, name: "Parcel" }] });
+    assert.match(await call("give_actor_item", { actorUuid: pc, itemUuid: box }, true), /releaseContents/);
+    assert.match(
+      await call(
+        "resolve_carl_reward",
+        { ...(await ref(pc)), step: "claim", itemUuid: award, gmConfirmed: true },
+        true,
+      ),
+      /releaseContents/,
+    );
     const [ownedBox] = (await take(pc, award, "claim")).grants;
     const retry = async (itemUuid, step) =>
-      call("resolve_carl_reward", { ...(await ref(pc)), itemUuid, step, gmConfirmed: true }, true);
+      call(
+        "resolve_carl_reward",
+        { ...(await ref(pc)), itemUuid, step, gmConfirmed: true, ...(step === "claim" && { releaseContents: true }) },
+        true,
+      );
     assert.match(await retry(award, "claim"), /claimed/);
     const [gift] = (await take(pc, ownedBox, "open")).grants;
     assert.equal(await gm.evaluate((u) => fromUuidSync(u).name, gift), "Ticket");
@@ -299,9 +422,48 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
     assert.equal((await sheet(pc)).inventory.filter((x) => x.name === "Fragile").length, 0);
     for (const [i, checkpoint] of ["session", "floor"].entries()) {
       const r = await advance(pc, checkpoint);
-      assert.deepEqual(Object.keys(r.rolls), [skills[i].split(".").at(-1)]);
+      assert.deepEqual(
+        Object.keys(r.rolls).sort(),
+        (i ? [skills[i]] : [skills[i], talk]).map((u) => u.split(".").at(-1)).sort(),
+      );
       assert.equal(r.counter, i + 1);
     }
     assert.deepEqual(await gm.evaluate((ids) => ids.map((u) => fromUuidSync(u).system.mark), skills), [false, false]);
+    // An interrupted mark must not turn a confirmed card into a retry.
+    const practice = await item(pc, "Balance", img, {
+      type: "skill",
+      rank: 1,
+      stat: "dexterity",
+      mark: false,
+      checkType: "unopposed",
+    });
+    await gm.evaluate((u) => {
+      fromUuidSync(u).update = async () => {
+        throw Error("interrupted");
+      };
+    }, practice);
+    const hold = async (die) => {
+      await faces(die);
+      return call("roll_carl_action", {
+        ...(await ref(pc)),
+        action: { kind: "skill", itemUuid: practice, withholdOutcome: true },
+        audience: "public",
+      });
+    };
+    const pending = await hold(8);
+    assert.equal(pending.result.advancementMark, "unknown");
+    assert.equal(pending.execution.status, "unknown");
+    assert.equal(pending.execution.retrySafe, false);
+    assert.equal(pending.execution.pendingSteps[0].sourceUuid, pending.result.messageUuid);
+    await checkCard(pending.result, /Balance/);
+    await gm.evaluate((u) => {
+      delete fromUuidSync(u).update;
+    }, practice);
+    const fumble = await hold(1);
+    assert.equal(fumble.result.check.natural, 1);
+    assert.equal(fumble.execution.pendingSteps.length, 0);
+    const eligible = await hold(10);
+    assert.equal(eligible.execution.status, "pending");
+    assert.equal(eligible.execution.pendingSteps[0].decisionMaker, "player");
   }),
 );

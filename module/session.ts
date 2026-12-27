@@ -1,5 +1,5 @@
 import { checkPaths, type PathToken } from "./scene-paths.js";
-import { extensions, itemAdapter, lease } from "./adapters.js";
+import { extensions, itemAdapter, lease, validateItemGrant } from "./adapters.js";
 import { sheetDetail, type SheetItem, type SheetActor } from "./sheet.js";
 import { resolve, type Doc } from "./documents.js";
 import type { Audience, SessionCommand } from "../shared/session.js";
@@ -300,10 +300,12 @@ export async function handleSession(command: SessionCommand): Promise<{ data: Da
       // Foundry cannot infer the pack from a plain object copied into an actor.
       if (source.uuid.startsWith("Compendium.")) data._stats = { ...(data._stats as Data), compendiumSource: source.uuid };
       const system = data.system as Data;
+      validateItemGrant(data.type, command.overrides);
       if (command.overrides !== undefined) {
         const adapter = itemAdapter();
-        if (!adapter?.prepareItem || !adapter.contract.itemOptions) throw new Error("This system does not support item overrides.");
-        adapter.prepareItem(system, adapter.contract.itemOptions.parse(command.overrides));
+        if (!adapter?.contract.itemOptions || (!adapter.prepareItem && !adapter.validateGrant)) throw new Error("This system does not support item overrides.");
+        const overrides = adapter.contract.itemOptions.parse(command.overrides);
+        adapter.prepareItem?.(system, overrides);
       }
       const [item] = await actor.createEmbeddedDocuments("Item", [data], { renderSheet: false });
       if (!item) throw new Error("Foundry cancelled item creation.");

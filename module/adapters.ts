@@ -23,6 +23,7 @@ export interface Adapter {
   encounter?(report: ReportIssue): Data;
   html?(field: string): boolean;
   itemFields?: Record<string, (value: unknown) => void>;
+  validateGrant?(type: unknown, options: Data | undefined): void;
   prepareItem?(system: Data, options: Data): void;
   check?(op: Operation, input: Data, checks: string[]): Eligible | Refusal | DeferredEligibility;
   run(op: Operation, input: Data, valid: () => boolean, checks: string[]): Promise<Data>;
@@ -113,6 +114,11 @@ export function extensions(scope: Scope, subjectUuid: string, read: (adapter: Ad
   }
 }
 export class NotStarted extends Error {}
+// Core copying survives failed negotiation. Allow the local adapter to
+// refuse an unsafe grant without authorizing any system-specific writes.
+export function validateItemGrant(type: unknown, options: Data | undefined) {
+  installed.find(a => a.contract.id === game.system.id)?.validateGrant?.(type, options);
+}
 export function itemAdapter() {
   const cap = current?.contract.itemCapability;
   return active && current && current.contract.compatibility(active.version, active.foundry) !== "provisional"

@@ -153,17 +153,23 @@ To resume a chase, find the world Chase Item and pass its UUID to `inspect_coc7_
 
 Use the [Carl guide](../systems/dungeon-crawler-carl/guide.md) for independent worlds. Concordium has been tested with Carl 2.0.0 on Foundry 14.371. Other stable 2.x versions offer inspection only. Check the current operations when connecting.
 
-> Prepare a delivery van with Mira as driver. Show me who is at the wheel before we roll a public Driving check to stop.
+> Mira has Help on her trained check. Hold the outcome until she decides whether to spend AI Favor.
 
-Use `inspect_actor` for the current sheet and revision. The adapter can set starting stats, create skills and attacks, assign a driver to an empty vehicle and roll native action cards. You decide hits and consequences. Give damage in points before resistance, one hit at a time. Give healing in whole Health Bar slots.
+Inspect the exact actor or token first. Use `roll_carl_action` with the agreed modifier and `withholdOutcome` for an eligible check. Players still see public dice and totals. Keep the difficulty out of narration until the decision. Choose GM visibility for secret opposition. Save the original card and owner in a private note if pausing. A mark reported as unknown needs inspection before continuing. Only the crawler rolls against a defending stat. Review the mark after a public trained skill check. Reconcile private checks and owner rolls on the sheet.
 
-> Have Mira use Strength against Jo’s Strength. Show me how Jo sets the difficulty.
+> Four points of fire damage tick at cleanup. Preview the Health Bar change before applying it.
 
-Carl handles raw stats, untrained skills and trained skills separately. Untrained checks keep the lower of two dice without adding a skill to the sheet. For an opposed check, only the crawler rolls. The card shows the difficulty. You can also choose acceleration, stopping or long-distance driving for one check without changing the vehicle’s settings.
+Use `preview_carl_damage` for one hit or damaging debuff. Confirm the types and defenses. A debuff bypasses ordinary DR. Resolve any required Constitution check first. Apply the same packet with `change_carl_health`, the reviewed revision, expected remaining slots and a unique event ID. Inspect the result before continuing. Healing uses whole slots.
 
-> Kit earned the rescue achievement. Check the prepared rewards and claim the box. Leave it closed until I confirm the party is in a saferoom.
+> Mira is driving the van at a current Move of 50 feet. Check the driver and roll to stop.
 
-Award, claim and opening are separate decisions. After an interruption, inspect the achievement, box and inventory before proceeding. A reserved reward requires manual review. Check marked skills before an independent session or floor checkpoint. Ending a session adds a pending level. Use the native sheet for level-up and GM-screen progression.
+The default vehicle checks use the published rules. Supply current Move in feet for stopping, racing and ramming. The Carl 2.0.0 sheet uses a different Speed scale and Health Bar. Track the ten vehicle slots separately. See the [vehicle procedure](../systems/dungeon-crawler-carl/guide.md#vehicles-and-pursuits) for sheet options.
+
+> Kit earned a reward. Tell Kit privately and hold the award until I approve revealing its contents.
+
+Owners can inspect linked items before opening a box. Keep the award off the sheet until release. Confirm disclosure before granting and claiming. Confirm saferoom access separately before opening. If interrupted, inspect the award, box and inventory. Stop on a reserved reward.
+
+Review race and class grants during selection. Verify Hotlist, favored class costs, Mana and cooldowns before a native cast. The sheet’s affordability check may omit a class surcharge. Review marked skills before independent checkpoints. Ending a session adds a pending level even without marks. Use the native sheet for level-up and shared GM-screen progression.
 
 ### Built-in Foundry guides
 

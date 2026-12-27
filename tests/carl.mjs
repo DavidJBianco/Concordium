@@ -82,3 +82,110 @@ test("Carl • separate raw stats, untrained skills, reviewed opponents and driv
   ])
     assert.equal(accepts(action), false);
 });
+
+import { previewHit } from "../dist/systems/dungeon-crawler-carl/damage.js";
+import { vehicleValues } from "../dist/systems/dungeon-crawler-carl/vehicle.js";
+
+test("Carl • apply DR once per hit and bypass it for a damaging debuff", () => {
+  const small = { kind: "hit", points: 4, portions: [{ type: "cold" }] };
+  assert.equal(previewHit(small, 10, 2, 3).after, 10);
+  assert.equal(previewHit({ ...small, points: 8 }, 10, 2, 3).after, 8);
+  assert.equal(previewHit({ ...small, kind: "debuff" }, 10, 2, 3).after, 9);
+  assert.equal(previewHit({ ...small, points: 100 }, 1, 2, 3).after, 0);
+  assert.throws(() => previewHit(small, 10, 2, 0), /Health Bar/);
+});
+
+test("Carl • area reductions, mixed defense order, and ambiguous splits", () => {
+  const mix = {
+    kind: "hit",
+    points: 88,
+    divisor: 4,
+    portions: [
+      { type: "ice", immune: true },
+      { type: "fire", resistant: true },
+    ],
+  };
+  const r = previewHit(mix, 10, 2, 3);
+  assert.deepEqual([r.incoming, r.absorbed, r.effective, r.after], [22, 2, 5, 9]);
+  assert.deepEqual(
+    r.parts.map((p) => p.points),
+    [0, 5],
+  );
+  assert.equal(previewHit({ ...mix, portions: [{ type: "acid", vulnerable: true }] }, 10, 2, 4).after, 0);
+  assert.throws(() => previewHit(mix, 10, 1, 3), /Uneven split/);
+  assert.throws(() => previewHit({ ...mix, portions: [{ type: "ice" }, { type: "ICE" }] }, 10, 2, 3), /once/);
+});
+
+test("Carl • preview has no write authority, loss requires a reviewed event", () => {
+  const preview = contract.operations.find((o) => o.tool === "preview_carl_damage");
+  assert.equal(preview.readOnly, true);
+  const packet = { kind: "debuff", points: 5, portions: [{ type: "acid" }] };
+  assert.ok(preview.input.safeParse({ ...ref, preview: packet }).success);
+  assert.equal(health.safeParse({ ...ref, preview: packet }).success, false);
+  assert.equal(health.safeParse({ ...ref, change: packet }).success, false);
+  const reviewed = { ...packet, expectedAfter: 0, eventId: crypto.randomUUID() };
+  assert.ok(health.safeParse({ ...ref, change: reviewed }).success);
+  for (const bad of [{ divisor: 3 }, { points: -1 }, { eventId: "" }, { portions: [] }, { failedConCheck: false }]) {
+    assert.equal(health.safeParse({ ...ref, change: { ...reviewed, ...bad } }).success, false);
+  }
+});
+
+test("Carl • use current Move and separate a confirmed collision from its check", () => {
+  assert.deepEqual(vehicleValues(4, 50), {
+    stopDifficulty: 20,
+    moveBonus: 5,
+    ramDice: 9,
+    capacity: 10,
+    pointsPerSlot: 4,
+  });
+  assert.equal(vehicleValues(3, 25).moveBonus, 2);
+  assert.throws(() => vehicleValues(0, 50));
+  const action = { kind: "ramDamage", driverUuid: "Actor.Driver", move: 50 };
+  const accepts = (overrides) =>
+    roll.safeParse({ ...ref, audience: "gm", action: { ...action, ...overrides } }).success;
+  assert.equal(accepts({}), false);
+  assert.equal(accepts({ confirmedHit: true }), true);
+  assert.equal(accepts({ confirmedHit: true, move: 0 }), false);
+  assert.equal(accepts({ confirmedHit: true, nativeRules: true }), false);
+});
+
+test("Carl • provisional inspection cannot copy unreleased rewards through the generic grant", async (t) => {
+  const { activate, deactivate, probe, itemAdapter } = await import("../dist/module/adapters.js");
+  const { handleSession } = await import("../dist/module/session.js");
+  const actor = {
+    uuid: "Actor.One",
+    documentName: "Actor",
+    async createEmbeddedDocuments() {
+      assert.fail("unexpected grant");
+    },
+  };
+  const item = { uuid: "Item.One", documentName: "Item", toObject: () => ({ type: "lootBox", system: {} }) };
+  const previous = globalThis.game;
+  t.after(() => {
+    deactivate();
+    globalThis.game = previous;
+  });
+  globalThis.game = {
+    version: "14.371",
+    system: { id: contract.id, version: "2.1.1" },
+    user: { id: "gm", isGM: true },
+    world: { id: "test" },
+    settings: { get: () => null },
+    collections: new Map([
+      ["Actor", new Map([["One", actor]])],
+      ["Item", new Map([["One", item]])],
+    ]),
+  };
+  const offer = probe();
+  assert.equal(offer.id, contract.id);
+  activate(offer);
+  assert.equal(itemAdapter(), undefined);
+  const request = { action: "give_actor_item", actorUuid: actor.uuid, itemUuid: item.uuid };
+  await assert.rejects(handleSession(request), /releaseContents/);
+  await assert.rejects(
+    handleSession({ ...request, overrides: { releaseContents: true } }),
+    /does not support item overrides/,
+  );
+  activate(undefined);
+  await assert.rejects(handleSession(request), /releaseContents/);
+});

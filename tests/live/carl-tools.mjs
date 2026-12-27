@@ -16,8 +16,22 @@ export function tools(call) {
     return r.result;
   };
   const item = async (owner, name, img, item) =>
-    (await call("create_carl_item", { owner: owner ? await ref(owner) : undefined, name, img, item })).result.itemUuid;
-  const take = async (uuid, itemUuid, step) => act("resolve_carl_reward", uuid, { step, itemUuid, gmConfirmed: true });
+    (
+      await call("create_carl_item", {
+        owner: owner ? await ref(owner) : undefined,
+        name,
+        img,
+        item,
+        ...(owner && item.contents && { releaseContents: true }),
+      })
+    ).result.itemUuid;
+  const take = async (uuid, itemUuid, step) =>
+    act("resolve_carl_reward", uuid, {
+      step,
+      itemUuid,
+      gmConfirmed: true,
+      ...(step === "claim" && { releaseContents: true }),
+    });
   const roll = (uuid, action, audience = "public") => act("roll_carl_action", uuid, { action, audience });
   const advance = (uuid, checkpoint) =>
     act("advance_carl_actor", uuid, { checkpoint, gmConfirmed: true, audience: "public" });

@@ -31,7 +31,7 @@ Concordium includes adapters for the following game systems.
 
 - D&D 5e
 - [Call of Cthulhu 7th Edition](docs/usage.md#call-of-cthulhu-7th-edition) (*Experimental*). The development checkout adds characteristic checks, combat card review and chase tracking.
-- Dungeon Crawler Carl (*Experimental*)
+- [Dungeon Crawler Carl](docs/usage.md#dungeon-crawler-carl) (*Experimental*). The development checkout adds damage previews, vehicle calculations and reward disclosure checks.
 
 ## Quickstart
 

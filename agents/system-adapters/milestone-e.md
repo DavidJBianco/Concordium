@@ -10,7 +10,9 @@ The [K1–K4 cases](scenarios.md#dungeon-crawler-carl--the-prize-is-probably-saf
 
 ## Operations and decisions
 
-The GM uses ordinary content tools to create world Actors and copy an earned achievement. Generic editing cannot describe a Carl skill, tie a vehicle to its driver, roll a native race, distinguish damage units or safely grant a linked reward. Keep these procedures together with the system's derived values.
+The original vehicle checks below describe sheet behavior. The current adapter defaults to published vehicle formulas and requires the same stat on both sides of a foot pursuit. Regular mobs supply fixed targets. Standalone attacks reject item links even when the primary skill is blank. For current calls follow the [Carl guide](../../systems/dungeon-crawler-carl/guide.md). Sheet conventions require explicit selection. Confirm disclosure before copying a linked reward to an actor or claiming it.
+
+The GM uses ordinary content tools to create world Actors and copy an earned achievement. The local reward check must also run when system negotiation falls back to core tools. Generic editing cannot describe a Carl skill, tie a vehicle to its driver, roll a native race, distinguish damage units or safely grant a linked reward. Keep these procedures together with the system's derived values.
 
 | GM intent | Adapter work | GM decision or limit |
 | --- | --- | --- |

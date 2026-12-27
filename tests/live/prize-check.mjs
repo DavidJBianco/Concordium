@@ -142,7 +142,7 @@ for (const rescue of [true, false])
       if (rescue) {
         await card(road[6], { kind: "drive", driverUuid: mira });
         await move(road[6], 10, 5);
-        await card(road[6], { kind: "race", driverUuid: mira });
+        await card(road[6], { kind: "race", driverUuid: mira, move: 50 });
       } else {
         await card(road[1], { kind: "skill", itemUuid: m.skills[3] });
       }
@@ -153,7 +153,7 @@ for (const rescue of [true, false])
       const safe = await arrive(3);
       if (rescue) {
         await show(safe[2]);
-        const { uuid } = await call("give_actor_item", { actorUuid: mechanic, itemUuid: m.award });
+        const { uuid } = await call("give_actor_item", { actorUuid: mechanic, itemUuid: m.award, overrides: { releaseContents: true } });
         const parcel = await take(mechanic, uuid, "claim");
         const opened = await take(mechanic, parcel.grants[0], "open");
         assert.equal(opened.grants.length, 2);

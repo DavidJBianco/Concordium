@@ -58,6 +58,10 @@ export const contents = z
   .min(1)
   .max(16);
 export const itemInput = z.strictObject({
+  releaseContents: z
+    .literal(true)
+    .optional()
+    .describe("Required before putting a reward directly on a sheet. Its contents become visible."),
   name: text,
   img: z.string().regex(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:webp|png|jpg|svg)$/),
   owner: z.strictObject(subject).optional().describe("Omit to prepare a world Item."),
@@ -93,8 +97,34 @@ const opposition = z
     "Exact reviewed opponent and defending stat. The crawler rolls once against 10 + defending modifier + crawler floor.",
   );
 const check = {
+  chase: z
+    .boolean()
+    .optional()
+    .describe("For an opposed pursuit leg, include both current Move bonuses. Do not add Move again."),
+  advantage: z.int().min(0).max(100).optional().describe("Count external sources before cancellation."),
+  disadvantage: z.int().min(0).max(100).optional().describe("Exclude the automatic untrained penalty."),
+  modifier: z.int().min(-1000).max(1000).optional().describe("Net situational bonus or penalty."),
+  withholdOutcome: z
+    .boolean()
+    .optional()
+    .describe("Post dice without difficulty or grade until the player decides on AI Favor."),
   opponent: opposition.optional(),
   difficulty: z.int().min(1).max(1000).optional().describe("Optional GM difficulty for checks without an opponent."),
+};
+const vehicle = {
+  driverUuid: worldActor,
+  advantage: check.advantage,
+  disadvantage: check.disadvantage,
+  move: z
+    .int()
+    .min(0)
+    .max(1000)
+    .optional()
+    .describe("GM-confirmed current Move in feet. Never substitute the sheet Speed rating."),
+  nativeRules: z
+    .literal(true)
+    .optional()
+    .describe("Only when explicitly choosing the alternate native sheet vehicle formulas."),
 };
 export const maneuvers = ["accelerate", "stop", "longhaul"] as const;
 export const roll = z.strictObject({
@@ -107,26 +137,83 @@ export const roll = z.strictObject({
     z.strictObject({ kind: z.enum(["attack", "damage"]), itemUuid }),
     z.strictObject({
       kind: z.literal("drive"),
-      driverUuid: worldActor,
+      ...vehicle,
+      difficulty: check.difficulty,
       maneuver: z
         .enum(maneuvers)
         .optional()
         .describe("Specify the intended maneuver. Omission uses the reviewed sheet setting."),
     }),
-    z.strictObject({ kind: z.enum(["race", "ram"]), driverUuid: worldActor }),
+    z.strictObject({ kind: z.literal("race"), ...vehicle }),
+    z.strictObject({ kind: z.literal("ram"), ...vehicle, targetEvade: z.int().positive().max(1000).optional() }),
+    z.strictObject({
+      kind: z.literal("ramDamage"),
+      driverUuid: worldActor,
+      move: z.int().positive().max(1000),
+      confirmedHit: z.literal(true),
+    }),
   ]),
 });
+const portion = z.strictObject({
+  type: text,
+  resistant: z.boolean().optional(),
+  vulnerable: z.boolean().optional(),
+  immune: z.boolean().optional(),
+});
+const packet = {
+  points: z.int().positive().max(100000),
+  portions: z.array(portion).min(1).max(12).describe("Distinct, equal damage types with GM-confirmed defenses."),
+  divisor: z
+    .union([z.literal(1), z.literal(2), z.literal(4)])
+    .optional()
+    .describe("Area or splash reduction before DR."),
+};
+const hit = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("hit"), ...packet }),
+  z.strictObject({ kind: z.literal("debuff"), ...packet }),
+]);
+export const preview = z.strictObject({ ...subject, preview: hit });
+const previewOutput = z.object({
+  subjectUuid: z.string(),
+  before: z.int(),
+  after: z.int(),
+  incoming: z.int(),
+  absorbed: z.int(),
+  effective: z.int(),
+  pointsPerSlot: z.int(),
+  parts: z.array(z.object({ type: z.string(), share: z.int(), points: z.int(), immune: z.boolean() })),
+  needsConCheck: z.boolean(),
+});
+const reviewed = {
+  ...packet,
+  eventId: z.string().uuid().toLowerCase().describe("One random UUID per hit or tick. Reuse for reconciliation only."),
+  expectedAfter: z.int().nonnegative().describe("Reviewed slot result from preview_carl_damage."),
+};
 export const health = z.strictObject({
   ...subject,
   change: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("damage"), points: z.int().positive().max(100000) }),
-    z.strictObject({ kind: z.literal("heal"), slots: z.int().positive().max(1000) }),
+    z.strictObject({ kind: z.literal("hit"), ...reviewed }),
+    z.strictObject({ kind: z.literal("debuff"), ...reviewed, failedConCheck: z.literal(true).optional() }),
+    z.strictObject({
+      kind: z.literal("damage"),
+      nativeVehicle: z.literal(true).optional(),
+      points: z.int().positive().max(100000),
+    }),
+    z.strictObject({
+      kind: z.literal("heal"),
+      nativeVehicle: z.literal(true).optional(),
+      slots: z.int().positive().max(1000),
+    }),
   ]),
 });
 export const reward = z.strictObject({
   ...subject,
   itemUuid: z.string().min(1),
   step: z.enum(["claim", "open"]),
+  releaseContents: z
+    .literal(true)
+    .optional()
+    .describe("Required for claim. The new owner may immediately inspect every linked box and its contents."),
   gmConfirmed: z
     .literal(true)
     .describe("Confirm award eligibility for a claim, or current saferoom access for opening."),
@@ -155,7 +242,9 @@ const op = (
 ): Operation => ({
   id: id + "." + tool,
   tool,
-  revision: 1,
+  revision: ["create_carl_item", "advance_carl_actor", "change_carl_health", "resolve_carl_reward"].includes(tool)
+    ? 2
+    : 1,
   readOnly: false,
   eligibility: true,
   input,
@@ -169,7 +258,7 @@ const action = op(
   "roll_carl_action",
   "checks",
   roll,
-  "Roll a native stat, untrained (disadvantage), owned skill, standalone attack, damage, driving, ram or race card. Supply opponent for opposed checks and maneuver for driving. Clear targets first. No automatic damage.",
+  "Roll a native stat, untrained (disadvantage), owned skill, standalone attack, damage, driving, ram or race card. Supply opponent for opposed checks and maneuver for driving. Clear targets first. Vehicles use core rules and current Move in feet. Confirm targetEvade for ram and roll ramDamage only after a hit. Marks eligible public trained crawler skills. Review private marks separately. Withhold outcomes for Favor decisions. No automatic damage.",
   z.object({
     messageUuid: ref,
     subjectUuid: ref,
@@ -180,20 +269,50 @@ const action = op(
         difficulty: z.int(),
         floor: z.int(),
         natural: z.int(),
+        outcomeWithheld: z.literal(true).optional(),
+        chase: z.object({ chaser: z.int(), quarry: z.int() }).optional(),
         degree: ref,
         opponent: z.object({ subjectUuid: ref, stat, modifier: z.int() }).optional(),
       })
       .optional(),
+    vehicle: z
+      .object({
+        rules: z.literal("core"),
+        driverUuid: worldActor,
+        move: z.int().optional(),
+        difficulty: z.int().optional(),
+        ramDice: z.int().optional(),
+        moveBonus: z.int().optional(),
+      })
+      .optional(),
+    advancementMark: z.enum(["recorded", "alreadyMarked", "review", "unknown"]).optional(),
     driving: z.object({ maneuver: z.enum(maneuvers), driverUuid: worldActor, difficulty: z.int() }).optional(),
   }),
   true,
 );
-action.revision = 2;
+action.revision = 3;
+action.progress = (result) => {
+  const check = result.check as { natural: number; outcomeWithheld?: boolean } | undefined;
+  const unknown = result.advancementMark === "unknown";
+  const pending = check?.outcomeWithheld && check.natural !== 1;
+  const instruction = "Confirm AI Favor eligibility and ask the owner before announcing the outcome.";
+  return {
+    status: unknown ? "unknown" : pending ? "pending" : "complete",
+    completedSteps: ["roll"],
+    remainingSteps: [
+      ...(unknown ? ["Inspect the skill mark against the posted card. Do not repeat the original roll."] : []),
+      ...(pending ? [instruction] : []),
+    ],
+    pendingSteps: pending
+      ? [{ id: "ai_favor", sourceUuid: String(result.messageUuid), decisionMaker: "player", instruction }]
+      : [],
+  };
+};
 action.capabilityFor = (i) => ("driverUuid" in (i.action as object) ? "vehicles" : "checks");
 export const contract: Contract = {
   id,
   guide: id,
-  version: "1.1.0",
+  version: "1.2.0",
   api: 2,
   compatibility(version, foundry) {
     if (!/^14\.[1-9]\d*$/.test(foundry)) return;
@@ -204,6 +323,9 @@ export const contract: Contract = {
   checks,
   features: Object.keys(checks),
   dependencies: { vehicles: ["checks"] },
+  itemOptions: z.strictObject({
+    releaseContents: z.literal(true).describe("Confirm all sheet readers may see this reward and its contents."),
+  }),
   profileLabel: () => "Dungeon Crawler Carl",
   operations: [
     op(
@@ -221,18 +343,30 @@ export const contract: Contract = {
       z.object({ itemUuid: ref }),
     ),
     action,
+    {
+      id: id + ".preview_carl_damage",
+      tool: "preview_carl_damage",
+      revision: 1,
+      readOnly: true,
+      input: preview,
+      output: previewOutput,
+      requiresAny: ["health"],
+      audience: "GM only via MCP",
+      description:
+        "Preview a single typed hit or end-of-round debuff against the inspected subject. Debuffs bypass ordinary DR. Resolve any required Constitution check before applying.",
+    },
     op(
       "change_carl_health",
       "health",
       health,
-      "Apply one GM-adjudicated hit in points or healing in slots through the native Health Bar.",
+      "Apply one plain damage amount in points, heal whole slots, or use the same typed hit/debuff, subject revision and expectedAfter from preview_carl_damage with a unique eventId.",
       z.object({ subjectUuid: ref, before: z.number(), after: z.number() }),
     ),
     op(
       "resolve_carl_reward",
       "rewards",
       reward,
-      "Claim an earned achievement once or open one prepared box in a confirmed saferoom. Verify inventory after any interruption.",
+      "Claim only when the owner may see all contents (releaseContents), then open separately in a confirmed saferoom. Verify inventory after any interruption.",
       z.object({ itemUuid: ref, grants: z.array(ref) }),
     ),
     op(

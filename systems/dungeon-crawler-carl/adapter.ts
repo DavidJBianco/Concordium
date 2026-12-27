@@ -1,3 +1,5 @@
+import { vehicleValues } from "./vehicle.js";
+import { previewHit } from "./damage.js";
 import type { z } from "zod";
 import type { Adapter } from "../../module/adapters.js";
 import { actorFor, exclusive } from "../../module/session.js";
@@ -11,6 +13,7 @@ import {
   contents,
   roll,
   health,
+  preview,
   reward,
   advancement,
   maneuvers,
@@ -23,6 +26,7 @@ interface DocumentRef {
   type: string;
   img: string;
   toObject(): Data;
+  getFlag(scope: string, key: string): unknown;
   update(changes: Data): Promise<unknown>;
 }
 interface Row extends DocumentRef {
@@ -33,17 +37,26 @@ interface Row extends DocumentRef {
     stat?: string;
     checkType?: string;
     opposedStat?: string;
-    derived?: { skillBonus?: number };
+    derived?: { skillBonus?: number; rankEffective?: number; manaCostEffective?: number; mobToHit?: number | null };
+    onHotlist?: boolean;
+    enabled?: boolean;
+    quantity?: number;
+    cooldown?: string;
+    slot?: string;
+    range?: string;
+    class?: string;
+    isAttack?: boolean;
     claimed?: boolean;
     contents?: Entry[];
     tier?: string;
     primarySkillId?: string;
+    linkedItemIds?: string[];
     skillUses?: unknown[];
     aimingSkillId?: string;
     damageEffectId?: string;
     pendingSkillName?: string;
   };
-  getFlag(scope: string, key: string): unknown;
+
   setFlag(scope: string, key: string, value: boolean): Promise<unknown>;
 }
 interface Card {
@@ -53,12 +66,21 @@ interface Card {
 }
 interface Crawler extends DocumentRef {
   system: {
-    stats?: Record<string, { base: number; modifier: number }>;
+    stats?: Record<string, { base: number; enhancement: number; modifier: number }>;
     level: number;
     floor: number;
+    race?: string;
+    class?: string;
+    aiFavor?: number;
+    mana?: { value: number; max: number };
+    statPoints?: number;
+    size?: number | string;
+    move?: number;
     pendingLevels: number;
     armor: number;
     mobWhisper?: boolean;
+    mobEvade?: number;
+    mobCrawlerAttacks?: boolean;
     speed?: number;
     drivingTarget?: number;
     drivingMode?: (typeof maneuvers)[number];
@@ -67,7 +89,11 @@ interface Crawler extends DocumentRef {
     damageResistance: number;
     healthConstitutionModifier: number;
     crew?: { role: string; uuid: string }[];
-    resolveDriver(): { actor?: Crawler };
+    kind?: string;
+    raceAhead?: number;
+    rollAdvantage?: string;
+    ramTargetEvade?: number;
+    resolveDriver(): { actor?: Crawler; bonus: number; driver?: { untrained: boolean; mob: boolean } };
   };
   items: { contents: Row[] };
   currentSlots: number;
@@ -100,7 +126,7 @@ declare const ChatMessage: { getSpeaker(o: Data): Data };
 declare const foundry: { utils: { getRoute(s: string): string } };
 declare function fromUuidSync(uuid: string): { hidden?: boolean };
 type Input = z.infer<
-  typeof setup | typeof itemInput | typeof roll | typeof health | typeof reward | typeof advancement
+  typeof setup | typeof itemInput | typeof roll | typeof health | typeof preview | typeof reward | typeof advancement
 >;
 const actor = (uuid: string) => actorFor(uuid) as unknown as Crawler;
 const owned = (a: Crawler, uuid: string) => a.items.contents.find((i) => i.uuid === uuid);
@@ -157,6 +183,32 @@ function plan(type: string, rows: Entry[] | undefined) {
     return doc;
   });
 }
+function damagePlan(a: Crawler, hit: z.infer<typeof preview>["preview"]) {
+  const result = previewHit(hit, a.currentSlots, a.system.damageResistance, a.system.healthConstitutionModifier);
+  return {
+    ...result,
+    needsConCheck: a.type === "pc" && hit.kind === "debuff" && result.before > 0 && result.after === 0,
+  };
+}
+
+type ReviewedHit = Extract<z.infer<typeof health>["change"], { eventId: string }>;
+function recentHits(a: Crawler): string[] {
+  const ids = a.getFlag("concordium", "carlHits") ?? [];
+  demand(Array.isArray(ids) && ids.every((x) => typeof x === "string"), "Inspect damage history.");
+  return ids.map((id) => id.toLowerCase());
+}
+function reviewHit(a: Crawler, hit: ReviewedHit) {
+  const plan = damagePlan(a, hit);
+  demand(plan.before > 0, "Resolve Dying or defeat before any additional damage.");
+  demand(plan.after === hit.expectedAfter, "Preview the current hit again.");
+  demand(!recentHits(a).includes(hit.eventId), "Already applied. Inspect the Health Bar.");
+  demand(
+    !plan.needsConCheck || (hit.kind === "debuff" && hit.failedConCheck),
+    "Resolve the fatal debuff Constitution check first.",
+  );
+  return plan;
+}
+
 function validate(i: Input) {
   if ("item" in i) {
     const a = i.owner && review(i.owner);
@@ -166,6 +218,10 @@ function validate(i: Input) {
       "Duplicate item name. Inspect existing items first.",
     );
     if ("contents" in i.item) {
+      demand(
+        !a || i.releaseContents === true,
+        "Owners can inspect contents immediately. Keep secret rewards off the sheet until release.",
+      );
       demand(!a || a.type === "pc", "Only crawlers receive rewards.");
       plan(i.item.type, i.item.contents);
     }
@@ -181,7 +237,17 @@ function validate(i: Input) {
       );
     return;
   }
-  if ("change" in i) {
+  if ("preview" in i || "change" in i) {
+    if (a.type === "vehicle")
+      demand(
+        "change" in i && "nativeVehicle" in i.change && i.change.nativeVehicle,
+        "Vehicle Health Bar scale differs. Track ten slots at size per slot separately or explicitly choose nativeVehicle.",
+      );
+    if ("preview" in i) {
+      damagePlan(a, i.preview);
+      return;
+    }
+    if (i.change.kind === "hit" || i.change.kind === "debuff") reviewHit(a, i.change);
     demand(
       Number.isFinite(a.currentSlots) && a.system.healthBarSlots > 0 && a.system.healthConstitutionModifier > 0,
       "Check native Health Bar.",
@@ -195,11 +261,43 @@ function validate(i: Input) {
       "Choose the owned achievement or box.",
     );
     demand(!row.system.claimed && !reserved(row), "Already claimed or interrupted. Inspect grants before continuing.");
+    demand(
+      i.step !== "claim" || i.releaseContents === true,
+      "A claim exposes the linked contents on the owner sheet. Wait until release and confirm releaseContents.",
+    );
     plan(row.type, row.system.contents);
     return;
   }
   let privacy = a;
   if ("checkpoint" in i) {
+    demand(
+      i.checkpoint !== "floor" ||
+        a.system.floor < 6 ||
+        !a.items.contents.some(
+          (r) => ["skill", "spell"].includes(r.type) && r.system.mark && (r.system.rank ?? 0) >= 15,
+        ),
+      "Review race or class exceptions before native advancement beyond rank 15.",
+    );
+    demand(
+      i.checkpoint !== "floor" ||
+        !a.items.contents.some(
+          (r) =>
+            ["skill", "spell"].includes(r.type) &&
+            r.system.mark &&
+            (r.system.rank ?? 0) > (a.system.floor < 6 ? 15 : 20),
+        ),
+      "A due rank would be reduced by the native floor cap. Review on the sheet.",
+    );
+    demand(
+      !a.items.contents.some(
+        (r) =>
+          ["skill", "spell"].includes(r.type) &&
+          r.system.mark &&
+          (r.system.rank ?? 0) <= 4 === (i.checkpoint === "session") &&
+          (!r.system.rank || r.system.checkType === "passive"),
+      ),
+      "Review marked passive or rank-zero entries on the native sheet before advancing.",
+    );
     demand(
       a.type === "pc" && i.subjectUuid.startsWith("Actor.") && !screen() && !a.advancementGate().linked,
       "Use an independent crawler. Review linked advancement in Foundry.",
@@ -212,6 +310,16 @@ function validate(i: Input) {
       const driver = a.system.resolveDriver().actor;
       demand(driver && driver.uuid === act.driverUuid, "Review the current driver.");
       if (act.kind === "drive") drivingMode(a, act);
+      if (act.kind === "ramDamage" || !act.nativeRules) coreVehicle(a, act);
+      else
+        demand(
+          act.move === undefined &&
+            act.advantage === undefined &&
+            act.disadvantage === undefined &&
+            !(act.kind === "drive" && act.difficulty !== undefined) &&
+            !(act.kind === "ram" && act.targetEvade !== undefined),
+          "Native vehicle cards use sheet values. Remove core overrides.",
+        );
       privacy = driver;
     } else if ("itemUuid" in act) {
       const item = owned(a, act.itemUuid);
@@ -221,7 +329,12 @@ function validate(i: Input) {
       );
       const s = item.system;
       demand(
+        a.type !== "mob" || act.kind === "damage" || a.system.mobCrawlerAttacks,
+        "Use the mob's fixed target and roll the crawler's response. Use the sheet for exceptional mob rolls.",
+      );
+      demand(
         s.checkType !== "passive" &&
+          !s.linkedItemIds?.length &&
           !s.primarySkillId &&
           !s.skillUses?.length &&
           !s.aimingSkillId &&
@@ -292,8 +405,28 @@ type Drive = Extract<RollRequest["action"], { kind: "drive" }>;
 function planCheck(a: Crawler, action: Check, audience: RollRequest["audience"]) {
   const { opponent, difficulty } = action;
   const row = action.kind === "skill" ? owned(a, action.itemUuid) : undefined;
+  if (row && a.type === "pc")
+    demand((row.system.derived?.rankEffective ?? 0) > 0, "Review the rank-zero or unavailable skill on the sheet.");
+  if (action.chase) {
+    demand(
+      action.kind !== "stat" && opponent && row?.system.checkType !== "evade",
+      "A chase leg needs an active skill and a reviewed quarry.",
+    );
+    demand(
+      opponent.stat === (action.kind === "skill" ? row?.system.stat : action.stat),
+      "For a chase use the same stat for the quarry and the chaser's skill.",
+    );
+  }
   if (row?.system.checkType === "evade") {
-    demand(!opponent && difficulty === undefined, "Use the native Evade procedure.");
+    demand(
+      !opponent &&
+        difficulty === undefined &&
+        !action.advantage &&
+        !action.disadvantage &&
+        !action.modifier &&
+        !action.withholdOutcome,
+      "Use the native Evade procedure.",
+    );
     return;
   }
   if (action.kind !== "skill" || opponent) demand(a.type === "pc", "Select the rolling crawler.");
@@ -301,8 +434,10 @@ function planCheck(a: Crawler, action: Check, audience: RollRequest["audience"])
     demand(Number.isInteger(a.system.stats?.[action.stat]?.modifier), "Missing stat modifier.");
     if (action.kind === "untrained") {
       demand(
-        !a.items.contents.some((x) => x.type === "skill" && x.name.trim().toLowerCase() === action.name.toLowerCase()),
-        "Use the owned skill instead.",
+        !a.items.contents.some(
+          (x) => ["skill", "spell"].includes(x.type) && x.name.trim().toLowerCase() === action.name.toLowerCase(),
+        ),
+        "Review the owned skill or spell instead.",
       );
     }
   }
@@ -324,7 +459,20 @@ function planCheck(a: Crawler, action: Check, audience: RollRequest["audience"])
   demand(!row?.system.opposedStat || row.system.opposedStat === stat, "Review the skill's defending stat.");
   const modifier = defender.system.stats?.[stat]?.modifier;
   demand(typeof modifier === "number" && Number.isSafeInteger(modifier), "Missing defending modifier.");
-  return { type: "opposed", floor, opponent: { subjectUuid, stat, modifier }, difficulty: 10 + modifier + floor };
+  const moveBonus = (actor: Crawler) => {
+    if (!action.chase) return 0;
+    const move = actor.system.move;
+    demand(typeof move === "number" && Number.isSafeInteger(move) && move >= 0, "Review current Move.");
+    return Math.floor(move / 10);
+  };
+  const chase = action.chase ? { chaser: moveBonus(a), quarry: moveBonus(defender) } : undefined;
+  return {
+    type: "opposed",
+    floor,
+    opponent: { subjectUuid, stat, modifier },
+    chase,
+    difficulty: 10 + modifier + floor + (chase?.quarry ?? 0),
+  };
 }
 
 const native = (path: string) => import(foundry.utils.getRoute("systems/" + id + "/module/" + path + ".mjs"));
@@ -345,11 +493,28 @@ async function rollCheck(i: RollRequest, action: Check, options: Data, valid: ()
     return { card: await a.rollSkill(owned(a, action.itemUuid)!, options) };
   }
   const { difficulty, opponent } = plan;
-  const opts = { ...options, checkOptions: { mode: "normal", modifier: 0, difficulty } };
+  // The native untrained roll already carries one disadvantage. Cancel all
+  // sources before selecting the one extra die the rules allow.
+  const balance = (action.advantage ?? 0) - (action.disadvantage ?? 0);
+  const untrained = action.kind === "untrained";
+  const mode = balance > 0 ? "adv" : balance < 0 ? "dis" : "normal";
+  const opts = {
+    ...options,
+    checkOptions: {
+      mode,
+      modifier: (action.modifier ?? 0) + (plan.chase?.chaser ?? 0),
+      difficulty: action.withholdOutcome ? null : difficulty,
+    },
+  };
   const checkType = opponent ? "opposed" : "unopposed";
   const tag = items.checkTypeLabel(checkType, opponent?.stat, (key: string) => game.i18n.localize(key));
   let card: Card | null;
-  if (action.kind === "untrained") {
+  if (untrained && balance > 1) {
+    // Native options can only cancel one inherent penalty. Start from the
+    // same plain stat formula when there is still a net advantage.
+    const bonus = a.system.stats![action.stat].modifier;
+    card = await cards.postCard(a, { name: action.name, tag }, { roll: combat.checkFormula(bonus) }, opts);
+  } else if (action.kind === "untrained") {
     // Supply the active skill fields directly. No embedded Item or advancement mark.
     card = await a.rollUntrainedSkill(
       {
@@ -381,19 +546,100 @@ async function rollCheck(i: RollRequest, action: Check, options: Data, valid: ()
   const natural = cards.naturalD20(card?.check?.dice);
   demand(
     card?.check &&
-      card.ctx?.dc?.value === difficulty &&
+      (action.withholdOutcome ? card.ctx?.dc == null : card.ctx?.dc?.value === difficulty) &&
       Number.isInteger(natural) &&
       card.message?.rolls[0]?.total === card.check.total,
   );
   const degree = rules.checkDegree(card.check.total, natural, difficulty);
-  demand(card.ctx.result === game.i18n.localize("DCC.RollOptions.Degree." + degree));
-  return { card, check: { ...plan, natural, degree } };
+  demand(
+    action.withholdOutcome
+      ? !card.ctx?.result
+      : card.ctx?.result === game.i18n.localize("DCC.RollOptions.Degree." + degree),
+  );
+  return { card, check: { ...plan, natural, degree, ...(action.withholdOutcome && { outcomeWithheld: true }) } };
 }
 
 function drivingMode(a: Crawler, op: Drive) {
   const mode = op.maneuver ?? a.system.drivingMode;
   demand(mode && maneuvers.includes(mode), "Select a supported driving maneuver.");
   return mode;
+}
+
+type VehicleAction = Extract<RollRequest["action"], { driverUuid: string }>;
+function coreVehicle(a: Crawler, op: VehicleAction) {
+  const s = a.system,
+    { driver, bonus, actor: pc } = s.resolveDriver();
+  demand(
+    s.kind === "vehicle" && pc?.type === "pc" && driver && !driver.mob && Number.isSafeInteger(bonus),
+    "Use a vehicle with a crawler driver. Compare NPC fixed targets separately.",
+  );
+  const name = (s.driveSkill || "Driving").trim().toLowerCase();
+  const matches = pc.items.contents.filter(
+    (r) => ["skill", "spell"].includes(r.type) && r.name.trim().toLowerCase() === name,
+  );
+  const [skill] = matches;
+  demand(
+    name &&
+      (matches.length === 0
+        ? driver.untrained
+        : matches.length === 1 &&
+          skill.type === "skill" &&
+          skill.system.checkType !== "passive" &&
+          (skill.system.derived?.rankEffective ?? 0) > 0 &&
+          !driver.untrained &&
+          skill.system.derived?.skillBonus === bonus),
+    "Review duplicate, inactive, rank-zero or ambiguous driving skills before rolling.",
+  );
+  const move = op.move;
+  const stop = op.kind === "drive" && drivingMode(a, op) === "stop";
+  if (op.kind === "drive" && stop) demand(op.difficulty === undefined, "Stopping difficulty is determined by Move.");
+  if (stop || op.kind !== "drive")
+    demand(move !== undefined, "Confirm current Move in feet, including changes this round.");
+  const values = vehicleValues(Number(s.size), move ?? 0);
+  if (op.kind === "ram" || op.kind === "ramDamage") demand(move && move > 0, "A ram requires movement.");
+  if (op.kind === "ram") demand(op.targetEvade, "Confirm the intended target's Evade.");
+  const difficulty =
+    op.kind === "ram"
+      ? op.targetEvade
+      : op.kind === "drive"
+        ? stop
+          ? values.stopDifficulty
+          : (op.difficulty ?? 10 + 2 * pc.system.floor)
+        : undefined;
+  const moveBonus = op.kind === "race" ? values.moveBonus : undefined;
+  const ramDice = op.kind === "ram" || op.kind === "ramDamage" ? values.ramDice : undefined;
+  const vehicle = { rules: "core", driverUuid: op.driverUuid, move, difficulty, ramDice, moveBonus };
+  return { vehicle, bonus: bonus + (moveBonus ?? 0), untrained: driver.untrained, pc, stop };
+}
+
+async function rollVehicle(i: RollRequest, op: VehicleAction, options: Data, valid: () => boolean) {
+  const [cards, combat] = await Promise.all([native("rolls/card"), native("rules/combat")]);
+  demand(valid());
+  validate(i);
+  const a = actor(i.subjectUuid);
+  const { vehicle, bonus, untrained, pc, stop } = coreVehicle(a, op);
+  const name =
+    op.kind === "drive"
+      ? stop
+        ? "Emergency stop"
+        : "Driving"
+      : op.kind === "race"
+        ? "Race leg"
+        : op.kind === "ram"
+          ? "Ram"
+          : "Collision damage";
+  let dice;
+  if (op.kind === "ramDamage") dice = { damage: vehicle.ramDice + "d6" };
+  else {
+    const balance = (op.advantage ?? 0) - (op.disadvantage ?? 0) - (untrained ? 1 : 0);
+    dice = { roll: combat.signedFormula(balance > 0 ? "2d20kh1" : balance < 0 ? "2d20kl1" : "1d20", bonus) };
+  }
+  // Never copy a driver's identity into public card text.
+  const card = await cards.postCard(a, { name, tag: "Core rules", dc: vehicle.difficulty }, dice, {
+    ...options,
+    privacyOf: pc,
+  });
+  return { card, vehicle };
 }
 
 async function drive(i: RollRequest, op: Drive, options: Data, valid: () => boolean) {
@@ -483,7 +729,18 @@ async function run(i: Input, valid: () => boolean): Promise<Data> {
     );
     return { subjectUuid, revision: revision(a, subjectUuid) };
   }
+  if ("preview" in i) return { subjectUuid, ...damagePlan(a, i.preview) };
   if ("change" in i) {
+    if (i.change.kind === "hit" || i.change.kind === "debuff") {
+      const { before, after } = reviewHit(a, i.change);
+      const events = [...recentHits(a).slice(-99), i.change.eventId];
+      // One native document update records a bounded replay guard with
+      // the slots. applyDamage would subtract ordinary DR a second time.
+      await a.update({ "system.healthBar": after, "flags.concordium.carlHits": events });
+      const actual = actor(subjectUuid);
+      demand(valid() && actual.currentSlots === after && recentHits(actual).includes(i.change.eventId));
+      return { subjectUuid, before, after };
+    }
     const before = a.currentSlots,
       c = i.change;
     const delta =
@@ -520,14 +777,37 @@ async function run(i: Input, valid: () => boolean): Promise<Data> {
         ...(subjectUuid.startsWith("Scene.") && { token: fromUuidSync(subjectUuid) }),
       }),
     };
-  let card: Card | null, check, driving;
-  if (op.kind === "drive") ({ card, driving } = await drive(i, op, o, valid));
+  let card: Card | null, check, driving, vehicle;
+  if ("driverUuid" in op && (op.kind === "ramDamage" || !op.nativeRules))
+    ({ card, vehicle } = await rollVehicle(i, op, o, valid));
+  else if (op.kind === "drive") ({ card, driving } = await drive(i, op, o, valid));
   else if (op.kind === "skill" || op.kind === "stat" || op.kind === "untrained")
     ({ card, check } = await rollCheck(i, op, o, valid));
   else if ("driverUuid" in op) card = await (op.kind === "race" ? a.rollRace(o) : a.rollRam(o));
   else card = await a.rollAttack(owned(a, op.itemUuid)!, op.kind === "attack" ? "toHit" : "damage", o);
   demand(valid() && card?.message?.uuid && !!card.message.whisper.length === (i.audience === "gm"));
+  let advancementMark;
+  if (op.kind === "skill" && a.type === "pc") {
+    // A chat card is already committed. A failure to mark must never
+    // become an instruction to repeat the roll.
+    advancementMark = "review";
+    const row = owned(a, op.itemUuid);
+    if (i.audience === "public" && row && !row.system.isAttack && (row.system.rank ?? 0) > 0) {
+      if (row.system.mark) advancementMark = "alreadyMarked";
+      else if (valid() && a === actor(subjectUuid) && revision(a, subjectUuid) === i.expectedRevision) {
+        advancementMark = "unknown";
+        try {
+          await row.update({ "system.mark": true });
+          if (valid() && owned(a, op.itemUuid)?.system.mark) advancementMark = "recorded";
+        } catch {
+          // The GM reconciles the checkbox against the returned message.
+        }
+      }
+    }
+  }
   return {
+    vehicle,
+    advancementMark,
     check,
     driving,
     subjectUuid,
@@ -541,6 +821,14 @@ const methods =
     keys.every((k) => typeof CONFIG.Actor.documentClass.prototype[k] === "function");
 export const adapter: Adapter = {
   contract,
+  validateGrant(type, options) {
+    if (type === "achievement" || type === "lootBox") {
+      demand(
+        options?.releaseContents === true,
+        "Owners may see linked rewards immediately. Keep unrevealed awards off sheets. Confirm overrides.releaseContents to grant.",
+      );
+    } else demand(!options, "Only rewards support releaseContents.");
+  },
   profile: () => ({ screen: screen() }),
   probes: {
     preparation: methods("update", "createEmbeddedDocuments"),
@@ -557,6 +845,7 @@ export const adapter: Adapter = {
     return {
       revision: revision(a, uuid),
       slots: a.currentSlots,
+      recentHitIds: a.type === "vehicle" ? undefined : recentHits(a),
       capacity: s.healthBarSlots,
       resistance: s.damageResistance,
       pointsPerSlot: s.healthConstitutionModifier,
@@ -564,8 +853,74 @@ export const adapter: Adapter = {
       level: s.level,
       floor: s.floor,
       pendingLevels: s.pendingLevels,
+      race: s.race,
+      class: s.class,
+      aiFavor: s.aiFavor,
+      mana: s.mana && { value: s.mana.value, max: s.mana.max },
+      statPoints: s.statPoints,
+      mobEvade: a.type === "mob" ? s.mobEvade : undefined,
+      mobCrawlerAttacks: a.type === "mob" ? s.mobCrawlerAttacks : undefined,
+      vehicleKind: s.kind,
+      nativeRaceAhead: s.raceAhead,
+      nativeRollAdvantage: s.rollAdvantage,
+      nativeRamTarget: s.ramTargetEvade,
+      coreVehicle:
+        s.kind === "vehicle" && typeof s.size === "number" ? { capacity: 10, pointsPerSlot: s.size } : undefined,
+      creationRankReview:
+        a.type === "pc"
+          ? a.items.contents
+              .filter((r) => ["skill", "spell"].includes(r.type) && (r.system.derived?.rankEffective ?? 0) > 10)
+              .map((r) => ({
+                itemUuid: r.uuid,
+                rank: r.system.rank,
+                effectiveRank: r.system.derived?.rankEffective,
+                excessDuringSelection: r.system.derived!.rankEffective! - 10,
+              }))
+          : undefined,
+      hotlistCount: a.items.contents.filter((r) => r.system.onHotlist).length,
+      spellReview:
+        a.type === "pc"
+          ? a.items.contents
+              .filter((r) => r.type === "spell")
+              .map((r) => {
+                const cost = r.system.derived?.manaCostEffective;
+                return {
+                  itemUuid: r.uuid,
+                  prepared: !!r.system.onHotlist,
+                  nativeCost: cost,
+                  nativeAffordable: typeof cost === "number" && s.mana ? s.mana.value >= cost : undefined,
+                  reviewClassCost: !!r.system.class?.trim(),
+                  cooldown: r.system.cooldown,
+                  class: r.system.class,
+                };
+              })
+          : undefined,
+      size: s.size,
+      move: s.move,
+      driveSkill: s.driveSkill,
+      advancement:
+        a.type === "pc"
+          ? a.items.contents
+              .filter((r) => ["skill", "spell"].includes(r.type) && r.system.mark)
+              .map((r) => ({
+                itemUuid: r.uuid,
+                name: r.name,
+                rank: r.system.rank,
+                due:
+                  r.system.checkType === "passive" || !r.system.rank
+                    ? "review"
+                    : r.system.rank <= 4
+                      ? "session"
+                      : "floor",
+              }))
+          : undefined,
       stats: s.stats
-        ? Object.fromEntries(stats.map((k) => [k, { base: s.stats![k].base, modifier: s.stats![k].modifier }]))
+        ? Object.fromEntries(
+            stats.map((k) => [
+              k,
+              { base: s.stats![k].base, enhanced: s.stats![k].enhancement, modifier: s.stats![k].modifier },
+            ]),
+          )
         : undefined,
       mobWhisper: s.mobWhisper,
       speed: s.speed,
@@ -581,6 +936,21 @@ export const adapter: Adapter = {
     const { rank, stat, checkType, mark, claimed, contents, tier } = row.system;
     return {
       rank,
+      effectiveRank: row.system.derived?.rankEffective,
+      manaCost: row.system.derived?.manaCostEffective,
+      onHotlist: row.system.onHotlist,
+      quantity: row.system.quantity,
+      slot: row.system.slot,
+      cooldown: row.system.cooldown,
+      range: row.system.range,
+      isAttack: row.system.isAttack,
+      favoredClass: row.system.class,
+      linkedSkill: row.system.primarySkillId,
+      linkedItemIds: row.system.linkedItemIds,
+      mobToHit: row.system.derived?.mobToHit,
+      damageEffect: row.system.damageEffectId,
+      aimingSkill: row.system.aimingSkillId,
+      enabled: row.system.enabled,
       stat,
       checkType,
       opposedStat: row.system.opposedStat,
