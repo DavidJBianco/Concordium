@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { runWorld } from "./harness.mjs";
 const fixture = { id: "CoC7", directory: process.env.COC7_PATH };
 test("CoC7 native procedures", { timeout: 150000 }, (t) =>
-  runWorld(t, fixture, async ({ gm, player, call, caps, client }) => {
+  runWorld(t, fixture, async ({ gm, player, call, caps, client, join }) => {
     assert.equal(caps.adapter.id, "CoC7");
     assert.ok(caps.actions.includes("check_coc7_skill"));
     assert.ok(!caps.actions.includes("use_activity"));
-    const owner = await player.evaluate(() => game.user.id);
+    const [owner, playerName] = await player.evaluate(() => [game.user.id, game.user.name]);
     const ids = await gm.evaluate(async (owner) => {
       const ids = {};
       for (const [name, key, value] of [
@@ -132,6 +132,20 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
     assert.equal(rolled.pending, false);
     assert.equal(rolled.participants[0].total, 24);
     assert.equal(rolled.participants[0].grade, "hard");
+    const contest = { first: ids.Harbormaster, second: ids.Tomas, audience: "public" };
+    const eligible = async () =>
+      (await call("query_system", { operation: "CoC7.start_coc7_opposed", revision: 1, eligibility: true, input: contest }))
+        .result.eligible;
+    assert.equal(await eligible(), true);
+    const prior = await before();
+    await player.close();
+    await wait((id) => !game.users.get(id).active, owner);
+    assert.equal(await eligible(), false);
+    assert.match(await call("start_coc7_opposed", contest, true), /online/);
+    assert.deepEqual(await before(), prior);
+    player = await join(playerName);
+    await wait((id) => game.users.get(id).active, owner);
+    assert.equal(await eligible(), true);
     for (const poolModifier of [1, -1]) {
       const one = (await call("check_coc7_skill", { ...input("Eleanor", poolModifier), difficulty: "hard" })).result;
       assert.equal(one.participants[0].modifier, poolModifier);

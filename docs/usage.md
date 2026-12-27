@@ -133,7 +133,11 @@ Use `inspect_coc7_card` with the original message UUID. A roll can achieve a reg
 
 > Ask Ruth to contest the harbormaster’s story, using Persuade against Psychology. Wait for each side and report their degrees of success.
 
-With both skills verified, `start_coc7_opposed` posts one public card. Confirm the player is online before starting the dice in Foundry. CoC7 can roll for an absent owner. Review both results on that card and let the Keeper adjudicate.
+With both skills verified, `start_coc7_opposed` posts one public card. Each player-owned side needs an online owner. Check again just before starting the dice in Foundry, since CoC7 can roll for an absent owner. Review both results on that card and let the Keeper adjudicate.
+
+> Check whether the defender has confirmed No Response. Keep the attack roll private until it’s revealed.
+
+For native melee, Concordium can follow the link between attack and defense cards. A public message may still conceal the attack roll. A confirmed No Response resolves the defense without a roll. Check damage and HP separately.
 
 > Leon’s First Aid succeeded. I confirm Ada’s burn qualifies and hasn’t been treated. Restore one hit point and verify it.
 

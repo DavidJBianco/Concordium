@@ -1,7 +1,9 @@
 import type { Adapter } from "../../module/adapters.js";
 import { actorFor, exclusive } from "../../module/session.js";
 import type { SheetActor, SheetItem } from "../../module/sheet.js";
-import { contract, difficulties, type AidInput, type OpposedInput, type CheckInput } from "./contract.js";
+import {
+  contract, difficulties, type AidInput, type CardParticipant, type OpposedInput, type CheckInput,
+} from "./contract.js";
 
 interface Skill {
   value: number;
@@ -10,7 +12,12 @@ interface Skill {
   bonusDice?: number;
   properties?: { push?: boolean; fighting?: boolean; firearm?: boolean; ranged?: boolean };
 }
+interface User {
+  isGM: boolean;
+  active: boolean;
+}
 interface Investigator extends SheetActor {
+  canUserModify(user: User, action: "update"): boolean;
   setHp(value: number): Promise<number>;
   hasPlayerOwner: boolean;
   skillCheck(id: string, fast: boolean, options: { difficulty: number; poolModifier: number }): Promise<void>;
@@ -51,6 +58,12 @@ interface Load {
   actorRolls?: Record<string, { dicePool?: { difficulty?: number } }>;
   attackerUuid?: string;
   targetUuid?: string;
+  attackerMessageId?: string;
+  targetMessageId?: string;
+  participant?: number;
+  checkRevealed?: boolean;
+  isNoResponse?: boolean;
+  responded?: boolean;
   isCombat?: boolean;
   isForced?: boolean;
   dicePool?: { difficulty: number; rolledDice: { rolled: boolean }[] };
@@ -73,7 +86,7 @@ declare const CONFIG: {
 declare const game: {
   settings: { get(scope: string, key: string): unknown };
   user: { id: string };
-  users: { get(id: string): { isGM: boolean } | undefined };
+  users: { contents: User[]; get(id: string): User | undefined };
   CoC7: { messageResults(m: Message): Promise<NativeResult[]> };
   messages: { contents: Message[]; get(id: string): Message | undefined };
 };
@@ -139,7 +152,8 @@ function recentCards(uuid: string) {
       if (!s || !supported.includes(s.as)) return [];
       if (s.actorUuid !== uuid && s.attackerUuid !== uuid && s.targetUuid !== uuid && !s.actorRolls?.[actorKey(uuid)])
         return [];
-      return [{ messageUuid: m.uuid, kind: s.as, private: m.blind || m.whisper.length > 0 }];
+      const concealed = s.as === "CoC7ChatCombatMelee" && s.checkRevealed !== true;
+      return [{ messageUuid: m.uuid, kind: s.as, private: concealed || m.blind || m.whisper.length > 0 }];
     })
     .slice(0, 5);
 }
@@ -204,6 +218,36 @@ function sanityState(s: Load) {
     next,
   };
 }
+function meleeState(m: Message, s: Load) {
+  const defender = s.participant === 1;
+  if (
+    (!defender && s.participant !== 0) ||
+    !s.actorUuid ||
+    s.actorUuid !== (defender ? s.targetUuid : s.attackerUuid) ||
+    typeof s.responded !== "boolean" ||
+    typeof s.isNoResponse !== "boolean" ||
+    (s.isNoResponse && (!defender || s.dicePool?.rolledDice?.some((d) => d.rolled)))
+  )
+    throw Error("Review the melee participants in Foundry.");
+  const id = defender ? s.attackerMessageId : s.targetMessageId;
+  const other = id ? game.messages.get(id) : undefined;
+  const pair = other && load(other);
+  const linked =
+    pair &&
+    pair.as === s.as &&
+    pair.participant === (defender ? 0 : 1) &&
+    pair.actorUuid === (defender ? s.attackerUuid : s.targetUuid) &&
+    pair.attackerUuid === s.attackerUuid &&
+    pair.targetUuid === s.targetUuid &&
+    (defender ? pair.targetMessageId : pair.attackerMessageId) === m.id;
+  return {
+    role: defender ? "defender" : "attacker",
+    checkRevealed: s.checkRevealed === true,
+    counterpartUuid: linked && other ? other.uuid : null,
+    noResponse: defender && s.isNoResponse,
+    responded: s.responded,
+  };
+}
 export async function inspect(messageUuid: string) {
   const m = game.messages.get(messageUuid.split(".")[1]);
   if (!m || m.uuid !== messageUuid) throw Error("Select an existing native check message.");
@@ -217,7 +261,10 @@ export async function inspect(messageUuid: string) {
   const rolled = state.as === "CoC7Check" ? state.dicePool?.rolledDice?.filter((d) => d.rolled) : undefined;
   const pushed = !!rolled && rolled.length > 1;
   if (pushed) source = m.clone({ "flags.CoC7.load.dicePool.rolledDice": rolled.slice(-1) }, { keepId: true });
-  const results = await game.CoC7.messageResults(source);
+  // No Response is a native choice with no percentile result. Keep the
+  // defender identifiable even before the owner confirms that choice.
+  const isMelee = state.as === "CoC7ChatCombatMelee";
+  const results = isMelee && state.isNoResponse ? [] : await game.CoC7.messageResults(source);
   if (
     sanity &&
     (results.length !== 1 || results[0].actorUuid !== state.actorUuid || !!results[0].isRolled !== state.sanRolled)
@@ -225,7 +272,8 @@ export async function inspect(messageUuid: string) {
     throw Error("Sanity result unconfirmed. Review the native card.");
   if (m !== game.messages.get(m.id) || JSON.stringify(load(m)) !== snapshot)
     throw Error("Card changed. Inspect it again.");
-  const participants = results.map((r) => ({
+  const melee = isMelee ? meleeState(m, state) : undefined;
+  const participants: CardParticipant[] = results.map((r) => ({
     actorUuid: r.actorUuid,
     key: r.key ?? null,
     threshold: r.threshold ?? null,
@@ -238,12 +286,26 @@ export async function inspect(messageUuid: string) {
           0) - 1
       ] ?? "native",
     rolled: r.isRolled,
-    total: r.isRolled ? r.total : null,
+    total: r.isRolled ? (r.total ?? null) : null,
     grade: grade(r),
     passed: r.isRolled && !state.isForced ? r.isSuccess : null,
     pushed: pushed || !!r.isPushed,
     luckSpent: r.luckSpent ?? 0,
   }));
+  if (melee?.noResponse && state.actorUuid)
+    participants.push({
+      actorUuid: state.actorUuid,
+      key: null,
+      threshold: null,
+      modifier: 0,
+      difficulty: "native",
+      rolled: false,
+      total: null,
+      grade: null,
+      passed: null,
+      pushed: false,
+      luckSpent: 0,
+    });
   const revision = JSON.stringify([
     m._stats?.modifiedTime,
     state.isStandby,
@@ -252,17 +314,21 @@ export async function inspect(messageUuid: string) {
     sanity,
     m.whisper,
     m.blind,
+    ...(melee ? [melee] : []),
   ]);
   return {
     messageUuid,
     kind: state.as,
+    melee,
     sanity,
     firstAidReserved: !!m.flags.concordium?.firstAidReserved,
     revision,
     whisper: m.whisper,
     blind: !!m.blind,
     combat: !!state.isCombat || state.as === "CoC7ChatCombatMelee",
-    pending: !!(sanity && sanity.next !== "complete") || !!state.isStandby || participants.some((p) => !p.rolled),
+    pending: melee?.noResponse
+      ? !melee.responded
+      : !!(sanity && sanity.next !== "complete") || !!state.isStandby || participants.some((p) => !p.rolled),
     participants,
   };
 }
@@ -318,6 +384,9 @@ function opposedProblem(input: OpposedInput) {
     const { actor, item } = subject(side);
     if (!/^Actor\.\w+$/.test(actor.uuid) || !item || skill(item).bonusDice)
       return "Use native controls for synthetic actors or modifiers.";
+    // CoC7's native start rolls for every side with no active non-GM editor.
+    if (actor.hasPlayerOwner && !game.users.contents.some((u) => u.active && !u.isGM && actor.canUserModify(u, "update")))
+      return "Wait for a player owner of each player-owned participant to be online before starting the contest.";
   }
   const actors = [subject(input.first).actor.uuid, subject(input.second).actor.uuid];
   if (actors[0] === actors[1]) return "Choose two different actors.";

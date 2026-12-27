@@ -11,6 +11,53 @@ import { installed as browser } from "../dist/module/installed.js";
 import { control, startNative } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
 import { context } from "./helpers/adapter.mjs";
+import { adapter as coc7, inspect as inspectCard } from "../dist/systems/CoC7/adapter.js";
+
+test("CoC7 keeps concealed attacks private and waits for confirmation of No Response", async (t) => {
+  const prior = globalThis.game;
+  t.after(() => { globalThis.game = prior; });
+  const pair = { as: "CoC7ChatCombatMelee", attackerUuid: "Actor.A", targetUuid: "Actor.B", responded: false };
+  const card = (id, fields) => ({
+    id, uuid: "ChatMessage." + id, whisper: [], blind: false,
+    flags: { CoC7: { load: { ...pair, ...fields } } },
+  });
+  const attack = card("attack", {
+    actorUuid: "Actor.A", participant: 0, targetMessageId: "defense", checkRevealed: false, isNoResponse: false,
+  });
+  const defense = card("defense", {
+    actorUuid: "Actor.B", participant: 1, attackerMessageId: "attack", checkRevealed: true, isNoResponse: true,
+  });
+  const contents = [attack, defense];
+  globalThis.game = {
+    messages: { contents, get: id => contents.find(m => m.id === id) },
+    CoC7: { messageResults(m) {
+      assert.equal(m, attack);
+      return [{ actorUuid: "Actor.A", isRolled: true, total: 24, isSuccess: true, isHardSuccess: true }];
+    } },
+  };
+  const references = () => coc7.actor("CoC7", { uuid: "Actor.B", system: { attribs: {} } }).recentCards;
+  const hidden = await inspectCard(attack.uuid);
+  assert.equal(hidden.melee.checkRevealed, false);
+  assert.equal(hidden.melee.counterpartUuid, defense.uuid);
+  assert.equal(references().find(r => r.messageUuid === attack.uuid).private, true);
+  const choice = await inspectCard(defense.uuid);
+  assert.equal(choice.pending, true);
+  assert.equal(choice.melee.counterpartUuid, attack.uuid);
+  defense.flags.CoC7.load.responded = true;
+  const confirmed = await inspectCard(defense.uuid);
+  assert.notEqual(confirmed.revision, choice.revision);
+  assert.equal(confirmed.pending, false);
+  assert.equal(confirmed.melee.noResponse, true);
+  assert.equal(confirmed.participants[0].rolled, false);
+  assert.equal(confirmed.participants[0].passed, null);
+  attack.flags.CoC7.load.checkRevealed = true;
+  assert.notEqual((await inspectCard(attack.uuid)).revision, hidden.revision);
+  assert.equal(references().find(r => r.messageUuid === attack.uuid).private, false);
+  attack.flags.CoC7.load.targetMessageId = "different";
+  assert.equal((await inspectCard(defense.uuid)).melee.counterpartUuid, null);
+  defense.flags.CoC7.load.dicePool = { rolledDice: [{ rolled: true }] };
+  await assert.rejects(inspectCard(defense.uuid), /Review the melee participants/);
+});
 
 test("exact version probes, partial support, hook cleanup and core fallback", async () => {
   const dnd = browser.find(a => a.contract.id === "dnd5e");

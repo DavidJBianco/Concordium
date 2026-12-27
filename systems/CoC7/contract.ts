@@ -37,6 +37,15 @@ const results = z.object({
   kind: z.enum(["CoC7Check", "CoC7ChatOpposedMessage", "CoC7ChatCombatMelee", "CoC7SanCheckCard"]),
   revision: z.string(),
   firstAidReserved: z.boolean().optional(),
+  melee: z
+    .object({
+      role: z.enum(["attacker", "defender"]),
+      checkRevealed: z.boolean(),
+      counterpartUuid: messageUuid.nullable(),
+      noResponse: z.boolean(),
+      responded: z.boolean(),
+    })
+    .optional(),
   sanity: z
     .object({
       reason: z.string().nullable(),
@@ -76,6 +85,7 @@ const results = z.object({
     )
     .min(1),
 });
+export type CardParticipant = z.infer<typeof results>["participants"][number];
 function progress(result: Data): Progress {
   if (!result.pending) return { status: "complete", completedSteps: ["roll"], remainingSteps: [] };
   const instruction = "Wait for the player to use this native card, then inspect_coc7_card. Do not roll again.";
@@ -117,7 +127,7 @@ export const contract = {
       requiresAny: ["percentile_cards"],
       audience: "Keeper only via MCP",
       description:
-        "Read the latest ordinary, opposed, melee or Sanity card. Compare participants and card revision after native Luck or push. Resolve Sanity decisions in native controls.",
+        "Read a native card. Keep unrevealed melee checks private even in public chat. Compare revisions after Luck or a push. Resolve Sanity decisions in native controls.",
     },
     {
       id: "CoC7.check_coc7_skill",
@@ -146,7 +156,8 @@ export const contract = {
       description:
         "Post one public opposed card for two distinct owned noncombat skills at regular difficulty. Participants roll in Foundry. Inspect the same card before adjudication.",
       progress(result: Data): Progress {
-        const instruction = "Resolve each side in Foundry, then inspect this card and have the Keeper adjudicate.";
+        const instruction =
+          "Recheck player presence before starting in Foundry. The native start rolls for absent owners. Resolve each side, then inspect this card for Keeper adjudication.";
         return {
           status: "pending",
           completedSteps: ["card"],

@@ -30,7 +30,8 @@ Hosted and local checks passed for the earlier five-file candidate. The revised 
 
 Concordium bundles D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl. See [compatibility](system-adapters/compatibility.md) for supported operations and [acceptance scenarios](../agents/system-adapters/scenarios.md) for regression coverage. The switching test uses Alien for core-only fallback. Native Foundry still handles shared Carl advancement.
 
-- [ ] Review how well each adapter supports common GM tasks. D&D 5e checks covered two player owners, private rolls, retargeting and linked damage. Assess CoC7 next, then Dungeon Crawler Carl. Verify fixes through MCP and the affected player views.
+- [ ] Review how well each adapter supports common GM tasks. D&D 5e checks covered two player owners, private rolls, retargeting and linked damage. CoC7 checks covered four owners, opposed checks, melee reactions, private Sanity and resuming play. Review Dungeon Crawler Carl next.
+- [ ] Extend CoC7 melee coverage through native damage and injury. MCP and player checks verified concealed attacks and confirmed No Response on 8.18 and 9.2. The Keeper still needs to check player presence when starting a posted contest in Foundry.
 - [ ] Verify that desktop clients refresh tools and guides after world changes. Test stale requests even if the client keeps old tool names.
 - [ ] Before broadening CoC7 compatibility claims, verify Pulp settings and additional Foundry builds.
 - [ ] On the GM’s cue, review [Watchtower](../showcases/watchtower/brief.md) recording audio, single-window legibility, timing and any unplayed attack, healing or reaction branches. Check the revised [Keeper rehearsal](../showcases/last-broadcast/brief.md) pacing separately. Evaluate reusable adventure packages and guided runs separately from adapter behavior.
