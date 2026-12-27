@@ -1,8 +1,8 @@
 # Concordium releases
 
-The first public prerelease target is **0.8.0-alpha.1**, followed by a stable **0.8.0** for D&D 5e on Foundry v14, with a macOS companion for Apple Silicon. A GM should be able to install the app from a DMG and the module from a manifest URL without a development checkout.
+[Concordium 0.8.0-alpha.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1) is the first public prerelease. The stable target is **0.8.0** for D&D 5e on Foundry v14, with a macOS companion for Apple Silicon. A GM should be able to install the app from a DMG and the module from a manifest URL without a development checkout.
 
-**Status.** The [source checks](../.github/workflows/source.yml) run on pushes and PRs. Release operations use separate workflows. Publication requires a successful manual qualification run and the repository owner’s approval of the exact archive. [PR #2](https://github.com/DavidJBianco/Concordium/pull/2) installs the workflow definitions on the default branch without publishing a release. See the [roadmap](roadmap.md#release-preparation) for remaining qualification work.
+**Status.** The [source checks](../.github/workflows/source.yml) run on pushes and PRs. Release operations use separate workflows. Publication requires a successful manual qualification run and the repository owner’s approval of the exact archive. [PR #2](https://github.com/DavidJBianco/Concordium/pull/2) installed the workflow definitions on the default branch without publishing a release. See the [roadmap](roadmap.md#release-preparation) for remaining qualification work.
 
 ## Branches and approval
 
@@ -80,7 +80,7 @@ Concordium’s source is public under the [MIT license](../LICENSE). Promotion t
 
 ## Prepare a release candidate
 
-1. Choose the next stage and review the version on the candidate branch. Keep the checkout and lockfile in sync. Use the current version for the first alpha. A new stable version requires its own build even if the last RC passed.
+1. Choose the next stage and review the version on the candidate branch. Keep the checkout and lockfile in sync. A new stable version requires its own build even if the last RC passed.
 2. Run source CI, including privacy checks, dependency audit, compilation, source tests, development ZIP and companion checks. A red run blocks packaging.
 3. Build the distribution files once on a fresh Apple Silicon runner. Retain only the DMG, module ZIP, matching standalone manifest and checksums as a seven-day GitHub Actions artifact. Bind the file set to the exact commit and checksum digest.
 4. On a separate fresh Mac runner, verify the downloads and run the installer from a disposable profile. Exercise an upgrade when an earlier release exists. On the trusted Mac, qualify the same files against local licensed Foundry. Never connect a persistent local runner to public pull requests. Review the files, notices and results before approving the archive.
@@ -90,7 +90,7 @@ Concordium’s source is public under the [MIT license](../LICENSE). Promotion t
 
 The [manual workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch) become available from Actions after bootstrap. The only elevated publication job runs after the read-only checks. Keep `actions/checkout`, `actions/setup-node` and `actions/upload-artifact` on approved full commit pins.
 
-1. **Prepare release** runs from `main`. Skip this step for the already versioned first alpha. Select the [source and stage](../.github/workflows/prepare.yml). From `dev`, choose `alpha` to increment, `beta` to open the release line, or `major`, `minor` or `patch` to begin the next base at alpha 1. From `release/X.Y.Z`, choose `beta`, `rc` or `stable`. Choose `hotfix` from stable `main` for an urgent patch. Stable and hotfix preparations open a draft PR. Review the resulting commit before qualification.
+1. **Prepare release** runs from `main`. Select the [source and stage](../.github/workflows/prepare.yml). From `dev`, choose `alpha` to increment, `beta` to open the release line, or `major`, `minor` or `patch` to begin the next base at alpha 1. From `release/X.Y.Z`, choose `beta`, `rc` or `stable`. Choose `hotfix` from stable `main` for an urgent patch. Stable and hotfix preparations open a draft PR. Review the resulting commit before qualification.
 2. **Qualify release** runs on the candidate branch. Select the exact branch in Actions. The [workflow](../.github/workflows/qualify.yml) runs the shared source suite and dependency audit before packaging. The installer job downloads the same archive to a fresh runner. Use **Re-run all jobs** for a fresh attempt. Review the four files in the artifact and record the run ID. An explicit `[rehearse release]` marker in a push commit on `dev` exercises the hosted jobs without qualifying for publication.
 3. **Local qualification** runs in a clean, reviewed checkout of that exact commit. Follow the [Foundry harness setup](system-adapters/compatibility.md) and authenticate GitHub CLI as the repository owner. Use a trusted Mac with Node 24, Xcode tools and the licensed local test installation. Run the commands below with the numeric run ID. Without `--approve`, no status is posted. Review the remaining [manual checks](#verification) before repeating with approval.
 4. **Review the [GitHub release draft](#release-notes)** separately. Save the reviewed text before dispatching publication or merging a stable or hotfix PR.

@@ -35,7 +35,7 @@ Concordium includes adapters for the following game systems.
 
 ## Quickstart
 
-> **Release status** — We’re preparing `0.8.0-alpha.1`. The download steps below apply once it’s published. Until then, you can [run from a checkout](docs/desktop-checks.md#run-from-a-checkout).
+> **Release status** — [Concordium 0.8.0-alpha.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1) is available for testing. Start with a backed-up test world.
 
 You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 

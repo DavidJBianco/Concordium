@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — requalify Alpha 1 on the updated `dev` branch and review its GitHub draft.** The manual walkthrough is complete with the deferrals below. Work on `dev`. PR #2 installed the workflows on `main` without publishing a release. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — review Alpha 1 feedback and verify hosted release preparation at the next version bump.** Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
@@ -12,17 +12,8 @@ The [security policy](../SECURITY.md) covers GitHub-only reporting, response tar
 
 ## Release preparation
 
-The first public prerelease target is **0.8.0-alpha.1**. The [build](releases.md#versions-and-builds) derives build 101 and Foundry version `0.8.0.101` from that version. Local checks passed for Foundry version ordering, companion metadata, DMG installation, replacement and upgrade from development build 4 with a simulated GM tab. The [About check](../tests/live/about.mjs) verified the GM dialog and player restrictions in a disposable Foundry world.
+[Concordium 0.8.0-alpha.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1) is the first public prerelease. The [publication workflow](https://github.com/DavidJBianco/Concordium/actions/runs/52031332165) passed. All four anonymous downloads matched the approved files. The stable update path and upgrades from a public release remain untested. See the [release procedure](releases.md#verification) and the deferred desktop checks below.
 
-Hosted and local checks passed for the earlier five-file candidate. The revised [release process](releases.md#release-notes) keeps notes in a GitHub draft and qualifies four downloads. Local tests cover draft changes, interrupted uploads and retries. Hosted publication remains untested. The [showcase builders](../showcases/README.md) and their assets stay outside the distribution.
-
-- [x] **Verify the packaged module.** Foundry Setup installed Alpha 1 directly and upgraded development build 4 using locally served test manifests. Build 4 needed a local update URL in its installed manifest. Both paths produced identical files from the unchanged Alpha 1 ZIP. GM and player tests passed for both installs with the packaged companion, including MCP reconnection, private Markdown, scene setup and combat.
-- [ ] **Qualify the release candidate.** Confirm the tag matches the reviewed product version and has never been published. Retain candidate artifacts for seven days in Actions. Verify fresh-runner installation and upgrade from the previous published version when available. Compare the new packages with the manually tested build and repeat affected [release checks](releases.md#verification). The Mac walkthrough used a clean companion profile on an existing account.
-- [ ] **Review release contents.** Check each package’s third-party notices against [Credits](../CREDITS.md) and verify that test and showcase dependencies stay outside the release. Review [artwork](desktop-checks.md#artwork-and-release-review) and prepare GM installation and upgrade instructions. Verify the DMG, module ZIP and installation manifest all identify the same build.
-- [ ] **Review before promotion.** Check the candidate diff and CI evidence with the GM. Finish the candidate checks above and obtain explicit approval before merging into `main`.
-- [x] **Verify the initial merge.** The tree on `main` matches the reviewed `dev` commit. GitHub marked the Hono alert fixed. The publication gate skipped release creation and no tags were created.
-- [x] **Configure release preparation.** Verified the `main` environment restriction, read-only defaults and Actions PR permission. Preparation uses the built-in token. A local Git rehearsal verified the commit passed to read-only CI even when draft creation failed.
-- [ ] **Review the first prerelease.** Follow the [release workflows](releases.md#run-the-workflows). Confirm the reviewed commit is still the head of `dev` and its artifact is unexpired. Record local qualification only after manual review. Review the GitHub draft separately and obtain explicit approval before publication.
 - [ ] **Verify hosted preparation** and its `prepared-source` check on the next version bump. Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
