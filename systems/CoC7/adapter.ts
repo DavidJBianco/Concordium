@@ -1,17 +1,31 @@
+import { obstacleState } from "./obstacle.js";
+import { inspectPreflight, supportsPreflight } from "./preflight.js";
+import { constitutionSource } from "./constitution.js";
+import { inspectChase } from "./chase.js";
+import { combatState, rangedTarget, shotDifficulty } from "./combat.js";
 import type { Adapter } from "../../module/adapters.js";
 import { actorFor, exclusive } from "../../module/session.js";
 import type { SheetActor, SheetItem } from "../../module/sheet.js";
 import {
-  contract, difficulties, type AidInput, type CardParticipant, type OpposedInput, type CheckInput,
+  contract,
+  difficulties,
+  pulpSettings,
+  type AidInput,
+  type AttributeInput,
+  type CardParticipant,
+  type OpposedInput,
+  type CheckInput,
 } from "./contract.js";
 
 interface Skill {
   value: number;
   isSpecificSkill?(key: string): boolean;
   isDodge?: boolean;
+  flags?: { developement?: boolean };
   bonusDice?: number;
   properties?: { push?: boolean; fighting?: boolean; firearm?: boolean; ranged?: boolean };
 }
+type RollRequest = CheckInput | AttributeInput;
 interface User {
   isGM: boolean;
   active: boolean;
@@ -20,11 +34,13 @@ interface Investigator extends SheetActor {
   canUserModify(user: User, action: "update"): boolean;
   setHp(value: number): Promise<number>;
   hasPlayerOwner: boolean;
+  characteristicCheck: Investigator["skillCheck"];
+  attributeCheck: Investigator["skillCheck"];
   skillCheck(id: string, fast: boolean, options: { difficulty: number; poolModifier: number }): Promise<void>;
 }
 interface NativeResult {
   actorUuid: string;
-  key?: string;
+  key?: string | false;
   threshold?: number;
   total?: number;
   poolModifier: number;
@@ -44,6 +60,21 @@ interface Load {
   sanReason?: string;
   sanRolled?: boolean;
   skipSanRoll?: boolean;
+  temporaryInsane?: boolean;
+  indefinitelyInsane?: boolean;
+  permanentlyInsane?: boolean;
+  alreadyInsane?: boolean;
+  memoryRepressed?: boolean;
+  immuneAlreadyInBout?: boolean;
+  immuneToCreature?: boolean;
+  hasInsanity?: boolean;
+  boutOfMadnessResolved?: boolean;
+  boutOfMadnessOver?: boolean;
+  boutDuration?: number;
+  boutRealTime?: boolean;
+  boutSummary?: boolean;
+  cthulhuMythosAwarded?: boolean;
+  mythosGained?: number;
   cardOpen?: boolean;
   sanLossRolled?: boolean;
   sanLossApplied?: boolean;
@@ -55,7 +86,17 @@ interface Load {
   actorUuid?: string;
   key?: string;
   isStandby?: boolean;
-  actorRolls?: Record<string, { dicePool?: { difficulty?: number } }>;
+  combinedType?: string;
+  actorRolls?: Record<
+    string,
+    {
+      dicePool?: { difficulty?: number; rolledDice?: { rolled: boolean }[] };
+      type?: string;
+      key?: string;
+      tags?: string[];
+      rolls?: { key: string; difficulty: number; threshold: number }[];
+    }
+  >;
   attackerUuid?: string;
   targetUuid?: string;
   attackerMessageId?: string;
@@ -80,10 +121,13 @@ interface Message {
   clone(changes: object, options: { keepId: true }): Message;
 }
 declare const CONFIG: {
+  Item?: { dataModels?: { chase?: { prototype?: { allParticipants?: unknown } } } };
   CoC7Link?: { documentClass: { _onLinkActorClick(actor: Investigator, options: object): Promise<void> } };
   Actor: { documentClass: { prototype: Investigator } };
 };
 declare const game: {
+  items?: { get?: unknown };
+  i18n?: { localize(key: string): string };
   settings: { get(scope: string, key: string): unknown };
   user: { id: string };
   users: { contents: User[]; get(id: string): User | undefined };
@@ -106,13 +150,40 @@ function skillProblem(input: OpposedInput["first"]) {
   if (isDodge || properties?.fighting || properties?.firearm || properties?.ranged)
     return "Use native combat for that skill.";
 }
-function eligibility(input: CheckInput) {
-  const problem = skillProblem(input);
-  if (problem) return problem;
-  const { actor, item } = subject(input);
-  if (!item) return "Select the skill again.";
-  const { bonusDice } = skill(item);
-  if (bonusDice && input.poolModifier) return "Resolve overlapping modifiers on the native sheet.";
+function rollSource(input: RollRequest) {
+  if ("skillUuid" in input) {
+    const { actor, item } = subject(input);
+    return {
+      actor,
+      key: input.skillUuid,
+      type: "skill",
+      method: actor.skillCheck,
+      bonus: item && skill(item).bonusDice,
+    };
+  }
+  const actor = actorFor(input.subjectUuid) as unknown as Investigator;
+  const key = input.attribute;
+  const luck = key === "lck";
+  return {
+    actor,
+    key,
+    type: luck ? "attribute" : "characteristic",
+    method: luck ? actor.attributeCheck : actor.characteristicCheck,
+    bonus: 0,
+  };
+}
+function eligibility(input: RollRequest) {
+  const { actor, key, method, bonus } = rollSource(input);
+  if ("skillUuid" in input) {
+    const problem = skillProblem(input);
+    if (problem) return problem;
+    if (bonus && input.poolModifier) return "Resolve overlapping modifiers on the native sheet.";
+  } else {
+    type Fields = Record<string, { value?: number }>;
+    const data = actor.system as { attribs?: Fields; characteristics?: Fields };
+    const score = (key === "lck" ? data.attribs : data.characteristics)?.[key]?.value;
+    if (score !== input.expectedValue) return "Score missing or changed. Inspect the actor again.";
+  }
   if (game.settings.get("core", "messageMode") !== input.audience)
     return "Set the Keeper chat mode to the requested audience first.";
   const prompt = actor.hasPlayerOwner && setting("stanbyGMRolls") === true;
@@ -122,11 +193,11 @@ function eligibility(input: CheckInput) {
   if (
     game.messages.contents.some((m) => {
       const s = load(m);
-      return s?.as === "CoC7Check" && s.isStandby && s.actorUuid === actor.uuid && s.key === item.uuid;
+      return s?.as === "CoC7Check" && s.isStandby && s.actorUuid === actor.uuid && s.key === key;
     })
   )
-    return "A prompt for this skill is already pending. Inspect the original card.";
-  if (typeof actor.skillCheck !== "function") return "Native skill check unavailable.";
+    return "A prompt for this check is already pending. Inspect the original card.";
+  if (typeof method !== "function") return "Native check unavailable.";
 }
 function grade(r: NativeResult) {
   if (!r.isRolled) return null;
@@ -139,18 +210,35 @@ function grade(r: NativeResult) {
   return null;
 }
 const load = (m: Message) => m.flags.CoC7?.load;
-const supported = ["CoC7Check", "CoC7ChatOpposedMessage", "CoC7ChatCombatMelee", "CoC7SanCheckCard"];
+const supported = [
+  "CoC7Check",
+  "CoC7ConCheck",
+  "CoC7ChatCombinedMessage",
+  "CoC7ChatOpposedMessage",
+  "CoC7ChatCombatMelee",
+  "CoC7ChatCombatRanged",
+  "CoC7ChatDamage",
+  "CoC7ChatChaseObstacle",
+  "CoC7SanCheckCard",
+];
 const actorKey = (uuid: string) => uuid.replaceAll(".", "/");
 // Keeper discovery for native cards initiated outside MCP. Only return references,
 // never auto-select the newest card for a follow-up decision.
-function recentCards(uuid: string) {
+function recentCards(uuid: string, subjectUuid: string) {
   return game.messages.contents
     .slice(-100)
     .reverse()
     .flatMap((m) => {
       const s = load(m);
       if (!s || !supported.includes(s.as)) return [];
-      if (s.actorUuid !== uuid && s.attackerUuid !== uuid && s.targetUuid !== uuid && !s.actorRolls?.[actorKey(uuid)])
+      if (
+        s.actorUuid !== uuid &&
+        !(s.as === "CoC7ChatChaseObstacle" && s.actorUuid === subjectUuid) &&
+        s.attackerUuid !== uuid &&
+        s.targetUuid !== uuid &&
+        !s.actorRolls?.[actorKey(uuid)] &&
+        !rangedTarget(s, uuid)
+      )
         return [];
       const concealed = s.as === "CoC7ChatCombatMelee" && s.checkRevealed !== true;
       return [{ messageUuid: m.uuid, kind: s.as, private: concealed || m.blind || m.whisper.length > 0 }];
@@ -197,25 +285,42 @@ function sanitySource(m: Message, s: Load) {
 function sanityState(s: Load) {
   const intelligenceRequired =
     !!s.cardOpen && !!s.sanLossApplied && (s.sanLossFinal ?? 0) >= 5 && s.intRolled === false;
-  const next = !s.sanRolled
-    ? "roll"
-    : !s.cardOpen
-      ? "complete"
-      : !s.involuntaryActionPerformed
-        ? "involuntary_action"
-        : !s.sanLossRolled
-          ? "roll_loss"
-          : !s.sanLossApplied
-            ? "apply_loss"
-            : intelligenceRequired
-              ? "intelligence"
-              : "keeper_review";
+  // Closing the loss step can leave a separate decision about a Mythos award.
+  const permanent = !!s.permanentlyInsane;
+  const reviewMythos = !!s.hasInsanity && s.cthulhuMythosAwarded === false;
+  const nextStep = () => {
+    if (permanent) return reviewMythos ? "keeper_review" : "complete";
+    if (!s.sanRolled && !s.skipSanRoll) return "roll";
+    if (!s.involuntaryActionPerformed && (s.cardOpen || s.immuneToCreature)) return "involuntary_action";
+    if (!s.cardOpen) return reviewMythos ? "keeper_review" : "complete";
+    if (!s.sanLossRolled) return "roll_loss";
+    if (!s.sanLossApplied) return "apply_loss";
+    return intelligenceRequired ? "intelligence" : "keeper_review";
+  };
   return {
+    fixedLoss: !!s.skipSanRoll,
+    temporary: !!s.temporaryInsane,
+    indefinite: !!s.indefinitelyInsane,
+    permanent,
+    previouslyInsane: !!s.alreadyInsane,
+    repressed: !!s.memoryRepressed,
+    immuneInBout: !!s.immuneAlreadyInBout,
+    exposureLimitReached: !!s.immuneToCreature,
+    reviewMythos,
+    mythosGained: s.mythosGained ?? null,
+    bout:
+      s.hasInsanity && !permanent
+        ? {
+            mode: s.boutRealTime ? "real_time" : s.boutSummary ? "summary" : null,
+            duration: s.boutOfMadnessResolved ? (s.boutDuration ?? null) : null,
+            over: !!s.boutOfMadnessOver,
+          }
+        : null,
     reason: s.sanReason || null,
     loss: s.sanLossRolled || s.sanLossApplied ? (s.sanLossFinal ?? null) : null,
     applied: !!s.sanLossApplied,
     intelligenceRequired,
-    next,
+    next: nextStep(),
   };
 }
 function meleeState(m: Message, s: Load) {
@@ -248,39 +353,113 @@ function meleeState(m: Message, s: Load) {
     responded: s.responded,
   };
 }
-export async function inspect(messageUuid: string) {
+// Native opposed results use the skill UUID as the key, or false when
+// comparing characteristics. Recover only the original participant's field.
+function resultKey(state: Load, row: NativeResult) {
+  if (row.key !== false) return row.key ?? null;
+  const pool = state.as === "CoC7ChatOpposedMessage" && state.actorRolls?.[actorKey(row.actorUuid)];
+  if (pool && pool.key) {
+    if (pool.type === "characteristic" && /^(str|con|siz|dex|app|int|pow|edu)$/.test(pool.key)) return pool.key;
+    if (pool.type === "attribute" && ["lck", "san"].includes(pool.key)) return pool.key;
+  }
+  throw Error("Review the opposed participant and field in Foundry.");
+}
+// Match the labels CoC7 creates in the current language. Avoid parsing
+// unrelated skill names as dice when a translation is unavailable.
+function advertisedModifiers(labels: string[]) {
+  const counts: number[] = [];
+  for (const [kind, sign] of [
+    ["Bonus", 1],
+    ["Penalty", -1],
+  ] as const) {
+    const term = game.i18n?.localize("CoC7.DiceModifier" + kind);
+    for (const label of labels) {
+      const match = /^(\d+) (.+)$/.exec(label);
+      if (match && (match[2] === term || match[2] === kind.toLowerCase())) counts.push(sign * Number(match[1]));
+    }
+  }
+  return counts;
+}
+function temporaryCondition(uuid: string) {
+  try {
+    const data = actorFor(uuid).system as { conditions?: { tempoInsane?: { value?: boolean } } };
+    return data.conditions?.tempoInsane?.value;
+  } catch {
+    return undefined;
+  }
+}
+export async function inspect(messageUuid: string, priorObstacle?: unknown) {
   const m = game.messages.get(messageUuid.split(".")[1]);
   if (!m || m.uuid !== messageUuid) throw Error("Select an existing native check message.");
   const state = load(m);
   if (!state || !supported.includes(state.as)) throw Error("Unsupported card. Review the original card in Foundry.");
-  const snapshot = JSON.stringify(state);
+  const snapshot = () => JSON.stringify([load(m), m.whisper, m.blind, m.author?.id, m._stats?.modifiedTime]);
+  const before = snapshot();
+  const obstacle = await obstacleState(m, priorObstacle);
   const sanity = state.as === "CoC7SanCheckCard" ? sanityState(state) : undefined;
-  let source = sanity ? sanitySource(m, state) : m;
+  const noPercentile = sanity?.fixedLoss || (sanity?.permanent && state.sanRolled === false);
+  if (
+    noPercentile &&
+    (!state.actorUuid ||
+      typeof state.cardOpen !== "boolean" ||
+      typeof state.sanLossApplied !== "boolean" ||
+      typeof state.sanRolled !== "boolean" ||
+      state.diceSanPool?.rolledDice?.some((d) => d.rolled))
+  )
+    throw Error("Review this Sanity card in Foundry.");
+  const con = constitutionSource(m, state);
+  let source = con?.source ?? (sanity && !noPercentile ? sanitySource(m, state) : m);
   // These releases return diceGroups[0] even after a push. Ask the system to evaluate
   // only the latest rolled group on an unsaved clone. Preserve the original message.
-  const rolled = state.as === "CoC7Check" ? state.dicePool?.rolledDice?.filter((d) => d.rolled) : undefined;
+  const combinedCheck = state.as === "CoC7ChatCombinedMessage";
+  const entries = combinedCheck ? Object.entries(state.actorRolls ?? {}) : [];
+  const [ownerKey, group] = entries[0] ?? [];
+  if (combinedCheck && (entries.length !== 1 || !group?.rolls?.length))
+    throw Error("Review the combined check in Foundry.");
+  const pool = combinedCheck ? group.dicePool : state.as === "CoC7Check" ? state.dicePool : undefined;
+  const rolled = pool?.rolledDice?.filter((d) => d.rolled);
   const pushed = !!rolled && rolled.length > 1;
-  if (pushed) source = m.clone({ "flags.CoC7.load.dicePool.rolledDice": rolled.slice(-1) }, { keepId: true });
+  if (pushed) {
+    const path = combinedCheck ? "actorRolls." + ownerKey + "." : "";
+    source = m.clone({ ["flags.CoC7.load." + path + "dicePool.rolledDice"]: rolled.slice(-1) }, { keepId: true });
+  }
   // No Response is a native choice with no percentile result. Keep the
   // defender identifiable even before the owner confirms that choice.
   const isMelee = state.as === "CoC7ChatCombatMelee";
-  const results = isMelee && state.isNoResponse ? [] : await game.CoC7.messageResults(source);
+  const results =
+    obstacle || state.as === "CoC7ChatDamage" || noPercentile || (isMelee && state.isNoResponse)
+      ? []
+      : await game.CoC7.messageResults(source);
   if (
     sanity &&
+    !noPercentile &&
     (results.length !== 1 || results[0].actorUuid !== state.actorUuid || !!results[0].isRolled !== state.sanRolled)
   )
     throw Error("Sanity result unconfirmed. Review the native card.");
-  if (m !== game.messages.get(m.id) || JSON.stringify(load(m)) !== snapshot)
-    throw Error("Card changed. Inspect it again.");
+  if (m !== game.messages.get(m.id) || snapshot() !== before) throw Error("Card changed. Inspect it again.");
   const melee = isMelee ? meleeState(m, state) : undefined;
-  const participants: CardParticipant[] = results.map((r) => ({
+  if (
+    combinedCheck &&
+    (group.rolls?.length !== results.length ||
+      results.some(
+        (row, i) =>
+          actorKey(row.actorUuid) !== ownerKey ||
+          row.key !== group.rolls?.[i].key ||
+          row.threshold !== group.rolls?.[i].threshold ||
+          row.total !== results[0].total,
+      ))
+  )
+    throw Error("Combined result unconfirmed. Review the native card.");
+  const participants: CardParticipant[] = results.map((r, index) => ({
     actorUuid: r.actorUuid,
-    key: r.key ?? null,
+    key: resultKey(state, r),
     threshold: r.threshold ?? null,
     modifier: r.poolModifier ?? 0,
     difficulty:
       difficulties[
-        (state.diceSanPool?.difficulty ??
+        (shotDifficulty(state, index) ??
+          group?.rolls?.[index].difficulty ??
+          state.diceSanPool?.difficulty ??
           state.dicePool?.difficulty ??
           state.actorRolls?.[actorKey(r.actorUuid)]?.dicePool?.difficulty ??
           0) - 1
@@ -292,7 +471,7 @@ export async function inspect(messageUuid: string) {
     pushed: pushed || !!r.isPushed,
     luckSpent: r.luckSpent ?? 0,
   }));
-  if (melee?.noResponse && state.actorUuid)
+  if ((noPercentile || melee?.noResponse) && state.actorUuid)
     participants.push({
       actorUuid: state.actorUuid,
       key: null,
@@ -306,6 +485,69 @@ export async function inspect(messageUuid: string) {
       pushed: false,
       luckSpent: 0,
     });
+  const mode = state.combinedType === "all" || state.combinedType === "any" ? state.combinedType : null;
+  const combined = combinedCheck
+    ? {
+        mode,
+        passed:
+          !mode || participants.some((row) => row.passed === null)
+            ? null
+            : mode === "all"
+              ? participants.every((row) => row.passed)
+              : participants.some((row) => row.passed),
+      }
+    : undefined;
+  // Labels on native opposed links can advertise dice that are absent from
+  // the stored pool. Keep the labels separate from the actual modifiers.
+  const opposed =
+    state.as === "CoC7ChatOpposedMessage"
+      ? {
+          pools: participants.map((row) => ({
+            actorUuid: row.actorUuid,
+            labels: state.actorRolls?.[actorKey(row.actorUuid)]?.tags ?? [],
+            modifier: row.modifier,
+          })),
+          instruction:
+            "Compare every intended modifier with the recorded pool before starting. If different, pause for the Keeper.",
+        }
+      : undefined;
+  const warnings: string[] = [];
+  for (const pool of opposed?.pools ?? []) {
+    const advertised = advertisedModifiers(pool.labels);
+    if (advertised.some((n) => n !== pool.modifier)) {
+      warnings.push(
+        "Pause for the Keeper. " +
+          pool.actorUuid +
+          " has a bonus or penalty label that disagrees with the stored modifier (" +
+          pool.modifier +
+          ").",
+      );
+    }
+  }
+  if (sanity?.repressed && state.actorUuid) {
+    const active = temporaryCondition(state.actorUuid);
+    if (active !== false) {
+      warnings.push(
+        active
+          ? "Repressed memory on this card, but temporary insanity is active now. Review the timeline and sheet before another exposure."
+          : "Repressed memory on this card. Verify the current temporary insanity condition in Foundry.",
+      );
+    }
+  }
+  if (obstacle && obstacle.routeObstacle !== obstacle.snapshot.kind) {
+    warnings.push(
+      "The obstacle type on this card differs from the saved route. Check the location in Foundry before validation.",
+    );
+  }
+  if (obstacle?.comparison?.damageDisappeared) {
+    warnings.push(
+      "The proposed damage disappeared on validation. Compare the original roll, armor and HP change before resolving. Do not replay the obstacle.",
+    );
+  }
+  const constitution = con?.confirm(participants);
+  const detail = combatState(m, game.messages.contents, participants);
+  if (!obstacle && !detail.damage && !detail.ranged && !participants.length)
+    throw Error("No confirmed participant. Inspect the native card.");
   const revision = JSON.stringify([
     m._stats?.modifiedTime,
     state.isStandby,
@@ -314,38 +556,54 @@ export async function inspect(messageUuid: string) {
     sanity,
     m.whisper,
     m.blind,
+    ...(obstacle ? [obstacle.snapshot, obstacle.routeObstacle] : []),
+    ...(constitution ? [constitution] : []),
     ...(melee ? [melee] : []),
+    ...(detail.damage || detail.ranged || detail.damageMessageUuid ? [detail] : []),
+    ...(combined ? [combined] : []),
+    ...(opposed ? [opposed.pools] : []),
   ]);
   return {
     messageUuid,
     kind: state.as,
-    melee,
+    obstacle,
+    warnings: warnings.length ? warnings : undefined,
+    constitution,
+    opposed,
+    combined,
+    melee: melee && { ...melee, damageMessageUuid: detail.damageMessageUuid ?? null },
+    damage: detail.damage,
+    ranged: detail.ranged,
     sanity,
     firstAidReserved: !!m.flags.concordium?.firstAidReserved,
     revision,
-    whisper: m.whisper,
+    whisper: [...m.whisper],
     blind: !!m.blind,
-    combat: !!state.isCombat || state.as === "CoC7ChatCombatMelee",
-    pending: melee?.noResponse
-      ? !melee.responded
-      : !!(sanity && sanity.next !== "complete") || !!state.isStandby || participants.some((p) => !p.rolled),
+    combat: !!state.isCombat || !!melee || !!detail.damage || !!detail.ranged,
+    pending: obstacle
+      ? obstacle.snapshot.phase !== "closed"
+      : (detail.pending ??
+        (sanity
+          ? sanity.next !== "complete"
+          : melee?.noResponse
+            ? !melee.responded
+            : !!state.isStandby || participants.some((p) => !p.rolled))),
     participants,
   };
 }
-async function check(input: CheckInput, valid: () => boolean) {
+async function check(input: RollRequest, valid: () => boolean) {
   const reason = eligibility(input);
   if (reason || !valid()) throw Error(reason ?? "Session changed.");
-  const { actor, item } = subject(input);
-  if (!item) throw Error("The selected skill is missing.");
+  const { actor, key, type, method, bonus } = rollSource(input);
   const seen = new Set(game.messages.contents.map((m) => m.id));
   const difficulty = difficulties.indexOf(input.difficulty) + 1;
-  // CoC7 returns before its chat write. Match only this Keeper, exact skill and actor.
-  await actor.skillCheck(item.uuid, true, { difficulty, poolModifier: input.poolModifier });
+  // CoC7 returns before its chat write. Match only this Keeper, exact check and actor.
+  await method.call(actor, key, true, { difficulty, poolModifier: input.poolModifier });
   for (let i = 0; i < 90 && valid(); i++) {
     const cards = game.messages.contents.filter((m) => {
       if (seen.has(m.id) || m.author?.id !== game.user.id) return false;
       const s = load(m);
-      return s?.as === "CoC7Check" && s.type === "skill" && s.actorUuid === actor.uuid && s.key === item.uuid;
+      return s?.as === "CoC7Check" && s.type === type && s.actorUuid === actor.uuid && s.key === key;
     });
     if (cards.length > 1) break;
     if (cards.length === 1) {
@@ -356,18 +614,18 @@ async function check(input: CheckInput, valid: () => boolean) {
         m.blind ||
         (input.audience === "public" ? m.whisper.length > 0 : !privateGM) ||
         state.dicePool?.difficulty !== difficulty ||
-        (input.mode === "roll" && state.isStandby)
+        (input.mode === "prompt" ? state.isStandby !== true : state.isStandby)
       )
         break;
       const result = await inspect(m.uuid);
       const row = result.participants[0];
       if (
-        (input.mode === "roll" && result.pending) ||
+        (input.mode === "prompt" ? !result.pending || row?.rolled !== false : result.pending) ||
         result.participants.length !== 1 ||
         row.actorUuid !== actor.uuid ||
-        row.key !== item.uuid ||
+        row.key !== key ||
         row.threshold !== input.expectedValue ||
-        row.modifier !== (input.poolModifier || skill(item).bonusDice || 0)
+        row.modifier !== (input.poolModifier || bonus || 0)
       )
         break;
       return result;
@@ -385,7 +643,10 @@ function opposedProblem(input: OpposedInput) {
     if (!/^Actor\.\w+$/.test(actor.uuid) || !item || skill(item).bonusDice)
       return "Use native controls for synthetic actors or modifiers.";
     // CoC7's native start rolls for every side with no active non-GM editor.
-    if (actor.hasPlayerOwner && !game.users.contents.some((u) => u.active && !u.isGM && actor.canUserModify(u, "update")))
+    if (
+      actor.hasPlayerOwner &&
+      !game.users.contents.some((u) => u.active && !u.isGM && actor.canUserModify(u, "update"))
+    )
       return "Wait for a player owner of each player-owned participant to be online before starting the contest.";
   }
   const actors = [subject(input.first).actor.uuid, subject(input.second).actor.uuid];
@@ -480,7 +741,7 @@ async function firstAid(i: AidInput, valid: () => boolean) {
   if (problem || !valid()) throw Error(problem ?? "Session changed.");
   const m = game.messages.get(i.messageUuid.split(".")[1])!;
   const patient = patientFor(i),
-    snapshot = JSON.stringify(load(m));
+    snapshot = JSON.stringify([load(m), m.whisper, m.blind]);
   // Reserve first. On timeout leave the reservation intact to prevent duplicate treatment.
   // The marker contains no patient information even when the skill card is public.
   await m.setFlag("concordium", "firstAidReserved", true);
@@ -488,7 +749,7 @@ async function firstAid(i: AidInput, valid: () => boolean) {
     !valid() ||
     game.messages.get(m.id) !== m ||
     !m.flags.concordium?.firstAidReserved ||
-    JSON.stringify(load(m)) !== snapshot ||
+    JSON.stringify([load(m), m.whisper, m.blind]) !== snapshot ||
     patientFor(i) !== patient ||
     aidProblem(i, card)
   )
@@ -503,23 +764,46 @@ async function firstAid(i: AidInput, valid: () => boolean) {
     throw Error("Unconfirmed First Aid. Inspect the patient.");
   return { messageUuid: m.uuid, patientUuid: i.patientUuid, healerUuid: i.healerUuid, before: i.expectedHP, after };
 }
+// Provisional releases may lack settings. Preserve read-only discovery.
+function optionalSetting(key: string) {
+  try {
+    return setting(key) ?? null;
+  } catch {
+    return null;
+  }
+}
 export const adapter: Adapter = {
   contract,
-  profile: () => ({
-    era: setting("worldEra"),
-    pulp: setting("pulpRules"),
-    standby: setting("stanbyGMRolls"),
-    pushFumbles: setting("allowPushFumbles"),
-  }),
+  profile() {
+    const fields = Object.fromEntries(pulpSettings.map((key) => [key, optionalSetting(key)]));
+    return {
+      era: optionalSetting("worldEra"),
+      pulp: optionalSetting("pulpRules"),
+      pulpRulesEnabled: pulpSettings.filter((key) => fields[key] === true).sort(),
+      pulpRulesUnknown: pulpSettings.filter((key) => typeof fields[key] !== "boolean"),
+      initiativeRule: optionalSetting("initiativeRule"),
+      opposedRollTieBreaker: optionalSetting("opposedRollTieBreaker"),
+      standby: optionalSetting("stanbyGMRolls"),
+      pushFumbles: optionalSetting("allowPushFumbles"),
+    };
+  },
   probes: {
+    preflight: supportsPreflight,
+    chases: () =>
+      typeof CONFIG.Item?.dataModels?.chase?.prototype?.allParticipants === "function" &&
+      typeof game.items?.get === "function",
     opposed: () => typeof CONFIG.CoC7Link?.documentClass?._onLinkActorClick === "function",
     first_aid: () => typeof CONFIG.Actor.documentClass.prototype.setHp === "function",
     percentile_cards: () => typeof game.CoC7?.messageResults === "function",
+    attribute_checks: () =>
+      typeof CONFIG.Actor.documentClass.prototype.characteristicCheck === "function" &&
+      typeof CONFIG.Actor.documentClass.prototype.attributeCheck === "function" &&
+      typeof setting("stanbyGMRolls") === "boolean",
     skill_checks: () =>
       typeof CONFIG.Actor.documentClass.prototype.skillCheck === "function" &&
       typeof setting("stanbyGMRolls") === "boolean",
   },
-  actor(_id, actor) {
+  actor(subjectUuid, actor) {
     const data = actor.system as {
       attribs?: Record<string, { value?: number; max?: number; dailyLoss?: number; dailyLimit?: number }>;
       characteristics?: Record<string, { value?: number }>;
@@ -535,7 +819,7 @@ export const adapter: Adapter = {
       characteristics: Object.fromEntries(Object.entries(data.characteristics ?? {}).map(([k, v]) => [k, v.value])),
       conditions: Object.keys(data.conditions ?? {}).filter((k) => data.conditions?.[k]?.value),
       playerOwned: (actor as Investigator).hasPlayerOwner,
-      recentCards: recentCards(actor.uuid),
+      recentCards: recentCards(actor.uuid, subjectUuid),
     };
   },
   inventory(item) {
@@ -544,6 +828,7 @@ export const adapter: Adapter = {
     return {
       value,
       bonusDice: bonusDice ?? 0,
+      developmentMarked: skill(item).flags?.developement ?? null,
       pushable: !!properties?.push,
       combat: !!(skill(item).isDodge || properties?.fighting || properties?.firearm || properties?.ranged),
     };
@@ -559,14 +844,17 @@ export const adapter: Adapter = {
       });
     }
     const reason =
-      _op.tool === "start_coc7_opposed" ? opposedProblem(input as OpposedInput) : eligibility(input as CheckInput);
+      _op.tool === "start_coc7_opposed" ? opposedProblem(input as OpposedInput) : eligibility(input as RollRequest);
     return reason ? { status: "ineligible", reason } : { status: "eligible" };
   },
   async run(op, input, valid) {
+    if (op.tool === "inspect_coc7_preflight") return inspectPreflight(input);
+    if (op.tool === "inspect_coc7_chase") return inspectChase(String(input.itemUuid));
     if (op.tool === "start_coc7_opposed") return exclusive("CoC7.skill", () => opposed(input as OpposedInput, valid));
     if (op.tool === "apply_coc7_first_aid") return exclusive("CoC7.aid", () => firstAid(input as AidInput, valid));
-    if (op.tool === "inspect_coc7_card") return inspect(String(input.messageUuid));
-    if (op.tool === "check_coc7_skill") return exclusive("CoC7.skill", () => check(input as CheckInput, valid));
+    if (op.tool === "inspect_coc7_card") return inspect(String(input.messageUuid), input.priorObstacle);
+    if (op.tool === "check_coc7_skill" || op.tool === "check_coc7_attribute")
+      return exclusive("CoC7.skill", () => check(input as RollRequest, valid));
     throw Error("Unsupported CoC7 operation.");
   },
 };

@@ -63,9 +63,11 @@ Use the [local harness](../../tests/live/harness.mjs) with a licensed local Foun
 ```sh
 npm test
 npm run package:module
-node --test tests/live/coc7.mjs
+node --test --test-concurrency=1 tests/live/coc7*.mjs
 node --test tests/live/watchtower.mjs
 ```
+
+The live procedures check skill and characteristic requests, treatment and Sanity. The additional checks cover shared pools, optional settings, interrupted owner prompts, melee links, firearms, CON and chase obstacle recovery. The audience and spell preflight is specific to 9.2 on 14.371. On other builds use the native review steps in the [Keeper guide](../../systems/CoC7/guide.md).
 
 For preparation and handoff, follow [The Last Broadcast](../../showcases/README.md#the-last-broadcast). The builder creates a new opening for the five-client rehearsal.
 

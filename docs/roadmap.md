@@ -31,9 +31,12 @@ Hosted and local checks passed for the earlier five-file candidate. The revised 
 Concordium bundles D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl. See [compatibility](system-adapters/compatibility.md) for supported operations and [acceptance scenarios](../agents/system-adapters/scenarios.md) for regression coverage. The switching test uses Alien for core-only fallback. Native Foundry still handles shared Carl advancement.
 
 - [ ] Review how well each adapter supports common GM tasks. D&D 5e checks covered two player owners, private rolls, retargeting and linked damage. CoC7 checks covered four owners, opposed checks, melee reactions, private Sanity and resuming play. Review Dungeon Crawler Carl next.
-- [ ] Extend CoC7 melee coverage through native damage and injury. MCP and player checks verified concealed attacks and confirmed No Response on 8.18 and 9.2. The Keeper still needs to check player presence when starting a posted contest in Foundry.
+- [x] Follow CoC7 melee through damage and injury. MCP and player checks on 9.2 verified concealed attacks, reciprocal defense links, counterattacks, armor and native CON outcomes. Keep damage, stabilization and recovery under Keeper control.
+- [x] Support CoC7 characteristic and Luck checks, combined rolls, Sanity follow-up, ranged cards, skill marks and saved chase positions. See the [Keeper guide](../systems/CoC7/guide.md) for native steps and checks after interruptions.
+- [x] Compare resolved CoC7 obstacle snapshots with closed cards and current HP. Verify owner prompts, modifier warnings, damage and interruption recovery with the [live regressions](../agents/system-adapters/milestone-c.md#reproduction-and-handoff). The Keeper still verifies actual injuries and resolves conflicting evidence.
+- [x] Check public announcement risks and possible duplicate spells before native grants on CoC7 9.2 with Foundry 14.371. Keep private identities out of public narration and wait for player decisions after a failed roll.
 - [ ] Verify that desktop clients refresh tools and guides after world changes. Test stale requests even if the client keeps old tool names.
-- [ ] Before broadening CoC7 compatibility claims, verify Pulp settings and additional Foundry builds.
+- [ ] Review Pulp adjudication, additional Foundry builds and module combinations before broadening CoC7 compatibility claims. On Foundry 14.371, CoC7 8.18 and 9.2 passed checks for mixed and full Pulp detection, optional initiative and stale requests after settings changes.
 - [ ] On the GM’s cue, review [Watchtower](../showcases/watchtower/brief.md) recording audio, single-window legibility, timing and any unplayed attack, healing or reaction branches. Check the revised [Keeper rehearsal](../showcases/last-broadcast/brief.md) pacing separately. Evaluate reusable adventure packages and guided runs separately from adapter behavior.
 
 ## Product backlog

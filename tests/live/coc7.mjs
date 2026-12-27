@@ -5,7 +5,8 @@ const fixture = { id: "CoC7", directory: process.env.COC7_PATH };
 test("CoC7 native procedures", { timeout: 150000 }, (t) =>
   runWorld(t, fixture, async ({ gm, player, call, caps, client, join }) => {
     assert.equal(caps.adapter.id, "CoC7");
-    assert.ok(caps.actions.includes("check_coc7_skill"));
+    for (const name of ["check_coc7_skill", "check_coc7_attribute", "inspect_coc7_chase"])
+      assert.ok(caps.actions.includes(name), name);
     assert.ok(!caps.actions.includes("use_activity"));
     const [owner, playerName] = await player.evaluate(() => [game.user.id, game.user.name]);
     const ids = await gm.evaluate(async (owner) => {
@@ -105,7 +106,9 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
     );
     const leon = await sheet(ids.Leon.subjectUuid);
     assert.ok(!leon.inventory.some((i) => i.name === "Locksmith"));
-    assert.equal(leon.inventory.find((i) => i.uuid === ids.Leon.skillUuid).extensions.CoC7.value, 65);
+    const firstAid = leon.inventory.find((i) => i.uuid === ids.Leon.skillUuid).extensions.CoC7;
+    assert.equal(firstAid.value, 65);
+    assert.equal(firstAid.developmentMarked, false);
     for (const wrong of [
       input("Technician"),
       { ...input("Leon"), audience: "gm" },
@@ -119,7 +122,17 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
         /owned by this actor|changed|ownership|native combat|chat mode/,
       );
     }
+    const know = {
+      subjectUuid: ids.Leon.subjectUuid, attribute: "edu", expectedValue: 55,
+      difficulty: "hard", poolModifier: 0, mode: "roll", audience: "public",
+    };
+    assert.match(await call("check_coc7_attribute", { ...know, expectedValue: 50 }, true), /changed/);
     assert.deepEqual(await before(), initial);
+    await dice([3, 5]);
+    const { result: knowledge } = await call("check_coc7_attribute", know);
+    assert.equal(knowledge.participants[0].total, 35);
+    assert.equal(knowledge.participants[0].passed, false);
+    assert.deepEqual(await read(knowledge.messageUuid), knowledge);
     const { execution, result: prompt } = await check("Tomas");
     assert.equal(execution.status, "pending");
     assert.equal(execution.pendingSteps[0].sourceUuid, prompt.messageUuid);
@@ -357,6 +370,10 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
     await dice([7, 1]);
     await click(major, "roll-int-check");
     await state(major, "intRolled");
+    const aftermath = await read(major);
+    assert.ok(aftermath.sanity.repressed);
+    const temporary = (await stats("Ruth")).conditions.includes("tempoInsane");
+    assert.equal(!!aftermath.warnings?.some(w => w.includes("temporary insanity")), temporary);
     const count = await gm.evaluate(() => game.messages.size);
     await gm.reload();
     await gm.waitForFunction(

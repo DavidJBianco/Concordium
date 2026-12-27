@@ -121,7 +121,11 @@ System replies separate `delivery`, `execution.status` and `result`. A confirmed
 
 ### Call of Cthulhu 7th Edition
 
-The [CoC7 guide](../systems/CoC7/guide.md) covers the proof of concept tested on Foundry 14.371 with CoC7 9.2 and 8.18. Other stable 8.x and 9.x versions keep sheet inspection, with native check tools withheld. Check the reported era, Pulp and standby settings. The tests used the standard era with Pulp off.
+The [CoC7 guide](../systems/CoC7/guide.md) describes the development checkout tested on Foundry 14.371 with CoC7 9.2 and 8.18. The Alpha 1 download predates the characteristic, chase and preflight tools. Check `describe_capabilities` before requesting them. Other stable 8.x and 9.x versions keep sheet inspection, with native check tools withheld. Check the reported era, individual Pulp options, initiative, opposed tie rule and standby settings. Rediscover capabilities after a settings change.
+
+Before granting a reading, teaching a spell or posting opposed POW, use `inspect_coc7_preflight` if available. A hold means stop. Review any matching spells on the reader’s sheet before granting another copy. The Keeper should check recipients before using native controls. On 9.2 a tome gain or opposed POW card can be public even with GM rolls selected. Defer secret awards and share only approved excerpts.
+
+For a characteristic or Luck check, use `check_coc7_attribute` with the current value from `inspect_actor`. Choose EDU for Know and INT for Idea. The Keeper decides who should roll and the consequences. For Group Luck use the lowest current Luck among those present.
 
 > Ask Tomas’s player for a public Spot Hidden check. Wait for the player to roll, then tell me the degree of success.
 
@@ -137,11 +141,13 @@ With both skills verified, `start_coc7_opposed` posts one public card. Each play
 
 > Check whether the defender has confirmed No Response. Keep the attack roll private until it’s revealed.
 
-For native melee, Concordium can follow the link between attack and defense cards. A public message may still conceal the attack roll. A confirmed No Response resolves the defense without a roll. Check damage and HP separately.
+For native melee, Concordium can follow the link between attack and defense cards. A public message may still conceal the attack roll. A confirmed No Response resolves the defense without a roll. Follow the exact damage UUID and verify the recipient’s HP. For ranged attacks review each shot, then check ammunition and each target’s HP. Use the original CON card to distinguish staying conscious from surviving another round.
 
 > Leon’s First Aid succeeded. I confirm Ada’s burn qualifies and hasn’t been treated. Restore one hit point and verify it.
 
-For an injured patient with positive HP and no active conditions, `apply_coc7_first_aid` checks the successful card, healer, revision and current HP. It reserves the card before healing. If interrupted, inspect the card and patient before doing anything else. The reservation prevents a second application through Concordium even when the outcome is uncertain.
+For an injured patient with positive HP and no active conditions, `apply_coc7_first_aid` checks the successful card, healer, revision and current HP. It reserves the card before healing. If interrupted, inspect the card and patient before doing anything else. The reservation protects only that card. Check the injury history across healers and cards before applying First Aid.
+
+To resume a chase, find the world Chase Item and pass its UUID to `inspect_coc7_chase`. Review positions, action balances and obstacles privately. Use `inspect_coc7_card` to save the resolved obstacle snapshot before validating in Foundry. Read the same message again with that snapshot as `priorObstacle`. If proposed damage disappears, check the original roll, armor and actual HP with the Keeper. Never replay the obstacle to recover a missing result.
 
 ### Dungeon Crawler Carl
 

@@ -30,7 +30,7 @@ The module handles common tasks like editing journals and setting up scenes. For
 Concordium includes adapters for the following game systems.
 
 - D&D 5e
-- [Call of Cthulhu 7th Edition](docs/usage.md#call-of-cthulhu-7th-edition) (*Experimental*)
+- [Call of Cthulhu 7th Edition](docs/usage.md#call-of-cthulhu-7th-edition) (*Experimental*). The development checkout adds characteristic checks, combat card review and chase tracking.
 - Dungeon Crawler Carl (*Experimental*)
 
 ## Quickstart
