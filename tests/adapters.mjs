@@ -238,7 +238,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
       const uri = "concordium://skills/concordium-"+id+"/SKILL.md";
       assert.ok(tool.inputSchema.properties.skill.enum.includes(id));
       assert.ok(tool.description.includes(description));
-      assert.ok(client.getInstructions().includes(uri));
+      assert.ok(client.getInstructions().includes(`${id} — ${description}`));
       assert.ok(!client.getInstructions().includes(body));
       assert.equal((await readSkill(client,id)).content[0].text,body);
       assert.equal((await client.readResource({uri})).contents[0].text,body);

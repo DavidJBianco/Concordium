@@ -163,7 +163,7 @@ Use `preview_carl_damage` for one hit or damaging debuff. Confirm the types and 
 
 > Mira is driving the van at a current Move of 50 feet. Check the driver and roll to stop.
 
-The default vehicle checks use the published rules. Supply current Move in feet for stopping, racing and ramming. The Carl 2.0.0 sheet uses a different Speed scale and Health Bar. Track the ten vehicle slots separately. See the [vehicle procedure](../systems/dungeon-crawler-carl/guide.md#vehicles-and-pursuits) for sheet options.
+The default vehicle checks use the published rules. Supply current Move in feet for stopping, racing and ramming. The Carl 2.0.0 sheet uses a different Speed scale and Health Bar. Track the ten vehicle slots separately. See the [vehicle procedure](../systems/dungeon-crawler-carl/skills/vehicles/SKILL.md#vehicles-and-pursuits) for sheet options.
 
 > Kit earned a reward. Tell Kit privately and hold the award until I approve revealing its contents.
 
@@ -181,7 +181,9 @@ Your AI app can read six core guides and three game supplements before you conne
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
-| **Maps, Media & Handouts** | Maps, handouts, player access, scene activation and audio |
+| **Character management** | Creating actors, granting items, setting ownership and changing portraits or token art |
+| **Scene preparation** | Map imports, cloning, grids, pins and checks before players enter |
+| **Maps, Media & Handouts** | Media staging, handouts, player access, scene activation and audio |
 | **Combat & Gameplay** | Initiative, player requests, targeting, token placement and scene transitions |
 | **D&D 5e** | Character planning, verification, setup and advancement, sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
 | **Dungeon Crawler Carl** | Crawler, mob and vehicle sheets, action cards, Health Bar, achievements, loot and independent advancement |
@@ -195,6 +197,8 @@ Your AI app can use several guides together. The example above uses Setup and Co
 The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Native prompts depend on the active adapter and the particular check.
 
 In a development build, the assistant can load shared procedures on demand from built-in help. An adapter can also include [optional skills](system-adapters/create-a-skill.md) for particular GM requests. Ask “Which extra procedures are available for this world?” Your AI app can check `adapter.skills` in `describe_capabilities`. An empty list leaves the main guide available for a supported system. You can still ask for offline advice about a different game.
+
+For example, a D&D attack uses the regular guide. A character build, directed spell area, Hold Person follow-up or skill challenge can each load a separate procedure. A Keeper can ask for a chase, tome study or investigator development. A Carl GM can ask for a vehicle pursuit or a floor checkpoint. These procedures stay available through built-in help across client sessions.
 
 The server loads these files from the app bundle or its own development checkout at startup. After editing a guide or skill, rebuild both components, reload the matching module, restart the companion and reconnect your AI app. Concordium leaves any skills installed separately in the AI app untouched.
 

@@ -169,8 +169,9 @@ test("MCP instructions route to readable guides before a GM connects, without em
     const uri = "concordium://skills/" + name;
     const resource = resources.find(r => r.uri === uri);
     assert.ok(resource.description);
-    const summary = `skill="${skill}" — ${resource.description}`;
-    assert.ok(instructions.includes(`${summary} ${uri}`));
+    const summary = `${skill} — ${resource.description}`;
+    assert.ok(instructions.includes(summary));
+    assert.ok(instructions.includes(uri.replace("concordium-" + skill + "/", "concordium-<skill>/")));
     assert.ok(tool.description.includes(summary));
     const text = await readFile(systemFiles.get(skill) ?? path.join(checkout.directory, "skills", name), "utf8");
     if (skill === "review") {
@@ -193,7 +194,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
         "Do not request both", "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
         assert.ok(text.includes(term), term);
     }
-    if (skill === "delivery") assert.ok(text.includes("clone_scene") && text.includes("`recovery`"));
+    if (skill === "delivery") assert.ok(text.includes("scene-preparation") && text.includes("`recovery`"));
     if (skill === "storage") {
       for (const id of ["storage-setup", "storage-migration", "storage-provisioning"]) assert.ok(text.includes(id));
       assert.doesNotMatch(text, /storage plan|TEMPORARY_ADMIN_ID|migrate_assets/);
@@ -206,12 +207,19 @@ test("MCP instructions route to readable guides before a GM connects, without em
         assert.ok(text.includes(term), term);
     }
     if (skill === "dungeon-crawler-carl") {
-      for (const term of ["inspect_carl_card", "ramMessageUuid", "replacementUuid"]) assert.ok(text.includes(term));
+      for (const term of ["inspect_carl_card", "dungeon-crawler-carl.vehicles", "dungeon-crawler-carl.advancement", "replacementUuid"]) assert.ok(text.includes(term));
     }
     if (skill === "dnd5e.characters") assert.match(text, /review_character[\s\S]*advance_character/);
     if (skill === "dnd5e.area-templates") assert.match(text, /preview_template.*cast_template/);
     if (skill === "CoC7.chases") assert.match(text, /priorObstaclePageUuid/);
     if (skill === "CoC7.tomes-and-magic") assert.match(text, /inspect_coc7_preflight/);
+    if (skill === "dungeon-crawler-carl.vehicles") assert.match(text, /ramMessageUuid/);
+    if (skill === "dungeon-crawler-carl.advancement") assert.match(text, /advance_carl_actor/);
+    if (skill === "CoC7.development") assert.match(text, /Luck recovery/);
+    if (skill === "dnd5e.spell-follow-up") assert.match(text, /result.expected/);
+    if (skill === "scene-preparation") assert.match(text, /clone_scene[\s\S]*check_scene_readiness/);
+    if (skill === "character-management") assert.match(text, /prototypeToken.texture.src/);
+    if (skill === "storage-backups") assert.match(text, /asset_backup[\s\S]*restore_assets/);
     if (skill === "content") assert.ok(text.includes("inspect_actor"));
     assert.ok(!instructions.includes(text));
     assert.equal((await client.readResource({ uri })).contents[0].text, text);

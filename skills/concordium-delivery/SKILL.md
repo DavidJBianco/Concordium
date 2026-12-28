@@ -1,6 +1,6 @@
 ---
 name: concordium-delivery
-description: Stage media, clone scenes, import maps, place pins, share handouts, whisper clues or control audio.
+description: Stage media, show handouts, reveal scenes, whisper clues or control playlists and audio.
 ---
 
 # Maps, media and handouts
@@ -13,17 +13,9 @@ For a coordinated set of repairs or placement changes, use the `review` guide. K
 
 Match selected files to their intended library paths, scenes or documents. Follow existing conventions, offer subfolders only as needed and honor overrides. Check `asset_library` capabilities, list and stat before using `upload_campaign_asset` with an approved local path or GM file selection. Reuse verified paths when the GM agrees. A filename alone cannot establish equality. Use the returned reference. Never upload recordings, transcripts, excerpts or copies. Read `storage` for shared libraries, collisions, replacements or oversized files.
 
-For portraits, prototype art and placed token changes, use the `content` guide. For handouts, check the audience before creating any page.
+For portraits, prototype art and placed token changes, use `character-management`. For handouts, check the audience before creating any page.
 
-## Maps and pins
-
-- To duplicate an existing scene, resolve its exact UUID and use `clone_scene` with `sceneUuid` and the new `name`. Inspect the returned scene and token UUIDs. Keep the copy inactive and out of navigation. Verify inherited permissions before sharing. Tokens are already copied and existing actor links remain. Avoid placing a second set or unlinking them unless requested. Inspect scenes before retrying an uncertain clone.
-- Treat a fresh map import as a new scene. Protect the previous artwork and scene. Keep the new scene inactive and out of player navigation. Verify ownership and visibility. Wait for a request to share.
-- For `import_dungeon_alchemist_map` accept only the supported legacy zero-padding export and an accepted staged background. Inspect the supplied map data first. Summarize dimensions, grid, walls, doors and lights. Include all supported data by default. Invite category or individual exclusions and adjustments. Present revised input for approval before writing. There is no visual pre-import renderer. If visual review is needed, pause and review the export with the GM.
-- Use a new stable key for a new import. On an unknown result inspect first. Reuse the same key and unchanged inputs only to recover that request. Verify the new scene and level, then test representative doors, lighting and alignment with the GM. Warn about missing walls. Do not propose tracing walls from artwork.
-- Offer a GM-only `preview_scene_map` for a specific level. It shows the current grid where supported, including hidden tokens. Never share this preview with players. It accepts proposed positions for existing pins and tokens only. Offer alignment review for visible grids or suspected drift. No automatic grid detection or preview of transformed walls, lighting or other geometry. If an adjustment could displace elements, show its impact and permit edits and exclusions. Defer to manual review if placement cannot be verified.
-- Offer GM-only linked pins for keyed locations. Match existing `Note` documents by entry, page and location before proposing additions. Flag possible misplacements. Show the map and a keyed placement list. For new pins the list is only a proposal, without an overlay. Allow moves, exclusions and bulk approval. Check effective journal and page access first. If a private pin cannot be guaranteed, pause. Do not silently move pins or broaden access.
-- For repairs, use `preview_document_updates` and `use_update_preview` on supported fields. Re-read after applying. Changes to existing scene elements always require approval.
+For map imports, cloning, alignment, pins and scene readiness checks load `scene-preparation`. Preparation never authorizes player activation.
 
 ## Deliver to the intended audience
 

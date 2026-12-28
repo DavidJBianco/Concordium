@@ -46,7 +46,7 @@ These tools and assets stay outside the companion and module packages.
 These sources inform development and GM guidance. They require no installation.
 
 - The [system study](agents/system-adapters/study.md#evidence-and-scope) cites the Foundry implementations and rulebook passages consulted for the three adapters and the ALIEN comparison. The [Keeper procedures](agents/system-adapters/milestone-c.md) document additional Call of Cthulhu references.
-- Foundry Virtual Tabletop’s [Backups and Snapshots](https://foundryvtt.com/article/backups/) explains the world backup and recovery options used in the [campaign storage skill](skills/concordium-storage/SKILL.md#backups-and-recovery).
+- Foundry Virtual Tabletop’s [Backups and Snapshots](https://foundryvtt.com/article/backups/) explains the world backup and recovery options used in the [campaign backup skill](skills/concordium-storage-backups/SKILL.md#backups-and-recovery).
 - [How to run Skill Challenges in Dungeons & Dragons 5.5e](https://www.gamesradar.com/tabletop-gaming/how-to-run-skill-challenges-in-dungeons-and-dragons-5-5e/) by Joel Franey, GamesRadar+, 25 December 2026. The [D&D 5e skill challenges guide](systems/dnd5e/skills/skill-challenges/SKILL.md) adapts his best-of-five format and combines the party’s checks against a shared DC each round.
 
 <!-- For roleplaying articles, credit the original source alongside the affected skill.

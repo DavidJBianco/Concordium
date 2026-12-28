@@ -13,5 +13,4 @@ console.table(installed.map(a => ({
   "adapter.skills JSON": JSON.stringify(a.skills.map(({ id, description }) => ({ id, description }))).length
 })));
 console.log("Catalog characters (instructions + tool summaries + ID array)",
-  lengths(skills.map(s => `- ${guideSummary(s)} ${s.uri}`)) +
-  lengths(skills.map(guideSummary)) + JSON.stringify(skills.map(s => s.id)).length);
+  2 * lengths(skills.map(guideSummary)) + JSON.stringify(skills.map(s => s.id)).length);

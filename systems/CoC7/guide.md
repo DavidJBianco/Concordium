@@ -58,9 +58,7 @@ Keep the original journal editable. Review the private note and sheet before rep
 ## Development and downtime
 
 - Read developmentMarked on the exact owned skill before and after a meaningful check. A mark can predate the roll. An unavailable flag needs sheet review. Review XP settings, excluded skills and the card together. Do not grant a mark for a bonus-die success or a success bought with Luck. Check penalty-die and pushed successes with the Keeper because automatic marking can miss them. In an opposed check, compare both results and settle the winner before closing the native card. Recheck both marks after closure even if both passed.
-- Keep optional end-of-session Luck recovery separate from chapter development. Check the actual recovery settings and ask the player before using the native control once. Record the attempt even when the score stays the same. At the agreed chapter break, review each marked skill once. Check the value and cleared mark after success or failure, and verify any mastery SAN award against the current limit. Review exposure changes separately. Repeating a full phase can change prior exposure even with no marks left.
-- Agree how much time passes and who receives care. Review the audience of any native rest report before starting. Check HP, wounds, magic points, daily SAN loss and its limit separately from actual SAN recovery. Review training time, instructor, cost, birthdays and aging, contacts, purchases and changes to Credit Rating with the Keeper. Defer anything lacking time, authorization or evidence.
-- Keep a private note with date, actor and skill UUIDs, source cards, completed attempts, gains and open decisions. On interruption rediscover the world, reopen the note and reconcile it with the current sheets and original cards. Resume only confirmed outstanding work. A missing receipt or unchanged score cannot justify a second attempt.
+- For chapter development, Luck recovery, training, long-term care or downtime load `CoC7.development` before changing time, marks or resources.
 
 ## Specialized procedures
 

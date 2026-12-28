@@ -7,7 +7,7 @@ description: Manage campaign files, uploads, collisions, reference repairs, move
 
 For advice only, use bundled help without reading files, connecting to services or running commands. For live work confirm the world with `describe_capabilities`. Use `asset_library` with `operation: "capabilities"` to check the provider, actual root, picker access, limits and deletion support. Keep the GM's local materials, the shared library and Foundry world data distinct. Never upload recordings or transcripts. Never fall back to another library when a shared connection fails.
 
-Use the `review` guide for dependent repairs or an interrupted transfer. Keep the specific backup, overwrite and removal requirements below.
+Use the `review` guide for dependent repairs or an interrupted transfer. Keep the specific backup, overwrite and removal safeguards for each task.
 
 ## File changes
 
@@ -25,14 +25,4 @@ Keep credentials private. Never ask for keys or complete configuration files. Ne
 - For an existing shared library, S3 setup, access problems or an audit load `storage-setup`.
 - For new DigitalOcean Spaces buckets or explicit administrative provisioning or key rotation load `storage-provisioning`. Prefer guided setup with limited keys.
 - For a transfer between libraries load `storage-migration` before planning or copying. Recommend a verified full server backup. Never promise complete migration or rollback.
-
-## Backups and recovery
-
-When asked to back up a campaign, explain that an asset ZIP omits world documents and offer a native world backup too. Backups are on demand.
-
-1. Confirm scope and pause edits. `asset_backup` captures the managed library, including unused files and previous versions within its root. Keep workspace inclusion opt-in and private. Identify outside dependencies and ask about separate coverage. The tool cannot select an arbitrary subset, fetch external assets or include archives on another provider. If exclusions or additions are required, agree on a separate backup plan before proceeding.
-2. Verify the ZIP. Report `verified`, `complete` and dependency coverage separately. Review manifest omissions, changed or unreadable files, external paths, affected documents, unchecked packs and truncation. Preserve partial archives and clearly label them incomplete in the report. Explain known causes. Targeted ZIP retries are unavailable. Offer to retry a full capture after corrections. Recommend a private off-server copy.
-3. Preview `restore_assets` for a file, directory or library. Show missing, identical and conflicting files. Extra files stay untouched. Conflicts restore under new names. For exclusions use narrower reviews. Never substitute an overwrite. Require approval for the actual plan before passing its review value.
-4. Check restored hashes. Inspect changed-path repair proposals and check for other broken references within available scope, even when paths stayed the same. Flag incomplete checks. Follow the repair review rules above. Do not claim a full world scan from a list of changed paths.
-
-For world state, guide the GM through [Foundry Setup](https://foundryvtt.com/article/backups/). Right-click the world and choose **Take Backup**. When file access permits, copy the completed backup to private storage. Download controls vary. Use **Restore Latest** or **Manage Backups** to roll back the world after confirming the intended world and preserving current state. Reconnect and check `describe_capabilities` before reviewing asset repairs. Do not copy a running world database or automate provider-specific consoles.
+- For asset archives, restoration or native world backups load `storage-backups`. An asset ZIP omits world documents. Never overwrite a conflict or claim full coverage without verification.

@@ -1,6 +1,6 @@
 ---
 name: concordium-content
-description: Import, compare or revise campaign material in Foundry VTT. Use for journal pages, at-a-glance GM notes, read-aloud text, NPCs, actors, item descriptions, compendiums, rollable tables, token artwork, control, vision and private information.
+description: Import or revise campaigns, journals, read-aloud notes, items, folders, compendiums and roll tables. Protect secrets.
 ---
 
 # Manage Foundry content
@@ -62,8 +62,5 @@ Headings and quotes confer no privacy. Inspect effective ownership on both the j
 ## Actors and placed tokens
 
 - Inspect an existing actor by unique world `name` or `subjectUuid` using `inspect_actor`. For a specific placed creature use the Token UUID. Request `detail` of `system`, `effects` or `item` with its owned `itemUuid` as needed. Follow `nextOffset` for large results and protect private notes. Read `combat` for activities, targeting and rolls.
-- Use the supplied actor details and Foundry defaults. Generic actor and item writes cover basic fields and art. Check supported fields before promising statistics or descriptions. Offer reviewed text for manual entry when necessary. `give_actor_item` copies an existing item into inventory. Use `overrides` only for fields advertised by `adapter.itemOptions`. Read game-specific details under `extensions` keyed by system ID on each actor and item.
-- When adding an inventory item, preserve the GM’s chosen art or a suitable source icon. For custom items, missing art or generic placeholders, try `browse_assets` in Foundry’s public icons or campaign data for a recognizable match. Use a returned path for the owned item’s `img`. Leave the source item unchanged. Verify the owned copy and, when possible, that its image loads on the sheet. If no match is available, keep the default and report the gap. Correct broken art on the same item without granting another copy.
-- Set portrait `img` separately from `prototypeToken.texture.src`. For a new actor with only a portrait, try the portrait for the token and warn it may fit poorly. For placed tokens offer a review across all scenes, grouped by scene and token. Compare against the old prototype, skip customized art by default and allow exclusions. Only change approved `texture.src` fields in place. Never recreate tokens. Where position, orientation, conditions or custom state cannot be verified, flag that limit and defer bulk propagation.
-- For scene expectations use `check_scene_readiness` on the GM’s viewed level. Only preview privately with `switch_scene` operation `view` when authorized. Pair the exact `fromTokenUuid` with `to` (target token UUID) and `kind: "visibility"` expecting `visible` or `obscured`. Check `sight` or `movement` separately with `expected` set to `clear` or `blocked`. These also accept a canvas point. Treat unknown or missing predictions as unresolved. Check `targetHidden` for GM-only tokens. Use a player view to confirm the result.
-- Keep new PCs private by default. Ask about player access once per request, including a batch of pregens. Check default ownership before sharing. Offer separate control and vision choices for accompanying creatures and a review on reassignment. Use `check_scene_readiness` with explicit roster, token and level as appropriate. Ownership alone proves neither control at the table nor what a player can see.
+- For creation, inventory grants, portraits, prototype or placed art, ownership and pregens load `character-management`. Keep new PCs private. Never propagate prototype changes to customized tokens without review.
+- For maps, linked pins or coordinated vision checks load `scene-preparation`. Verify the exact scene, level, token and player before sharing.

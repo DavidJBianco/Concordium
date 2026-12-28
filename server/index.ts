@@ -115,10 +115,10 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
   const instructions = [
     "Concordium helps game masters (GMs) operate Foundry VTT through an open GM tab. Local campaign materials are optional. Built-in help works offline without personal files.",
     guidance,
-    ...bundle.skills.map(s => `- ${guideSummary(s)} ${s.uri}`),
+    ...bundle.skills.map(guideSummary),
     "For advice only, use built-in help and supplied details. Do not open the world, read campaign files or make changes. A campaign can already exist before a world does. For creating a world and importing material, read setup and content.",
     "For authorized live work, call describe_capabilities first and confirm the world, system and available operations. Supply its worldContext on every live call. Refresh after a disconnect and recheck intent. Read the active adapter guide for game mechanics. Look under extensions keyed by system ID. For system calls inspect delivery, execution.status and result separately. Only use listed operations. Preserve exact targets and the GM’s audience. Use names in routine replies. Keep UUIDs, revisions and operation IDs internal unless requested or needed to distinguish subjects. If a write is unconfirmed, report unknown and inspect before retrying.",
-    "If get_skill is unavailable, use resources/read with the corresponding URI instead.",
+    "If get_skill is unavailable, use resources/read at concordium://skills/concordium-<skill>/SKILL.md with the exact ID, for example concordium://skills/concordium-setup/SKILL.md.",
     "If a guide is unavailable, say so. Do not substitute a skill from a different installation.",
     campaignInstructions(scope?.campaign)
   ].join("\n");

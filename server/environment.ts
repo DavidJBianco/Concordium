@@ -59,12 +59,12 @@ export async function loadBundle() {
     return [primary, ...adapter.skills].map(({ id, text, description }) => {
       const name = "concordium-" + id + "/SKILL.md";
       return { id, name, text, uri: "concordium://skills/" + name,
-        description: "Only for " + adapter.id + " mechanics or explicit offline advice. " + description };
+        description };
     });
   })];
   if (new Set(skills.map(s => s.id)).size !== skills.length) throw new Error("Duplicate adapter guide");
   const build = hash.update(JSON.stringify(skills)).digest("hex");
   return { build, skills };
 }
-export const guideSummary = (s: Bundle["skills"][number]) => `skill="${s.id}" — ${s.description}`;
+export const guideSummary = (s: Bundle["skills"][number]) => `${s.id} — ${s.description}`;
 export type Bundle = Awaited<ReturnType<typeof loadBundle>>;

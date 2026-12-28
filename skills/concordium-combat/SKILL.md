@@ -66,7 +66,7 @@ Check the active game guide for reactions and other interruptions before moving.
 
 Ordinary movement must respect walls and native restrictions. Coordinate edits do not establish reachability. Guide movement in Foundry when native path checks are unavailable. Only teleport or override restrictions on explicit instruction. For blocked movement leave the token in place and suggest verified alternatives when possible. Pause the entire group before moving anyone if a member is blocked or reachability cannot be established.
 
-For an explicit transition between scenes:
+For map imports, scene cloning or coordinated scene preparation use `scene-preparation`. For an explicit transition between scenes:
 
 - Confirm which companions, mounts and familiars accompany the party if unclear. Keep previous-scene tokens unless explicitly asked to remove them. Reuse destination tokens. Ask whether to preserve their positions or move them.
 - Use a specified arrival point or one clearly designated entrance. Otherwise show `preview_scene_map` privately and ask the GM. Check level and coordinates. Use `place_actor_token` with a stable key only for missing placements. Existing positions need separate approval. Avoid duplicating independent actor state or assuming it transfers with a prototype.

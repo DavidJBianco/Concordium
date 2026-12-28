@@ -1,6 +1,6 @@
 ---
 name: concordium-dungeon-crawler-carl
-description: Prepare crawlers, mobs and vehicles. Run checks, combat, Health Bar changes, timed scenes, rewards and advancement.
+description: Prepare crawlers and mobs. Resolve checks, AI Favor, combat, inventory and timed scenes.
 ---
 
 # Dungeon Crawler Carl
@@ -54,18 +54,10 @@ Keep a GM-only Markdown record of the floor deadline, round, decisions, scene ef
 
 For mundane crafting use Engineering for moving parts and Fabricate otherwise. Time is size squared in hours. For enchantments verify Floor 4 or later, personal space, materials and suitable table. Include table tier, resolve salvage by failure margin and record inventory once. Track training, grinding hours per skill, level hours, fatigue and daily attempts separately. Check command costs and remaining actions for each companion. Pets need appropriate carriers. Mounts and minions have separate rules.
 
-## Vehicles and pursuits
-
-On Carl 2.0.0 the native sheet uses a different Speed scale, ram dice and Health Bar. Confirm driverUuid, actual Move in feet and crew. For drive specify maneuver. Use stop for consequential braking and provide move. Other consequential maneuvers use an unopposed Driving check with optional GM difficulty. Supply external advantage and disadvantage counts on core vehicle checks. The driver’s untrained penalty is automatic. For race provide move, track placements across legs and use final-leg placement to break total ties. For an opposed foot chase use chase true with opponent. Use the same stat for the quarry and the chaser’s skill. Both Move bonuses are included. Track Ground separately from race placement.
-
-For ram confirm targetEvade and move. Only after a hit use ramDamage with confirmedHit true and the same Move, driver and vehicle. When available pass the original core `ramMessageUuid` on `ramDamage`. Check the exact vehicle and audience. The title and die cannot prove the hit, Move or driver. Record both message references privately. Resolve size, self damage, passenger DR, direction, speed loss and explosion separately. Track ten slots at size points per slot in a GM record. Vehicle cards do not move tokens or change health. Only when the GM explicitly chooses sheet conventions use nativeRules true on vehicle rolls or nativeVehicle true on ordinary vehicle health changes. Never apply both paths.
+For vehicle checks, pursuits, races and collisions load `dungeon-crawler-carl.vehicles` before rolling. Keep core and native vehicle damage separate.
 
 ## Rewards and advancement
 
 Declare playing to the cameras before the important check, once per two hours of play. Apply disadvantage, resolve the action, then adjudicate the chosen audience, AI or sponsor consequence. Track Popularity, Favor, obligations, votes and awards independently.
 
-Build rewards from gear to box to achievement. Verify each UUID, name, art and access. Keep unrevealed rewards entirely GM-side. Players can inspect owned links before opening. Use a private notice until release. Then confirm releaseContents on create_carl_item or overrides.releaseContents on give_actor_item. Separately confirm eligibility and releaseContents for resolve_carl_reward claim, then confirm saferoom access for open. Named entries become plain gear. Inspect grants, claimed flag and removed box. Native clicks bypass reservations. Stop on unresolved grants.
-
-Review advancement by base rank and due marks. Confirm each two hours of actual play before using advance_carl_actor session for independent crawlers. Even an empty checkpoint adds a pending level. Rank 4 and below are due then. Floor advances higher ranks and increments floor. Verify rolls, cleared marks even on failure and unconsumed marks. Review exceptions before advancing beyond 15. Keep quest and boss awards separate. Use native shared roster credits, saferoom level-up, allocation and undo. Check each owner's consumption and protect later edits before any reversal.
-
-On interrupted advancement, check the exact checkpoint counter, ranks, marks and journal first. Use the returned summary `messageUuid` with `inspect_carl_card` if needed. If missing, look once for the right actor and checkpoint time, including summaries with no dice. Compare each named row and verify the actual sheet. Never advance again to recover a missing announcement.
+For rewards, loot disclosure, skill advancement or session and floor checkpoints load `dungeon-crawler-carl.advancement`. Keep unopened contents private. Never repeat a checkpoint on missing evidence.
