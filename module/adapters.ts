@@ -21,6 +21,7 @@ export interface Adapter {
   inventory?(item: SheetItem, report: ReportIssue): Data;
   participant?(actor: Doc | null, report: ReportIssue): Data;
   encounter?(report: ReportIssue): Data;
+  chatMessage?(message: { type: string; system?: Data }): Data | undefined;
   html?(field: string): boolean;
   itemFields?: Record<string, (value: unknown) => void>;
   validateGrant?(type: unknown, options: Data | undefined): void;
@@ -95,7 +96,7 @@ const remedies = {
   cyclic_reference: "Inspect the circular link on the native sheet before use."
 };
 export type ReportIssue = (field: string, code: keyof typeof remedies, index?: number) => void;
-type Scope = "actor" | "inventory" | "participant" | "encounter";
+type Scope = "actor" | "inventory" | "participant" | "encounter" | "chatMessage";
 export function extensions(scope: Scope, subjectUuid: string, read: (adapter: Adapter, report: ReportIssue) => Data | undefined) {
   if (!current) return {};
   const id = current.contract.id;

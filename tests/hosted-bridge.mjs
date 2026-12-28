@@ -16,7 +16,7 @@ test("an MCP client can read a journal through the GM's compiled module", { time
     "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership", "get_skill",
     "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "inspect_actor", "inspect_encounter", "inspect_token_selection",
     "invoke_action", "invoke_system", "list_campaign_files", "list_chat_recipients", "list_compendiums", "list_handout_recipients", "locate_campaign_file", "migrate_assets",
-    "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "query_system", "read_campaign_text", "read_document",
+    "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "query_system", "read_campaign_text", "read_chat_history", "read_document",
     "read_journal_page", "read_journal_title", "read_markdown_page", "reset_scene_fog", "restore_assets",
     "roll_dice", "search_campaign", "search_compendium",
     "set_condition", "set_document_ownership", "set_initiative", "set_token_selection",

@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
+import { adapterSources } from "./adapter-sources.mjs";
 import { build } from "esbuild";
 import { releaseURLs } from "./release/policy.mjs";
 import { buildRelease } from "./release.mjs";
-import { installedModuleId, treeId } from "../dist/server/environment.js";
+import { installedModuleId, skillFiles, treeId } from "../dist/server/environment.js";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -10,20 +10,16 @@ import { ZipFile } from "yazl";
 
 
 const ids = (await readdir("systems", { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name).sort();
-const fingerprints = {}, guides = {};
+const sources = new Map();
 for (const id of ids) {
   if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(id)) throw new Error("Invalid system directory");
-  const hash = createHash("sha256");
-  for (const file of (await readdir("systems/" + id, { recursive: true })).sort()) {
-    if (/\.(?:[cm]?[jt]s|md)$/.test(file)) hash.update(file).update(await readFile("systems/" + id + "/" + file));
-  }
-  guides[id] = await readFile("systems/" + id + "/guide.md", "utf8");
-  fingerprints[id] = hash.digest("hex");
+  sources.set(id, await adapterSources(id));
 }
 for (const [layer, entry] of [["shared", "contract"], ["module", "adapter"]]) {
   const imports = ids.map((id, i) => `import { ${entry} as a${i} } from "./dist/systems/${id}/${entry}.js";`);
   const rows = ids.map((id, i) => {
-    const metadata = { fingerprint: fingerprints[id], ...(layer === "shared" && { guideText: guides[id] }) };
+    const source = sources.get(id);
+    const metadata = layer === "shared" ? source : { fingerprint: source.fingerprint };
     return `{ ...a${i}, ...${JSON.stringify(metadata)} }`;
   });
   const contents = [
@@ -42,8 +38,13 @@ for (const [layer, entry] of [["shared", "contract"], ["module", "adapter"]]) {
 const { installed } = await import("../dist/shared/installed.js");
 // Fail a build before it can advertise an unusable contract.
 const names = new Set(["invoke_system", "query_system"]);
+const guideIds = new Set(skillFiles.map(s => s.id));
 for (const [i, c] of installed.entries()) {
   if (c.id !== ids[i] || c.api !== 2 || !c.guideText.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.guide)) throw new Error("Invalid adapter " + ids[i]);
+  for (const id of [c.guide, ...c.skills.map(s => s.id)]) {
+    if (guideIds.has(id)) throw new Error("Duplicate skill " + id);
+    guideIds.add(id);
+  }
   for (const op of c.operations) {
     if (!op.id.startsWith(c.id + ".") || !Number.isSafeInteger(op.revision) || op.revision < 1) throw new Error("Invalid operation " + op.id);
     for (const name of [op.id, op.tool].filter(Boolean)) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -146,7 +146,19 @@ test("MCP instructions route to readable guides before a GM connects, without em
   assert.equal(tool.annotations.openWorldHint, false);
   const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
   const { resources } = await client.listResources();
-  const guides = ["setup", "content", "delivery", "combat", "storage", "review", "CoC7", "dnd5e", "dungeon-crawler-carl"];
+  const guides = ["setup", "content", "delivery", "combat", "storage", "review"];
+  const systemFiles = new Map();
+  for (const id of ["CoC7", "dnd5e", "dungeon-crawler-carl"]) {
+    systemFiles.set(id, "systems/"+id+"/guide.md");
+    const dir = "systems/"+id+"/skills";
+    const entries = await readdir(dir, {withFileTypes:true}).catch(e => {
+      if (e.code !== "ENOENT") throw e;
+      return [];
+    });
+    for (const name of entries.filter(e => e.isDirectory()).map(e => e.name).sort())
+      systemFiles.set(id+"."+name, dir+"/"+name+"/SKILL.md");
+  }
+  guides.push(...systemFiles.keys());
   assert.deepEqual(tool.inputSchema.properties.skill.enum, guides);
   assert.deepEqual(resources.map(r => r.uri).sort(),
     guides.map(id => `concordium://skills/concordium-${id}/SKILL.md`).sort());
@@ -158,7 +170,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
     const summary = `skill="${skill}" — ${resource.description}`;
     assert.ok(instructions.includes(`${summary} ${uri}`));
     assert.ok(tool.description.includes(summary));
-    const text = await readFile(["CoC7","dnd5e", "dungeon-crawler-carl"].includes(skill) ? "systems/"+skill+"/guide.md" : path.join(checkout.directory, "skills", name), "utf8");
+    const text = await readFile(systemFiles.get(skill) ?? path.join(checkout.directory, "skills", name), "utf8");
     if (skill === "review") {
       assert.deepEqual([...text.matchAll(/^## (Plan|Review|Apply|Verify)$/gm)].map(m => m[1]),
         ["Plan", "Review", "Apply", "Verify"]);

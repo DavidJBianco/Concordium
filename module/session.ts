@@ -1,4 +1,5 @@
 import { checkPaths, type PathToken } from "./scene-paths.js";
+import { readChatHistory } from "./chat-history.js";
 import { extensions, itemAdapter, lease, validateItemGrant } from "./adapters.js";
 import { sheetDetail, type SheetItem, type SheetActor } from "./sheet.js";
 import { resolve, type Doc } from "./documents.js";
@@ -315,6 +316,7 @@ export async function handleSession(command: SessionCommand): Promise<{ data: Da
     case "stage_encounter": return { data: await stage(command) };
     case "check_scene_readiness": return { data: checkScene(command) };
     case "list_chat_recipients": return { data: { users: game.users.contents.map(u => ({ id: u.id, name: u.name, isGM: u.isGM, active: u.active, disabled: u.isBanned })) } };
+    case "read_chat_history": return { data: readChatHistory(command) };
     case "post_chat": {
       const whisper = recipients(command.audience);
       if (!command.speakerUuid) return { data: await chat(whisper, command.text) };

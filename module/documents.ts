@@ -296,7 +296,7 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
       return { data: { world: game.world.id, bridgeProtocol: protocol, moduleVersion, productVersion: version, buildNumber, bridgeFeatures: [...features, ...activeFeatures()], adapter: selection(), foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
         regionShapeTypes, regionBehaviorTypes: ["teleportToken"],
         assetProtocol: 1, assetInventory: true, actions: ["clone_scene", "inspect_token_selection", "set_token_selection", "combat.end", "create_image_page", "import_dungeon_alchemist_map", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
-          "post_chat", "roll_dice", ...activeTools(), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", "switch_scene", "control_playlist"] } };
+          "read_chat_history", "post_chat", "roll_dice", ...activeTools(), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", "switch_scene", "control_playlist"] } };
     case "describe_document_type":
       return { data: describe(command.type) };
     case "get_document_ownership":

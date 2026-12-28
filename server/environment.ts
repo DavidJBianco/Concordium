@@ -80,11 +80,14 @@ export async function loadBundle() {
     ...skill, uri: "concordium://skills/" + skill.name, text: await localFile(path.join(root, "skills", skill.name))
   })));
   const { installed: adapters } = await import("../shared/installed.js");
-  const skills = [...core, ...adapters.map(adapter => {
-    const name = "concordium-" + adapter.guide + "/SKILL.md";
-    return { id: adapter.guide, name, uri: "concordium://skills/" + name,
-      text: adapter.guideText, description: "Only for " + adapter.id + " mechanics or explicit offline advice. " +
-        (adapter.guideText.match(/^description: (.+)$/m)?.[1] ?? "") };
+  const skills = [...core, ...adapters.flatMap(adapter => {
+    const primary = { id: adapter.guide, text: adapter.guideText,
+      description: adapter.guideText.match(/^description: (.+)$/m)?.[1] ?? "" };
+    return [primary, ...adapter.skills].map(({ id, text, description }) => {
+      const name = "concordium-" + id + "/SKILL.md";
+      return { id, name, text, uri: "concordium://skills/" + name,
+        description: "Only for " + adapter.id + " mechanics or explicit offline advice. " + description };
+    });
   })];
   if (new Set(skills.map(s => s.id)).size !== skills.length) throw new Error("Duplicate adapter guide");
   const build = hash.update(JSON.stringify(skills)).digest("hex");

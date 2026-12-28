@@ -19,6 +19,7 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 | Prepare clues | “Make a player handout from the letter. Keep my notes about the author in a separate GM-only entry. Show me the plan first.” |
 | Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
+| Resume play (development build) | “Check [recent chat and rolls](docs/usage.md#read-chat-history) for what happened before the interruption. Tell me privately and leave the game unchanged.” |
 | Manage a campaign | “Check which scenes still reference the old map folder. List the proposed repairs before changing any links.” |
 
 ## How it works
@@ -29,7 +30,7 @@ The module handles common tasks like editing journals and setting up scenes. For
 
 Concordium includes adapters for the following game systems.
 
-- [D&D 5e](docs/usage.md#stage-a-playable-encounter). The development checkout adds alternate abilities for skill checks and reminders for death saves and concentration.
+- [D&D 5e](docs/usage.md#stage-a-playable-encounter). The development checkout adds [skill challenge design and play](docs/usage.md#dd-5e-skill-challenges), alternate abilities for skill checks and reminders for death saves and concentration.
 - [Call of Cthulhu 7th Edition](docs/usage.md#call-of-cthulhu-7th-edition) (*Experimental*). The development checkout adds characteristic checks, combat card review and chase tracking.
 - [Dungeon Crawler Carl](docs/usage.md#dungeon-crawler-carl) (*Experimental*). The development checkout adds damage previews, vehicle calculations and reward disclosure checks.
 
@@ -62,6 +63,7 @@ Use the companion and module from the same build. If the connection fails after 
 - [Build from source](docs/desktop-checks.md#run-from-a-checkout) to run the companion and module from a local checkout.
 - [Architecture](docs/architecture.md) follows a request from the AI client to the GM tab.
 - [How to create a game system adapter](docs/system-adapters/create-an-adapter.md) walks through a tested example.
+- [How to create a system-specific skill](docs/system-adapters/create-a-skill.md) explains how to add a discoverable GM procedure to an adapter.
 - [Showcases](showcases/README.md) include three example adventures and their local rehearsal instructions.
 - [Contributing](CONTRIBUTING.md) covers development on `dev`, [builds and tests](docs/desktop-checks.md#build-and-test) and the [roadmap](docs/roadmap.md).
 - [Security](SECURITY.md) explains how to report a vulnerability privately.

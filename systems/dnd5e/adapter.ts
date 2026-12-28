@@ -160,6 +160,14 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
 
 export const adapter: Adapter = {
   contract,
+  chatMessage({ type, system }) {
+    if (type !== "check" && type !== "save") return;
+    const { skill, ability } = system ?? {};
+    return {
+      ...(typeof skill === "string" && { skill: skill.slice(0, 64) }),
+      ...(typeof ability === "string" && { ability: ability.slice(0, 64) })
+    };
+  },
   profile() {
     const rules = game.settings?.get("dnd5e", "rulesVersion");
     return { rulesVersion: rules ?? null, edition: rules === "legacy" ? "2014" : rules === "modern" ? "2024" : null };

@@ -521,7 +521,7 @@ async function handle(request: BridgeRequest): Promise<BridgeReply> {
           result = await handlePlay(request);
           break;
         case "inspect_actor": case "give_actor_item": case "place_actor_token": case "stage_encounter":
-        case "check_scene_readiness": case "list_chat_recipients": case "post_chat": case "roll_dice":
+        case "check_scene_readiness": case "list_chat_recipients": case "read_chat_history": case "post_chat": case "roll_dice":
           result = await handleSession(request);
           break;
         case "search_campaign": case "preview_scene_map": case "preview_document_updates": case "use_update_preview":

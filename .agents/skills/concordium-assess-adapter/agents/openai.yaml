@@ -1,0 +1,4 @@
+interface:
+  display_name: "Concordium Adapter Maturity"
+  short_description: "Assess Concordium workflows against the maturity model"
+  default_prompt: "Use $concordium-assess-adapter to compare Concordium’s game system adapters and recommend the next checks."

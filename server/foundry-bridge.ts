@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { compatibilityReport } from "./compatibility.js";
 import { createHmac } from "node:crypto";
-import type { Contract, Selection } from "../shared/systems.js";
+import type { Selection } from "../shared/systems.js";
+import type { InstalledContract } from "../shared/installed.js";
 import { blockedAction, corePolicy, type CorePolicy } from "../shared/core.js";
 import { effectiveChecks, lookup, permittedOperations, validateInput } from "../shared/systems.js";
 import type { Channel } from "../shared/pairing-wire.js";
@@ -83,7 +84,7 @@ export class FoundryBridge {
   }
   session = 0;
   private readonly secret = randomUUID();
-  adapter?: { contract: Contract; selection: Selection };
+  adapter?: { contract: InstalledContract; selection: Selection };
   get itemOptions() {
     const c = this.adapter?.contract;
     if (this.tier === "provisional" || (c?.itemCapability && !this.adapter?.selection.checks.includes(c.itemCapability))) return;
@@ -214,6 +215,7 @@ export class FoundryBridge {
     const reason = blockedAction(this.core, command);
     if (reason) throw new DeliveryError(reason, "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
+    if (command.action === "read_chat_history") this.require("chat_history");
     if (command.action === "give_actor_item" && command.overrides !== undefined && !this.itemOptions?.safeParse(command.overrides).success)
       throw new DeliveryError("Unsupported item overrides. Check adapter.itemOptions.", "not_started");
     if (command.action === "system_operation") {

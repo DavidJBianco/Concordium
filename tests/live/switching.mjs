@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loopbackPort, runWorld } from "./harness.mjs";
 import { startNative } from "../helpers/native.mjs";
+import { installed } from "../../dist/shared/installed.js";
 
 const dnd = "dnd5e",
   coc = "CoC7",
@@ -51,6 +52,10 @@ test("Two retained clients follow one companion across local Foundry worlds", { 
                   : tool === "check_coc7_skill" && ["check_coc7_skill", "start_coc7_opposed"].includes(op),
               );
             assert.equal(names.includes("change_carl_health"), id === carl);
+            const skills = installed.find(a => a.id === id)?.skills ?? [];
+            assert.deepEqual(state.adapter.skills, skills.map(({ id, description }) => ({ id, description })));
+            for (const skill of skills)
+              assert.equal((await invoke(c, "get_skill", { skill: skill.id })).content[0].text, skill.text);
             if (tool) {
               assert.equal(state.adapter.guide, id);
               assert.ok(!(await invoke(c, "get_skill", { skill: id })).isError);
@@ -85,6 +90,10 @@ test("Two retained clients follow one companion across local Foundry worlds", { 
             speakerUuid: subjectUuid,
             audience: { kind: "gm" },
           });
+          const history = await call("read_chat_history", { audience: "whisper", speakerUuid: subjectUuid });
+          assert.equal(history.messages[0].messageUuid, privateChat.messageUuid);
+          assert.equal(history.messages[0].text, "Private assignment");
+          assert.deepEqual((await call("read_chat_history", { speakerUuid: subjectUuid })).messages, []);
           assert.equal(
             await player.evaluate((id) => !!fromUuidSync(id)?.isContentVisible, privateChat.messageUuid),
             false,

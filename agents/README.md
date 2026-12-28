@@ -7,6 +7,7 @@ Start with [AGENTS.md](../AGENTS.md) for repository rules and the [roadmap](../d
 - **Change a bundled skill.** Check [GM decisions](skill-decisions.md) and the [gap analysis](skill-gaps.md) against the current [skills](../skills/).
 - **Investigate movement or combat.** Use the [combat test plan](combat-test-plan.md) for recipient, timing and recovery checks.
 - **Change an adapter.** Start with the [developer guide](../docs/system-adapters/create-an-adapter.md) and choose the relevant [acceptance scenarios](system-adapters/scenarios.md).
+- **Assess an adapter.** Use [`$concordium-assess-adapter`](../.agents/skills/concordium-assess-adapter/SKILL.md) to evaluate one workflow, establish a baseline or compare systems against the [maturity model](../docs/system-adapters/maturity.md).
 - **Prepare an adventure.** Read the [showcase brief and setup instructions](../showcases/README.md) for that game. Keep the saved opening separate from each playthrough.
 
 ## Adapter implementation history

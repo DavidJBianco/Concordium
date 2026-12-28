@@ -1,2 +1,7 @@
 import type { Contract } from "./systems.js";
-export declare const installed: (Contract & { fingerprint: string; guideText: string })[];
+export type InstalledContract = Contract & {
+  fingerprint: string;
+  guideText: string;
+  skills: { id: string; description: string; text: string }[];
+};
+export declare const installed: InstalledContract[];

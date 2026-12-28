@@ -10,7 +10,7 @@ Use the examples as prompts for your AI client. Start in a test world with a cur
 | Learn what works in your world | [Game systems](#game-systems-and-switching-worlds) · [CoC7](#call-of-cthulhu-7th-edition) · [Dungeon Crawler Carl](#dungeon-crawler-carl) · [Built-in guides](#built-in-foundry-guides) |
 | Prepare an adventure | [Journals](#journal-pages) · [D&D characters](#build-a-dd-5e-character) · [Scenes](#prepare-a-scene-and-run-an-encounter) · [Lighting](#light-a-multi-level-scene) · [Roll tables](#prepare-and-draw-a-weighted-roll-table) |
 | Check the players’ experience | [Roster and sight lines](#check-a-scene-or-roster) · [Handouts](#show-a-handout-to-selected-players) · [Scene transitions](#duplicate-or-cue-a-scene) |
-| Run an encounter | [Stage the encounter](#stage-a-playable-encounter) · [Move a clue](#find-and-reposition-a-clue) · [Run combat](#run-a-combat-round) |
+| Run an encounter | [Stage the encounter](#stage-a-playable-encounter) · [Read chat history](#read-chat-history) · [D&D skill challenges](#dd-5e-skill-challenges) · [Move a clue](#find-and-reposition-a-clue) · [Run combat](#run-a-combat-round) |
 | Organize campaign files | [Campaign folders](#manage-campaign-files) · [Named targets](#named-targets) · [Media](#stage-art-handouts-and-maps) · [S3](#use-s3-for-a-campaign) · [Link repairs](#move-assets-and-repair-links) · [Backups](#back-up-and-restore) |
 | Update or reconnect | [Bridge updates](#bridge-updates) · [Connection problems](#troubleshoot-the-connection) |
 
@@ -191,7 +191,37 @@ Your AI app can use several guides together. The example above uses Setup and Co
 
 The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Native prompts depend on the active adapter and the particular check.
 
-The server loads these files from the app bundle or its own development checkout at startup. Restart it and reconnect your AI app after changing the compiled server or guides. Concordium leaves any skills installed separately in the AI app untouched.
+In a development build, an adapter can also include [optional skills](system-adapters/create-a-skill.md) for particular GM requests. Ask “Which extra procedures are available for this world?” Your AI app can check `adapter.skills` in `describe_capabilities`. An empty list leaves the main guide available for a supported system. You can still ask for offline advice about a different game.
+
+The server loads these files from the app bundle or its own development checkout at startup. After editing a system guide or skill, rebuild both components, reload the matching module, restart the companion and reconnect your AI app. Concordium leaves any skills installed separately in the AI app untouched.
+
+### Read chat history
+
+The development build can inspect recent chat and posted rolls in the connected GM tab across game systems, including worlds without an adapter.
+
+> We got disconnected at the bridge. Check recent rolls and whether I already posted the outcome. Include my GM whispers. Tell me privately what you found. Don’t roll or post anything.
+
+`read_chat_history` returns the newest ten public messages by default. Choose `audience: "whisper"` for whispers the connected GM can read, or `"visible"` for both. Results include message UUIDs, timestamps, author and speaker, audience, text excerpts and available saved dice and totals. A GM can speak for a token, so check both author and speaker. Private rolls that never created a message have no chat record.
+
+- Use `rollsOnly`, `authorId` or `speakerUuid` to narrow the results. A token UUID selects that exact token. An actor UUID can match several tokens.
+- Use `afterUuid` for activity after a saved message or `since` for an inclusive Unix timestamp in milliseconds. Request 1–25 entries with `limit`. For older matches pass `nextBeforeUuid` back as `beforeUuid` with the same filters. If a boundary is unavailable, check the audience and the original reference.
+- Treat history as private evidence. Text and dice lists can be shortened. Verify incomplete or ambiguous results in Foundry. A matching post shows that it exists. It cannot establish who read it. Deleted or unloaded messages may be missing, so confirm before repeating any action.
+
+### D&D 5e skill challenges
+
+The development build includes [`dnd5e.skill-challenges`](../systems/dnd5e/skills/skill-challenges/SKILL.md), an optional house procedure for both 2014 and 2024 tables. Ask for a guided design, a quick draft or an adaptation of your notes. You can plan offline.
+
+> Help me design a best-of-three challenge to raise a floodgate. Three PCs and one NPC guide will participate. Everyone has a +3 proficiency bonus. Suggest two complications. Keep this in chat for now.
+
+At Medium difficulty each participant contributes 16 to the collective DC, so the group needs 64 each round. If the guide Helps, the assisted character gets Advantage and the group still needs 64. If the guide leaves, the next round needs 48. Two successful rounds win the challenge. You can also score individual checks instead.
+
+> Save this as [CHALLENGE] Raise the floodgate. Keep it private. Start the challenge in free order. We'll roll our own checks.
+
+The GM and Assistant GMs can use the overview dashboard, prepared complications and detailed tracker in one journal. The GM receives private updates with read-aloud text. Request public progress updates separately. Save a reusable template if you want to run a fresh copy later.
+
+> Pause here and save the partial round. Next session, resume [CHALLENGE] Raise the floodgate from the tracker.
+
+By default Concordium saves after each collective round or individual check. Ask for Per Contribution saving for more frequent updates. After an unexpected interruption, Concordium can compare [chat history](#read-chat-history) with the tracker and character sheets. Confirm ambiguous actions, spending decisions and verbal rulings before continuing.
 
 ### Optional Streamable HTTP
 

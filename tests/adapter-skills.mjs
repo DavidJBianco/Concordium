@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { adapterSources } from "../scripts/adapter-sources.mjs";
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), "adapter-skills-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "guide.md"), "# Primary guide");
+  const folder = name => join(root, "skills", name);
+  async function add(name, header, body = "Follow the guide.") {
+    await mkdir(folder(name), { recursive: true });
+    const text = ["---", header, "---", body].join("\r\n");
+    await writeFile(join(folder(name), "SKILL.md"), text);
+    return text;
+  }
+  return { add, folder, read: () => adapterSources("Test-System", root) };
+}
+
+test("optional skills have stable scoped IDs and contribute to the adapter fingerprint", async t => {
+  const { read, add } = await fixture(t);
+  const initial = await read();
+  assert.deepEqual(initial.skills, []);
+  const header = 'name: check-roll\ndescription: "Check a roll: verify the result."';
+  const text = await add("check-roll", header);
+  const first = await read();
+  assert.deepEqual(first.skills, [{ id: "Test-System.check-roll", description: "Check a roll: verify the result.", text }]);
+  assert.notEqual(first.fingerprint, initial.fingerprint);
+  assert.deepEqual(await read(), first);
+  await add("check-roll", header, "Inspect the same card.");
+  assert.notEqual((await read()).fingerprint, first.fingerprint);
+});
+
+test("skill discovery rejects missing, ambiguous or malformed content", async t => {
+  const { read, add, folder } = await fixture(t);
+  await mkdir(folder("draw"), { recursive: true });
+  await assert.rejects(read, /Missing .*draw\/SKILL.md/);
+  for (const header of [
+    "name: draw", "description: Missing name", "name: draw\ndescription: ' '",
+    "name: draw\ndescription: [a, b]", "name: draw\ndescription: Draw\nsystem: another",
+    "name: ../draw\ndescription: Bad path", "name: draw\nname: draw\ndescription: Repeated key",
+  ]) {
+    await add("draw", header);
+    await assert.rejects(read, /draw\/SKILL.md/);
+  }
+  await add("draw", "name: offer\ndescription: Wrong folder");
+  await assert.rejects(read, /must match its directory/);
+  const valid = "name: draw\ndescription: Draw once";
+  await add("draw", valid, "  ");
+  await assert.rejects(read, /Markdown body/);
+  await add("draw", valid);
+  await add("second", valid);
+  await assert.rejects(read, /Duplicate skill Test-System.draw/);
+});
+
+test("the builder rejects a symlink in place of a bundled skill", async t => {
+  const { read, folder } = await fixture(t);
+  await mkdir(folder("draw"), { recursive: true });
+  await symlink("../../guide.md", join(folder("draw"), "SKILL.md"));
+  await assert.rejects(read, /Unexpected symlink/);
+});

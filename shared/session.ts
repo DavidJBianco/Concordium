@@ -41,8 +41,21 @@ const audience = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("public") }).strict(), z.object({ kind: z.literal("gm") }).strict(),
   z.object({ kind: z.literal("whisper"), userIds: z.array(uuid).min(1) }).strict()
 ]);
+const speaker = z.string().regex(/^(Actor\.[^.]+|Scene\.[^.]+\.Token\.[^.]+)$/);
+const message = z.string().regex(/^ChatMessage\.[^.]+$/);
+export const historyInput = z.strictObject({
+  limit: z.number().int().min(1).max(25).default(10),
+  audience: z.enum(["public", "whisper", "visible"]).default("public")
+    .describe("Public only, whispers visible to this GM only, or both. Handle all results privately."),
+  beforeUuid: message.optional().describe("Exclusive older-page cursor from nextBeforeUuid."),
+  afterUuid: message.optional().describe("Only messages newer than this saved ChatMessage UUID."),
+  since: z.number().int().nonnegative().optional().describe("Inclusive creation time in Unix milliseconds."),
+  speakerUuid: speaker.optional().describe("Match the speaker’s recorded Actor UUID or exact scene Token UUID."),
+  authorId: uuid.optional().describe("Foundry user ID, independent of the speaker."),
+  rollsOnly: z.boolean().default(false)
+});
 export const chatInput = z.strictObject({ text: z.string().trim().min(1).max(12000), audience,
-  speakerUuid: z.string().regex(/^(Actor\.[^.]+|Scene\.[^.]+\.Token\.[^.]+)$/).optional()
+  speakerUuid: speaker.optional()
     .describe("Optional exact token or world actor for in-character speech. The connected GM remains the author.") });
 export const diceInput = z.object({ formula: z.string().trim().min(1).max(200), audience: audience.optional() });
 export type SessionCommand =
@@ -52,6 +65,7 @@ export type SessionCommand =
   | ({ action: "stage_encounter" } & z.infer<typeof stageInput>)
   | ({ action: "check_scene_readiness" } & z.infer<typeof readinessInput>)
   | ({ action: "post_chat" } & z.infer<typeof chatInput>)
+  | ({ action: "read_chat_history" } & z.infer<typeof historyInput>)
   | ({ action: "roll_dice" } & z.infer<typeof diceInput>)
   | { action: "list_chat_recipients" };
 export type Audience = z.infer<typeof audience>;

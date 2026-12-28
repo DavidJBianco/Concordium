@@ -4,6 +4,8 @@
 
 Start with one GM question the core cannot answer. For example, a game might assign a keeper by drawing a colored counter from a shared bag. The GM needs to know who may draw, what remains and who can see the result. Modeling it as a generic die roll would lose the contents of the bag and the current offer.
 
+Use the [adapter maturity model](maturity.md) to set a target for that workflow before choosing tools. Identify which decisions stay with the table and what evidence would show that the GM got the intended result.
+
 ## 1. Run the example
 
 Use the [development prerequisites](../../CONTRIBUTING.md). From the repository root, run:
@@ -26,6 +28,7 @@ For a new bundled adapter, add these files under `systems/<system-id>/`. The [bu
 | `contract.ts` | Named export `contract` implementing [Contract](../../shared/systems.ts). Keep it safe to load on the server and in a browser. | [CoC7 contract](../../systems/CoC7/contract.ts) |
 | `adapter.ts` | Named export `adapter` implementing [Adapter](../../module/adapters.ts). Keep native system calls on the GM side. | [CoC7 adapter](../../systems/CoC7/adapter.ts) |
 | `guide.md` | Explain checks, consent, audiences, interruptions and manual fallbacks to the AI client. | [CoC7 guide](../../systems/CoC7/guide.md) |
+| `skills/<name>/SKILL.md` (optional) | Add [system-specific procedures](create-a-skill.md) that clients can discover individually. | [Bellkeepers draw](../../tests/fixtures/bellkeepers/skills/draw-counter/SKILL.md) |
 
 Use the exact system ID as the directory name and contract ID. The build accepts letters, digits, underscores and hyphens. Use NodeNext imports with `.js` extensions in TypeScript. Rebuild both packages when the contract, implementation or guide changes.
 
@@ -75,3 +78,5 @@ npm test
 Add coverage for your system. Assert discovery and alias visibility through MCP, input and result validation, withheld writes, duplicate attempts, changed revisions, disconnects and core-only fallback. Include an unrelated adapter in switching tests. Keep purchased systems and world data outside Git.
 
 For live verification, use a disposable world and the matching rebuilt module. Call `describe_capabilities` first. Run the action through MCP and check the actual document, card or resource independently. Verify player prompts and private results on an ordinary player client. Restore the fixture and record versions, outcomes and untested limits. See the [CoC7 live procedures](../../tests/live/coc7.mjs) and [switching harness](../../tests/live/switching.mjs).
+
+Compare the demonstrated level with the target using the [assessment template](maturity.md#assessment-template). Record what still needs a native handoff or a separate test.

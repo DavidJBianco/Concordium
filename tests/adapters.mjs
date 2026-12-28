@@ -125,6 +125,11 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
   const tools=async()=> (await client.listTools()).tools.map(x=>x.name);
   const first=await openGMTab(t,address);
   const dnd=await discover();
+  const skill = "dnd5e.skill-challenges";
+  const challenge = dnd.adapter.skills.find(s => s.id === skill);
+  assert.match(challenge.description, /skill challenge/i);
+  const source = await readFile("systems/dnd5e/skills/skill-challenges/SKILL.md", "utf8");
+  assert.equal((await call("get_skill", { skill })).content[0].text, source);
   assert.ok(!(await tools()).includes("check_coc7_skill"));
   await first.disconnect();
   const second=await openGMTab(t,address,{system:{id:"CoC7",version:"9.2"},world:"broadcast"},config=>{
@@ -135,6 +140,8 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
   });
   const keeper=await discover();
   assert.equal(keeper.adapter.guide,"CoC7");
+  assert.ok(!keeper.adapter.skills.some(s => s.id === skill));
+  assert.equal((await call("get_skill", { skill })).content[0].text, source);
   assert.ok((await tools()).includes("check_coc7_skill"));
   assert.ok(!(await tools()).includes("use_activity"));
   assert.equal(second.events.preCreateChatMessage,undefined);
@@ -144,6 +151,7 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
   await openGMTab(t,address);
   const back=await discover();
   assert.equal(back.adapter.id,"dnd5e");
+  assert.deepEqual(back.adapter.skills.find(s => s.id === skill), challenge);
   assert.ok((await tools()).includes("use_activity"));
   assert.ok(!(await tools()).includes("inspect_coc7_card"));
   for (const {worldContext} of [dnd,keeper])
@@ -195,24 +203,49 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const file = p => path.join(dir, p);
   t.after(() => rm(dir, {recursive:true, force:true}));
   for (const name of ["dist/server","dist/module","dist/shared","dist/systems","module","systems","skills",
-    "package.json","LICENSE","scripts/build.mjs","scripts/release.mjs","scripts/release/policy.mjs","tests/helpers"])
+    "package.json","LICENSE","scripts/build.mjs","scripts/adapter-sources.mjs","scripts/release.mjs","scripts/release/policy.mjs","tests/helpers"])
     await cp(name, file(name), {recursive:true});
   await symlink(path.resolve("node_modules"),file("node_modules"),"dir");
   for (const root of ["systems","dist/systems"])
     await cp("tests/fixtures/bellkeepers", file(root + "/bellkeepers"), {recursive:true});
+  // The same local name in a different system must remain independent.
+  await cp("tests/fixtures/bellkeepers/skills/draw-counter", file("systems/dnd5e/skills/draw-counter"), {recursive:true});
   await promisify(execFile)(process.execPath, ["scripts/build.mjs"], {cwd:dir});
+  assert.doesNotMatch(await readFile(file("dist/module/installed.js"), "utf8"), /Transfer a private offer/);
   const helpers = await import(file("tests/helpers/native.mjs"));
   const tabs = await import(file("tests/helpers/gm-tab.mjs"));
   const { address, connect } = await helpers.startNative(t);
   const one = await connect("one"), two = await connect("two", "/mcp");
+  const discover = async client => (await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
+  const readSkill = (client, skill) => client.callTool({name:"get_skill",arguments:{skill}});
+  const skills = [
+    {id:"bellkeepers.draw-counter",description:"Draw a tower counter and check who can see its color."},
+    {id:"bellkeepers.private-offer",description:"Transfer a private offer between keepers."},
+  ];
+  for (const client of [one,two]) {
+    const tool = (await client.listTools()).tools.find(tool => tool.name === "get_skill");
+    for (const {id,description} of skills) {
+      const body = await readFile(file("systems/bellkeepers/skills/"+id.split(".")[1]+"/SKILL.md"),"utf8");
+      const uri = "concordium://skills/concordium-"+id+"/SKILL.md";
+      assert.ok(tool.inputSchema.properties.skill.enum.includes(id));
+      assert.ok(tool.description.includes(description));
+      assert.ok(client.getInstructions().includes(uri));
+      assert.ok(!client.getInstructions().includes(body));
+      assert.equal((await readSkill(client,id)).content[0].text,body);
+      assert.equal((await client.readResource({uri})).contents[0].text,body);
+    }
+    assert.ok((await readSkill(client,"private-offer")).isError);
+  }
   const system = {id:"bellkeepers",version:"one"};
   const gm = await tabs.openGMTab(t, address, { system });
   const tower = bag => ({ revision:0, bag, spent:new Set() });
   game.tower = tower(["blue","amber"]);
   assert.ok(gm.events.towerChange);
   assert.equal(gm.events.preCreateChatMessage, undefined);
-  const caps = (await one.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
+  const caps = await discover(one);
   assert.equal(caps.adapter.guide,"bellkeepers");
+  assert.deepEqual(caps.adapter.skills,skills);
+  assert.deepEqual((await discover(two)).adapter.skills,skills);
   const listed = (await one.listTools()).tools.map(tool => tool.name);
   for (const id of ["set_initiative","set_condition","combat.roll_initiative"]) {
     assert.ok(!caps.actions.includes(id));
@@ -260,12 +293,27 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   assert.equal((await success("inspect",{keeper:"Ada"})).remaining,0);
   await gm.disconnect();
   assert.equal(gm.events.towerChange, undefined);
-  await tabs.openGMTab(t, address, { system, world: "replacement" });
+  const replacement = await tabs.openGMTab(t, address, { system, world: "replacement" });
   game.tower = {...tower(["blue"]),revision:2,draw:{from:"Ada",to:"Bo",color:"blue"}};
   const fresh = operation(one,await context(one));
   for (const r of [await send("accept",choice),await fresh("accept",choice),await fresh("bogus",{}),
     await fresh("offer",{revision:2}),await fresh("draw",request,true)]) assert.ok(r.isError);
   assert.equal(game.tower.revision,2);
+  await replacement.disconnect();
+  const dnd = await tabs.openGMTab(t, address, { world:"different" });
+  for (const client of [one,two]) {
+    const {adapter} = await discover(client);
+    assert.equal(adapter.guide,"dnd5e");
+    assert.ok(adapter.skills.some(s => s.id === "dnd5e.draw-counter"));
+    assert.ok(adapter.skills.every(s => s.id.startsWith("dnd5e.")));
+    assert.match((await readSkill(client,"bellkeepers.private-offer")).content[0].text,/Transfer an offer/);
+    assert.deepEqual((await discover(client)).adapter,adapter);
+  }
+  await dnd.disconnect();
+  await tabs.openGMTab(t, address, { system:{id:"bellkeepers",version:"unsupported"}, world:"fallback" });
+  const fallback = (await discover(one)).adapter;
+  assert.equal(fallback.support,"core_only");
+  assert.deepEqual(fallback.skills,[]);
 });
 
 test("stable family boundaries separate real evidence, previews, unsupported cores and provisional releases", () => {
