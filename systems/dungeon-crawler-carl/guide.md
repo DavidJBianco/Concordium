@@ -21,7 +21,7 @@ Record the original message UUID, exact actor or token, player, audience, declar
 
 Use `inspect_carl_card` when available for the exact `subjectUuid` and original `messageUuid`. Include a GM-identified `replacementUuid` in that same read if applicable. Compare visible dice with the recorded stakes, current Favor and skill mark. Carl does not reliably link rerolls. Confirm the replacement and spend with the owner. A later roll or changed balance alone proves neither. Keep withheld outcomes private.
 
-If references are missing, follow the combat guide for one narrow history window. Reuse it across a party check or race. Match each contribution or leg to the correct actor, round and audience against the GM record. Keep ambiguous attempts open. Never poll or reread a confirmed turn.
+If references are missing, follow `recovery` for one narrow history window. Reuse it across a party check or race. Match each contribution or leg to the correct actor, round and audience against the GM record. Keep ambiguous attempts open. Never poll or reread a confirmed turn.
 
 ## Decide before rolling
 

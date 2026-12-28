@@ -177,6 +177,7 @@ Your AI app can read six core guides and three game supplements before you conne
 
 | Guide | Use it for |
 | --- | --- |
+| **Recovery** | Investigating missing rolls, uncertain chat delivery and conflicting records during play |
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |

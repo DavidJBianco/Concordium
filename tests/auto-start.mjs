@@ -148,7 +148,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
   const { resources } = await client.listResources();
   const guides = (await readdir("skills")).filter(s => s.startsWith("concordium-"))
     .map(s => s.slice("concordium-".length)).sort();
-  for (const id of ["setup", "content", "delivery", "combat", "storage", "review"]) assert.ok(guides.includes(id));
+  for (const id of ["setup", "content", "delivery", "combat", "storage", "review", "recovery"]) assert.ok(guides.includes(id));
   const systemFiles = new Map();
   for (const id of ["CoC7", "dnd5e", "dungeon-crawler-carl"]) {
     systemFiles.set(id, "systems/"+id+"/guide.md");
@@ -190,10 +190,14 @@ test("MCP instructions route to readable guides before a GM connects, without em
     }
     if (skill === "dnd5e") {
       for (const term of ["review_character", "use_activity", "manual fallback", "inspect_activity_card", "confirmedUnused",
-        "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
+        "Do not request both", "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
         assert.ok(text.includes(term), term);
     }
-    if (skill === "delivery") assert.ok(text.includes("clone_scene") && text.includes("read_chat_history"));
+    if (skill === "delivery") assert.ok(text.includes("clone_scene") && text.includes("`recovery`"));
+    if (skill === "recovery") {
+      for (const term of ["Never poll", "Stop when", "messageUuids", "read_chat_history", "internal"])
+        assert.ok(text.includes(term), term);
+    }
     if (skill === "dungeon-crawler-carl") {
       for (const term of ["inspect_carl_card", "ramMessageUuid", "replacementUuid"]) assert.ok(text.includes(term));
     }

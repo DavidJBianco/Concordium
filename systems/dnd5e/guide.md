@@ -34,11 +34,11 @@ Use the `review` guide for a multi-step build. Advice only uses supplied details
 
 ## Recover an interrupted turn
 
-Skip history when existing results and current state suffice. Recover a missing reference using the combat guide. For an interrupted attack, spell or item use, pass the original usage `messageUuid` to `inspect_activity_card` when advertised. Compare caster, item, activity, recorded targets and exact linked attacks, saves, damage rolls and current message-linked effects. Check ammunition, uses, slots, HP, effects and placement separately. Never infer spending or application from a roll. Stop for missing links, changed targets, repeated rolls or unresolved reactions. Never use the activity again to resume.
+Use the original usage `messageUuid`. Choose **one** inspection. For a saving throw or spell requiring saves use `inspect_save_card` alone. For other activities use `inspect_activity_card`. Do not request both for the same evidence. Check caster, item, targets, linked attacks, saves, damage and effects. Resolve missing links, changed targets, repeats, resistance and `unmatchedSaves` with the DM. An `inspectionOnly` result authorizes no write. Only Hold Person supports `resolve_save_step`.
 
-For saves, prefer `inspect_save_card` on the original usage message. An `inspectionOnly` result has no authorized next step. Review `unmatchedSaves`, target matches, repeated results, ability, DC, resistance and effect recipients with the DM. Only the Hold Person workflow below supports `resolve_save_step`. Never treat an independent save as linked.
+Verify actual ammunition, slots, uses, HP, placement and reactions separately as relevant. Never repeat a use or infer application from a roll. Stop when evidence suffices. For missing references or conflicting records read `recovery`.
 
-For a disputed concentration or death save, check the relevant damage event, native sheet and automation first. If unresolved, use one narrow history read for that subject and interval. Look for prompts as well as rolls. A Constitution check alone cannot establish a concentration save. Reconcile later healing, stabilization, concentration changes and other damage before deciding what remains. Never request an extra save from silence.
+For a disputed concentration or death save, check the relevant damage event, native sheet and automation first. If unresolved, follow `recovery` for one narrow history read. Look for prompts as well as rolls. A Constitution check alone cannot establish a concentration save. Reconcile later healing, stabilization, concentration changes and other damage before deciding what remains. Never request an extra save from silence.
 
 ## Ordinary checks and spell follow-up
 
