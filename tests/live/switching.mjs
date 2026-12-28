@@ -85,13 +85,28 @@ test("Two retained clients follow one companion across local Foundry worlds", { 
             })
           ).previewId;
           assert.ok(review);
+          const operationId = "3cbbcfc6-5330-4b78-9468-9a1446f74576";
           const privateChat = await call("post_chat", {
+            operationId,
             text: "Private assignment",
             speakerUuid: subjectUuid,
             audience: { kind: "gm" },
           });
+          // Simulate a lost response. A fresh client knows only the original
+          // operation ID and expected world, not the just-created message UUID.
+          const recovery = await server.connect("recovery-" + i);
+          const recoveredWorld = (await invoke(recovery, "describe_capabilities")).structuredContent;
+          assert.equal(recoveredWorld.world, world);
+          const count = await gm.evaluate(() => game.messages.size);
+          const recovered = (await invoke(recovery, "read_chat_history", {
+            worldContext: recoveredWorld.worldContext, operationId, audience: "whisper"
+          })).structuredContent;
+          assert.deepEqual(recovered.messages.map(m => m.messageUuid), [privateChat.messageUuid]);
+          assert.equal(await gm.evaluate(() => game.messages.size), count);
           const history = await call("read_chat_history", { audience: "whisper", speakerUuid: subjectUuid });
           assert.equal(history.messages[0].messageUuid, privateChat.messageUuid);
+          const exact = await call("read_chat_history", { operationId, audience: "whisper" });
+          assert.deepEqual(exact.messages.map(m => m.messageUuid), [privateChat.messageUuid]);
           assert.equal(history.messages[0].text, "Private assignment");
           assert.deepEqual((await call("read_chat_history", { speakerUuid: subjectUuid })).messages, []);
           assert.equal(

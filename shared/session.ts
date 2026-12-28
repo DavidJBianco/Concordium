@@ -43,8 +43,15 @@ const audience = z.discriminatedUnion("kind", [
 ]);
 const speaker = z.string().regex(/^(Actor\.[^.]+|Scene\.[^.]+\.Token\.[^.]+)$/);
 const message = z.string().regex(/^ChatMessage\.[^.]+$/);
+const operationId = z.uuidv4().toLowerCase();
+export const postedOperationId = operationId.optional().describe(
+  "Fresh random UUID v4 for one posted action. Retain before sending. On uncertainty use read_chat_history with this ID, never repeat the write."
+);
 export const historyInput = z.strictObject({
-  limit: z.number().int().min(1).max(25).default(10),
+  messageUuids: z.array(message).min(1).max(25).refine(ids => new Set(ids).size === ids.length, "Supply unique IDs.")
+    .optional().describe("Exact saved messages in request order. Omit pagination and operationId."),
+  operationId: operationId.optional().describe("Recover a posted action by this GM. Omit pagination and messageUuids."),
+  limit: z.number().int().min(1).max(25).optional().describe("Recent history page size, default 10."),
   audience: z.enum(["public", "whisper", "visible"]).default("public")
     .describe("Public only, whispers visible to this GM only, or both. Handle all results privately."),
   beforeUuid: message.optional().describe("Exclusive older-page cursor from nextBeforeUuid."),
@@ -53,11 +60,14 @@ export const historyInput = z.strictObject({
   speakerUuid: speaker.optional().describe("Match the speaker’s recorded Actor UUID or exact scene Token UUID."),
   authorId: uuid.optional().describe("Foundry user ID, independent of the speaker."),
   rollsOnly: z.boolean().default(false)
-});
-export const chatInput = z.strictObject({ text: z.string().trim().min(1).max(12000), audience,
+}).refine(q => !(q.messageUuids && q.operationId) && (!(q.messageUuids || q.operationId) ||
+  !(q.limit || q.beforeUuid || q.afterUuid || q.since !== undefined)),
+  "Choose one exact lookup or a history window.");
+export const chatInput = z.strictObject({ text: z.string().trim().min(1).max(12000), audience, operationId: postedOperationId,
   speakerUuid: speaker.optional()
     .describe("Optional exact token or world actor for in-character speech. The connected GM remains the author.") });
-export const diceInput = z.object({ formula: z.string().trim().min(1).max(200), audience: audience.optional() });
+export const diceInput = z.object({ formula: z.string().trim().min(1).max(200), audience: audience.optional(), operationId: postedOperationId })
+  .refine(i => !i.operationId || i.audience, "Only posted rolls can have an operation ID.");
 export type SessionCommand =
   | ({ action: "inspect_actor" } & z.infer<typeof sheetInput>)
   | ({ action: "give_actor_item" } & z.infer<typeof giveItemInput>)

@@ -32,9 +32,17 @@ Use the `review` guide for a multi-step build. Advice only uses supplied details
 6. Add ordinary gear and spells with `give_actor_item`. Preserve suitable source art. Follow the content guide to find and verify an icon for missing or placeholder art. Check item source, proficiency, preparation and activity labels on the owned copy. To toggle one ordinary leveled spell, pass one change such as `{"kind":"spell","itemUuid":"<owned spell UUID>","expected":false,"value":true}`. Leave always-prepared spells and cantrips to the system. Check actual available slots separately from maximum slots. For explicit initial resources or a reviewed correction only, use a change such as `{"kind":"slot","key":"spell3","expected":0,"value":2}` within the native maximum. Never replenish slots implicitly or use this to resolve a cast.
 7. Use `review_character` in verify mode when available. Check HP, AC, attacks, skill modifiers, inventory, spell DC, slots and readiness with the GM. Assign only the requested player’s ownership and place linked tokens. Verify control and sight on the player client. Report any untested choices and native assistance.
 
+## Recover an interrupted turn
+
+Skip history when existing results and current state suffice. Recover a missing reference using the combat guide. For an interrupted attack, spell or item use, pass the original usage `messageUuid` to `inspect_activity_card` when advertised. Compare caster, item, activity, recorded targets and exact linked attacks, saves, damage rolls and current message-linked effects. Check ammunition, uses, slots, HP, effects and placement separately. Never infer spending or application from a roll. Stop for missing links, changed targets, repeated rolls or unresolved reactions. Never use the activity again to resume.
+
+For saves, prefer `inspect_save_card` on the original usage message. An `inspectionOnly` result has no authorized next step. Review `unmatchedSaves`, target matches, repeated results, ability, DC, resistance and effect recipients with the DM. Only the Hold Person workflow below supports `resolve_save_step`. Never treat an independent save as linked.
+
+For a disputed concentration or death save, check the relevant damage event, native sheet and automation first. If unresolved, use one narrow history read for that subject and interval. Look for prompts as well as rolls. A Constitution check alone cannot establish a concentration save. Reconcile later healing, stabilization, concentration changes and other damage before deciding what remains. Never request an extra save from silence.
+
 ## Ordinary checks and spell follow-up
 
-Use `roll_actor_check` for authorized rolls. For example, a rogue listening through a door makes a skill check with `kind: "skill"` and `key: "prc"`. Use `ste` for Stealth and `inv` for Investigation. Supply the exact token UUID as `subjectUuid` and choose the authorized audience. Let the system roll and post the named skill. Never substitute generic dice plus a copied modifier.
+Use `roll_actor_check` for authorized rolls. With `chat_recovery`, the combat guide’s optional `operationId` also works for posted checks and saves. For example, a rogue listening through a door makes a skill check with `kind: "skill"` and `key: "prc"`. Use `ste` for Stealth and `inv` for Investigation. Supply the exact token UUID as `subjectUuid` and choose the authorized audience. Let the system roll and post the named skill. Never substitute generic dice plus a copied modifier.
 
 For a skill, pass an alternate `ability` only when the DM calls for it. For Strength (Intimidation) use `key: "itm"` and `ability: "str"`. Pass situational `advantage` and `disadvantage` independently so the system can cancel opposing sources. Use `modifier` only for a separate flat adjustment. Read the native `mode`, kept `d20` and total. A missing die or mode means it could not be identified. Never spend Heroic Inspiration automatically.
 
@@ -90,6 +98,8 @@ Read `result.evidence` after typed damage or healing. A confirmed `no_change` ca
 - “Deal 12 fire damage” means `apply_actor_damage` with the original amount, type and supplied properties for D&D5e. Use native handling for resistance, immunity, temporary HP and supported healing. Do not apply them twice.
 - “Subtract 12 regular HP directly” means a GM-specified adjustment. Check current HP and use `set_actor_hp` with the observed `expectedHP` and intended final `hp`. Clarify ambiguous or already mitigated amounts. Never silently substitute direct edits for damage.
 - Use `set_condition` for a supported status. Confirm resulting state. For undo, inspect for intervening changes, including later healing, and ask before overwriting anything changed. Preview undo applies only to recorded document fields. Restoring an HP number may leave other effects in place.
+
+For a GM-approved single damage roll on the acting GM’s own self-only card with one active GM, `apply_actor_damage.source` can reserve the exact recipient. Verify the usage and linked damage card, amount, type, unchanged targets, reactions and automation first. Pass the damage `messageUuid`, current `expectedHP`, `expectedTemp` and `confirmedUnused: true` only after establishing it remains unpaid. A reservation records an attempt. Reconcile actual HP and effects after interruption, even if HP appears unchanged. Never bypass an existing reservation or retry an uncertain application. Use native resolution for complex packets and coordinate multiple GMs.
 
 ## Movement
 

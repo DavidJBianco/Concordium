@@ -19,7 +19,7 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 | Prepare clues | “Make a player handout from the letter. Keep my notes about the author in a separate GM-only entry. Show me the plan first.” |
 | Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
-| Resume play (development build) | “Check [recent chat and rolls](docs/usage.md#read-chat-history) for what happened before the interruption. Tell me privately and leave the game unchanged.” |
+| Resume play (development build) | “Check [saved chat and rolls](docs/usage.md#read-chat-history) after the interruption. Find the original cards and tell me privately what still needs a decision. Don’t post or roll again.” |
 | Manage a campaign | “Check which scenes still reference the old map folder. List the proposed repairs before changing any links.” |
 
 ## How it works

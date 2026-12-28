@@ -123,6 +123,24 @@ test(
       await act("rollFailConsequences", "failedConsequencesRolled");
       const staged = await read();
       const prior = staged.obstacle.snapshot;
+      const { results } = await call("apply_document_batch", {
+        operations: [{ op: "create", type: "JournalEntry", data: { name: "Keeper chase notes" } }]
+      });
+      const journalUuid = results[0].document.uuid;
+      const access = await call("get_document_ownership", { uuid: journalUuid });
+      assert.ok(access.players.every(p => p.effective <= access.levels.none));
+      const markdown = staged.obstacle.checkpointMarkdown;
+      const { pageUuid } = await call("create_markdown_page", { journalUuid, title: "Crossing", markdown });
+      assert.equal((await call("read_markdown_page", { pageUuid })).markdown, markdown);
+      await gm.evaluate(async id => {
+        const sheet = fromUuidSync(id).sheet;
+        await sheet.render({ force: true });
+        await sheet.close();
+        await sheet.render({ force: true });
+      }, pageUuid);
+      await gm.waitForFunction(([id, value]) => fromUuidSync(id).sheet.element.querySelector("code-mirror")?.value === value,
+        [pageUuid, markdown]);
+      await gm.evaluate(id => fromUuidSync(id).sheet.close().then(() => true), pageUuid);
       assert.ok(staged.pending && prior.phase === "resolved");
       assert.deepEqual(
         [prior.chaseUuid, prior.subjectUuid, prior.participantId, prior.locationId],
@@ -150,6 +168,8 @@ test(
       assert.deepEqual(await track(), before);
       await act("validateCard", "closed");
       const closed = await read(prior);
+      const replay = await call("inspect_coc7_card", { worldContext, messageUuid, priorObstaclePageUuid: pageUuid });
+      assert.deepEqual(replay.result.obstacle.comparison, closed.obstacle.comparison);
       const { snapshot, comparison } = closed.obstacle;
       assert.ok(!closed.pending && snapshot.phase === "closed");
       assert.equal(snapshot.currentLocationId, locationId);

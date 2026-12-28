@@ -179,19 +179,22 @@ test("MCP instructions route to readable guides before a GM connects, without em
       assert.doesNotMatch(text, /dnd5e|D&D|advance_character|configure_character|invoke_plan/i);
     }
     if (skill === "combat") {
-      for (const term of ["inspect_token_selection", "set_token_selection", "combat.end"]) assert.ok(text.includes(term));
+      for (const term of ["inspect_token_selection", "set_token_selection", "combat.end", "operationId", "Never poll", "Skip history"]) assert.ok(text.includes(term));
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity|roll_actor_check/i);
     }
     if (skill === "CoC7") {
-      for (const term of ["check_coc7_skill", "inspect_coc7_card", "Keeper", "Sanity", "Luck"]) assert.ok(text.includes(term));
+      for (const term of ["check_coc7_skill", "inspect_coc7_card", "Keeper", "Sanity", "Luck", "existingMessageUuid", "priorObstaclePageUuid"]) assert.ok(text.includes(term));
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity/i);
     }
     if (skill === "dnd5e") {
-      for (const term of ["review_character", "use_activity", "manual fallback",
+      for (const term of ["review_character", "use_activity", "manual fallback", "inspect_activity_card", "confirmedUnused",
         "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
         assert.ok(text.includes(term), term);
     }
-    if (skill === "delivery") assert.ok(text.includes("clone_scene"));
+    if (skill === "delivery") assert.ok(text.includes("clone_scene") && text.includes("read_chat_history"));
+    if (skill === "dungeon-crawler-carl") {
+      for (const term of ["inspect_carl_card", "ramMessageUuid", "replacementUuid"]) assert.ok(text.includes(term));
+    }
     if (skill === "content") assert.ok(text.includes("inspect_actor"));
     assert.ok(!instructions.includes(text));
     assert.equal((await client.readResource({ uri })).contents[0].text, text);

@@ -1,3 +1,4 @@
+import { operationMessages, postedId } from "./chat-operations.js";
 import type { SessionCommand } from "../shared/session.js";
 import { extensions } from "./adapters.js";
 
@@ -22,7 +23,7 @@ interface ChatEntry {
   rolls: StoredRoll[];
   system?: Record<string, unknown>;
 }
-declare const game: { user: { isGM: boolean }; messages: { contents: ChatEntry[] } };
+declare const game: { user: { id: string; isGM: boolean }; messages: { contents: ChatEntry[]; get(id: string): ChatEntry | undefined } };
 
 // Never render a card, run enrichers or send raw flags, HTML, datasets or roll options.
 function plainText(raw?: string) {
@@ -72,12 +73,32 @@ function summary(m: ChatEntry) {
   };
 }
 
-export function readChatHistory(query: Query) {
+export function readChatHistory(query: Query, roster?: Set<string>) {
   if (!game.user.isGM) throw new Error("Chat history requires a connected GM.");
   // Foundry can show a roll placeholder while withholding its content. Omit it
   // entirely, even from cursor resolution, counts and pagination.
-  const visible = game.messages.contents.filter(m => m.visible && m.isContentVisible &&
-    (query.audience === "visible" || (query.audience === "public" ? !m.whisper.length && !m.blind : m.whisper.length || m.blind)));
+  const allowed = (m: ChatEntry) => m.visible && m.isContentVisible &&
+    (query.audience === "visible" || (query.audience === "public" ? !m.whisper.length && !m.blind : m.whisper.length || m.blind));
+  const matches = (m: ChatEntry) => {
+    if (query.rollsOnly && !m.rolls.length) return false;
+    if (query.authorId && m.author?.id !== query.authorId) return false;
+    const refs = speakerRefs(m.speaker);
+    if (roster && (!refs.tokenUuid || !roster.has(refs.tokenUuid))) return false;
+    return !query.speakerUuid || query.speakerUuid === refs.actorUuid || query.speakerUuid === refs.tokenUuid;
+  };
+  if (query.messageUuids || query.operationId) {
+    const ids = query.messageUuids ?? [...(operationMessages(query.operationId!) ?? [])];
+    const messages = [];
+    for (const uuid of ids) {
+      const m = game.messages.get(uuid.slice("ChatMessage.".length));
+      if (!m || m.uuid !== uuid || !allowed(m) || !matches(m)) continue;
+      if (query.operationId && (m.author?.id !== game.user.id || postedId(m) !== query.operationId)) continue;
+      if (query.operationId && messages.length) throw Error("Ambiguous operation. Review the original cards.");
+      messages.push(summary(m));
+    }
+    return { messages, nextBeforeUuid: null };
+  }
+  const visible = game.messages.contents.filter(allowed);
   // Sort a copy. For equal timestamps retain the collection's insertion order.
   visible.sort((a, b) => a.timestamp - b.timestamp);
   const index = (uuid: string) => {
@@ -92,13 +113,8 @@ export function readChatHistory(query: Query) {
   for (let i = end - 1; i >= start; i--) {
     const m = visible[i];
     if (query.since !== undefined && m.timestamp < query.since) break;
-    if (query.rollsOnly && !m.rolls.length) continue;
-    if (query.authorId && m.author?.id !== query.authorId) continue;
-    if (query.speakerUuid) {
-      const refs = speakerRefs(m.speaker);
-      if (query.speakerUuid !== refs.actorUuid && query.speakerUuid !== refs.tokenUuid) continue;
-    }
-    if (messages.length === query.limit) {
+    if (!matches(m)) continue;
+    if (messages.length === (query.limit ?? 10)) {
       nextBeforeUuid = messages[messages.length - 1].messageUuid;
       break;
     }

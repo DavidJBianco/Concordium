@@ -1,3 +1,5 @@
+import { activityLink, damageSource, inspectActivity, visibleCard } from "./cards.js";
+import { reservePost } from "../../module/chat-operations.js";
 import { inspectSaves, resolveStep, supportsFollowup } from "./saves.js";
 import { previewTemplate, castTemplate, checkTemplate, supportsTemplates, clearPlans } from "./templates.js";
 import { reviewCharacter, supportsReview } from "./review.js";
@@ -75,7 +77,12 @@ function sheet(actor: Actor) {
 
 async function execute(command: Command, valid: () => boolean, checks: string[]) {
   switch (command.action) {
-    case "inspect_save_card": return {data: inspectSaves(command.messageUuid)};
+    case "inspect_activity_card": return { data: inspectActivity(command.messageUuid) };
+    case "inspect_save_card": {
+      const card = visibleCard(command.messageUuid, "usage");
+      return { data: card.getAssociatedActivity()?.item?.system?.identifier === "hold-person"
+        ? inspectSaves(command.messageUuid) : inspectActivity(command.messageUuid, true) };
+    }
     case "resolve_save_step": return {data: await resolveStep(command, valid)};
     case "preview_template": return { data: previewTemplate(command, valid, checks) };
     case "cast_template": return exclusive("canvas-activity", async () => ({ data: await castTemplate(command, valid, checks) }));
@@ -101,6 +108,15 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
       return exclusive(actor.uuid, async () => {
         const before = hpValue(actor);
         if (!before) throw new Error("This actor has no HP.");
+        if (command.source) {
+          const { card, key } = damageSource(command, actor.uuid, before);
+          const reservation = crypto.randomUUID();
+          await card.setFlag("concordium", key, reservation);
+          const fresh = hpValue(actor);
+          if (!valid() || !fresh || !Object.is(actorFor(command.subjectUuid), actor) ||
+              damageSource(command, actor.uuid, fresh, reservation).card !== card)
+            throw Error("Damage reserved but state changed. Inspect HP and the source card.");
+        }
         // Native cancellation can resolve with the same Actor as a successful
         // zero-damage hit. Match the completion hook to this exact invocation.
         const options = {};
@@ -119,6 +135,7 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
         const evidence = amount === undefined || current !== actor || !after ? "unconfirmed"
           : before.value === after.value && before.temp === after.temp ? "no_change" : "changed";
         return { data: { subjectUuid: command.subjectUuid, before, after, evidence,
+          ...(command.source && { sourceMessageUuid: command.source.messageUuid }),
           ...(amount !== undefined && current === actor && after && { nativeAmount: amount,
             ...reviewDamage(before, after, amount, actor.type === "character", concentrating,
               game.settings?.get("dnd5e", "rulesVersion") === "modern") }) } };
@@ -132,6 +149,7 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
       const skill = command.kind === "skill";
       if (!Object.hasOwn((skill ? actor.system.skills : actor.system.abilities) ?? {}, command.key)) throw new Error("Unknown check key for this actor.");
       const method = skill ? actor.rollSkill : command.kind === "save" ? actor.rollSavingThrow : actor.rollAbilityCheck;
+      reservePost(command.operationId);
       const rolls = await method.call(actor, {
         [skill ? "skill" : "ability"]: command.key,
         ...(command.ability && { ability: command.ability }),
@@ -153,17 +171,20 @@ async function execute(command: Command, valid: () => boolean, checks: string[])
       const card = CONFIG.ChatMessage?.dataModels?.[type] ? { flavor, type,
         system: { ability, ...(skill && { skill: command.key }) } } : { flavor };
       return { data: { rolls: rolls.map(checkResult),
-        ...(whisper && valid() && await chat(whisper, label, rolls, speaker, card)) } };
+        ...(whisper && valid() && await chat(whisper, label, { rolls, speaker, card, operationId: command.operationId })) } };
     }
   }
 }
 
 export const adapter: Adapter = {
   contract,
-  chatMessage({ type, system }) {
-    if (type !== "check" && type !== "save") return;
+  chatMessage(message) {
+    const { type, system } = message;
+    const link = activityLink(message);
+    if (type !== "check" && type !== "save") return link;
     const { skill, ability } = system ?? {};
     return {
+      ...link,
       ...(typeof skill === "string" && { skill: skill.slice(0, 64) }),
       ...(typeof ability === "string" && { ability: ability.slice(0, 64) })
     };
@@ -233,7 +254,7 @@ export const adapter: Adapter = {
     try {
       const cmd = { ...input, action: op.tool } as Command;
       if (cmd.action === "configure_character" || cmd.action === "advance_character") return checkBuilder(cmd);
-      if (cmd.action === "inspect_save_card" || cmd.action === "resolve_save_step") return { status: "eligible" };
+      if (cmd.action === "inspect_activity_card" || cmd.action === "inspect_save_card" || cmd.action === "resolve_save_step") return { status: "eligible" };
       const actor = actorFor(cmd.subjectUuid) as unknown as Actor & BattleActor;
       switch (cmd.action) {
         case "cast_template": checkTemplate(cmd,checks); break;
@@ -248,6 +269,7 @@ export const adapter: Adapter = {
         case "apply_actor_damage":
           if (!Number.isFinite(hpValue(actor)?.value) || typeof actor.applyDamage !== "function") throw new Error("Native damage unavailable for this subject.");
           checkDamageType(cmd.type);
+          if (cmd.source) damageSource(cmd, actor.uuid, hpValue(actor)!, undefined);
           break;
         case "roll_actor_check": {
           const skill = cmd.kind === "skill";

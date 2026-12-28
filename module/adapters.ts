@@ -4,7 +4,7 @@ import type { DecisionMaker, Contract, Operation, Data, Selection, SystemCommand
 import type { SheetItem, SheetActor } from "./sheet.js";
 import type { Doc } from "./documents.js";
 
-type Refusal = { status: "ineligible" | "unknown"; reason: string }
+type Refusal = { status: "ineligible" | "unknown"; reason: string; existingMessageUuid?: string }
   | { status: "requires_decision"; reason: string; decisionMaker: DecisionMaker };
 type Eligible = { status: "eligible" };
 // An adapter that waits for native data must supply a synchronous final

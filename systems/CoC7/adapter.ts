@@ -1,4 +1,4 @@
-import { obstacleState } from "./obstacle.js";
+import { obstacleState, savedObstacle } from "./obstacle.js";
 import { inspectPreflight, supportsPreflight } from "./preflight.js";
 import { constitutionSource } from "./constitution.js";
 import { inspectChase } from "./chase.js";
@@ -110,6 +110,8 @@ interface Load {
   dicePool?: { difficulty: number; rolledDice: { rolled: boolean }[] };
 }
 interface Message {
+  visible: boolean;
+  isContentVisible: boolean;
   id: string;
   uuid: string;
   author?: { id: string };
@@ -172,6 +174,20 @@ function rollSource(input: RollRequest) {
     bonus: 0,
   };
 }
+// Reuse the duplicate guard's search. Never choose among competing cards or
+// disclose a reference to a hidden card, including an empty roll placeholder.
+function pendingCard(matches: (m: Message) => boolean, reason: string) {
+  let found: Message | undefined;
+  for (const m of game.messages.contents) {
+    if (!matches(m)) continue;
+    if (found) return reason;
+    found = m;
+  }
+  if (!found) return;
+  if (!found.visible || !found.isContentVisible) return reason;
+  return { reason: reason + " " + found.uuid, existingMessageUuid: found.uuid };
+}
+
 function eligibility(input: RollRequest) {
   const { actor, key, method, bonus } = rollSource(input);
   if ("skillUuid" in input) {
@@ -190,13 +206,11 @@ function eligibility(input: RollRequest) {
   if (prompt !== (input.mode === "prompt"))
     return "Check player ownership and Keeper standby settings. Never substitute a roll for a prompt.";
   if (prompt && input.audience !== "public") return "Use public mode for player standby cards.";
-  if (
-    game.messages.contents.some((m) => {
-      const s = load(m);
-      return s?.as === "CoC7Check" && s.isStandby && s.actorUuid === actor.uuid && s.key === key;
-    })
-  )
-    return "A prompt for this check is already pending. Inspect the original card.";
+  const pending = pendingCard(m => {
+    const s = load(m);
+    return s?.as === "CoC7Check" && !!s.isStandby && s.actorUuid === actor.uuid && s.key === key;
+  }, "A prompt for this check is already pending. Inspect the original card.");
+  if (pending) return pending;
   if (typeof method !== "function") return "Native check unavailable.";
 }
 function grade(r: NativeResult) {
@@ -209,7 +223,7 @@ function grade(r: NativeResult) {
   if (r.isRegularFailure) return "failure";
   return null;
 }
-const load = (m: Message) => m.flags.CoC7?.load;
+const load = (m: Message) => m.flags?.CoC7?.load;
 const supported = [
   "CoC7Check",
   "CoC7ConCheck",
@@ -593,7 +607,7 @@ export async function inspect(messageUuid: string, priorObstacle?: unknown) {
 }
 async function check(input: RollRequest, valid: () => boolean) {
   const reason = eligibility(input);
-  if (reason || !valid()) throw Error(reason ?? "Session changed.");
+  if (reason || !valid()) throw Error(typeof reason === "object" ? reason.reason : reason ?? "Session changed.");
   const { actor, key, type, method, bonus } = rollSource(input);
   const seen = new Set(game.messages.contents.map((m) => m.id));
   const difficulty = difficulties.indexOf(input.difficulty) + 1;
@@ -651,17 +665,14 @@ function opposedProblem(input: OpposedInput) {
   }
   const actors = [subject(input.first).actor.uuid, subject(input.second).actor.uuid];
   if (actors[0] === actors[1]) return "Choose two different actors.";
-  if (
-    game.messages.contents.some((m) => {
-      const s = load(m);
-      return s?.as === "CoC7ChatOpposedMessage" && s.cardOpen && actors.every((id) => s.actorRolls?.[actorKey(id)]);
-    })
-  )
-    return "Review the existing open contest first.";
+  return pendingCard(m => {
+    const s = load(m);
+    return s?.as === "CoC7ChatOpposedMessage" && !!s.cardOpen && actors.every(id => s.actorRolls?.[actorKey(id)]);
+  }, "Review the existing open contest first.");
 }
 async function opposed(input: OpposedInput, valid: () => boolean) {
   const problem = opposedProblem(input);
-  if (problem || !valid()) throw Error(problem ?? "Session changed.");
+  if (problem || !valid()) throw Error(typeof problem === "object" ? problem.reason : problem ?? "Session changed.");
   const sides = [input.first, input.second].map((i) => ({ ...i, actor: subject(i).actor }));
   const rolls = sides.map((s) => s.actor.uuid + "#skill#" + s.skillUuid + "#1").join("&&");
   const seen = new Set(game.messages.contents.map((m) => m.id));
@@ -773,6 +784,12 @@ function optionalSetting(key: string) {
   }
 }
 export const adapter: Adapter = {
+  chatMessage(message) {
+    const state = load(message as unknown as Message);
+    if (!state || !supported.includes(state.as)) return;
+    return { kind: state.as, ...(state.isStandby && { pending: "player_roll" }),
+      ...(state.as === "CoC7ChatOpposedMessage" && state.cardOpen && { pending: "contest" }) };
+  },
   contract,
   profile() {
     const fields = Object.fromEntries(pulpSettings.map((key) => [key, optionalSetting(key)]));
@@ -845,14 +862,15 @@ export const adapter: Adapter = {
     }
     const reason =
       _op.tool === "start_coc7_opposed" ? opposedProblem(input as OpposedInput) : eligibility(input as RollRequest);
-    return reason ? { status: "ineligible", reason } : { status: "eligible" };
+    return reason ? { status: "ineligible", ...(typeof reason === "string" ? { reason } : reason) } : { status: "eligible" };
   },
   async run(op, input, valid) {
     if (op.tool === "inspect_coc7_preflight") return inspectPreflight(input);
     if (op.tool === "inspect_coc7_chase") return inspectChase(String(input.itemUuid));
     if (op.tool === "start_coc7_opposed") return exclusive("CoC7.skill", () => opposed(input as OpposedInput, valid));
     if (op.tool === "apply_coc7_first_aid") return exclusive("CoC7.aid", () => firstAid(input as AidInput, valid));
-    if (op.tool === "inspect_coc7_card") return inspect(String(input.messageUuid), input.priorObstacle);
+    if (op.tool === "inspect_coc7_card") return inspect(String(input.messageUuid),
+      input.priorObstaclePageUuid ? savedObstacle(String(input.priorObstaclePageUuid), String(input.messageUuid)) : input.priorObstacle);
     if (op.tool === "check_coc7_skill" || op.tool === "check_coc7_attribute")
       return exclusive("CoC7.skill", () => check(input as RollRequest, valid));
     throw Error("Unsupported CoC7 operation.");

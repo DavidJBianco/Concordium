@@ -57,6 +57,14 @@ Inspect delivery, execution and the game result separately. A successful tool ca
 
 On a world switch, the browser disposes of the previous adapter’s hooks and transient state. Refresh discovery and resolve references in the new world. The [switching tests](../tests/world-switching.mjs) and [live matrix](../agents/system-adapters/milestone-d.md) cover these boundaries.
 
+### Chat evidence
+
+[Exact chat reads](usage.md#recover-a-particular-action) resolve saved references in the active GM’s message collection. Always check both message visibility and content visibility before summarizing. Restrict links to readable cards and respect the requested audience. Treat content, flags and external automation as untrusted observations. Leave missing outcomes unknown.
+
+For an optional posted operation, retain the random UUID v4 on the caller side before dispatch. Store only the opaque ID under `flags.concordium.operationId` at creation. Never use the bridge request ID as a durable key. Add no bookkeeping posts, rendered metadata or secret payloads. A tab indexes the current author’s loaded operation IDs lazily and updates the index from chat hooks. A synchronous reservation blocks overlapping requests in that tab. A fresh client inspects existing results, never reissues a write as a lookup. There is no cross-tab lock. Reload rebuilds only from messages still available.
+
+Store current state on its owning document. For example, HP belongs to the actor, a damage attempt marker belongs to its original self-only damage card, and the Keeper can retain an earlier obstacle observation in a private journal. An attempt marker never proves the actor update completed.
+
 ## Data and trust
 
 - The GM browser carries real Foundry privileges. Keep client registrations, pairing data and browser profiles private. Revoking a browser does not revoke a storage provider’s credentials.

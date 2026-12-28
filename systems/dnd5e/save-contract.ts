@@ -24,18 +24,27 @@ const output = z.looseObject({
     }),
   ),
 });
+const inspection = z.looseObject({ messageUuid, inspectionOnly: z.literal(true), casterUuid: z.string(),
+  targets: z.array(z.looseObject({ tokenUuid: z.string() })), attacks: z.array(z.object({ messageUuid })),
+  damage: z.array(z.object({ messageUuid })) });
 export const saveOperations = [
+  {
+    id: "dnd5e.inspect_activity_card", tool: "inspect_activity_card", revision: 1,
+    input: reviewSaves, output: inspection, requiresAny: ["target_cards"], readOnly: true,
+    audience: "GM only via MCP",
+    description: "Read one original usage card, linked attacks, saves, damage rolls and current message-linked effects. Never infers applied damage or authorizes follow-up."
+  },
   {
     id: "dnd5e.inspect_save_card",
     tool: "inspect_save_card",
     input: reviewSaves,
-    output,
+    output: z.union([output, inspection]),
     revision: 1,
     requiresAny: ["save_followup"],
     readOnly: true,
     audience: "GM only via MCP",
     description:
-      "Inspect a D&D5e Hold Person card, its exact targets, linked saves, current turn and remaining effects. Review again after an interruption.",
+      "Inspect linked saves for a D&D5e usage card. Only Hold Person returns an expected value for follow-up. Other saves are inspectionOnly.",
   },
   {
     id: "dnd5e.resolve_save_step",

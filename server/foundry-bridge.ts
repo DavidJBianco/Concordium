@@ -215,10 +215,18 @@ export class FoundryBridge {
     const reason = blockedAction(this.core, command);
     if (reason) throw new DeliveryError(reason, "not_started");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
-    if (command.action === "read_chat_history") this.require("chat_history");
+    if (command.action === "inspect_encounter" && command.recentActivity) this.require("chat_recovery");
+    if (command.action === "read_chat_history") {
+      this.require("chat_history");
+      if (command.operationId || command.messageUuids) this.require("chat_recovery");
+      else command = { ...command, limit: command.limit ?? 10 };
+    }
+    if ((command.action === "post_chat" || command.action === "roll_dice") && command.operationId)
+      this.require("chat_recovery");
     if (command.action === "give_actor_item" && command.overrides !== undefined && !this.itemOptions?.safeParse(command.overrides).success)
       throw new DeliveryError("Unsupported item overrides. Check adapter.itemOptions.", "not_started");
     if (command.action === "system_operation") {
+      if (command.input.operationId) this.require("chat_recovery");
       try {
         const op = lookup(this.operations, command);
         command = { ...command, input: validateInput(op, command.input, this.adapter!.selection.checks) };
@@ -242,7 +250,7 @@ export class FoundryBridge {
       if (session !== this.session || !("data" in result)) throw new DeliveryError("Session changed. Inspect before retrying.", "unknown");
       const schema = command.eligibility ? z.discriminatedUnion("status", [
         z.strictObject({ eligible: z.literal(true), status: z.literal("eligible") }),
-        z.strictObject({ eligible: z.literal(false), status: z.enum(["ineligible","unknown"]), reason: z.string() }),
+        z.strictObject({ eligible: z.literal(false), status: z.enum(["ineligible","unknown"]), reason: z.string(), existingMessageUuid: z.string().regex(/^ChatMessage\.[\w-]+$/).optional() }),
         z.strictObject({ eligible: z.literal(false), status: z.literal("requires_decision"), reason: z.string(),
           decisionMaker: z.enum(["gm","player","keeper","participant"]) })
       ]) : lookup(this.operations, command).output;

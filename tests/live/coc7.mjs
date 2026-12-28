@@ -37,6 +37,7 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
           {
             name: key,
             type: "skill",
+            ...(key === "First Aid" && { flags: { CoC7: { cocidFlag: { id: "i.skill.first-aid" } } } }),
             system: {
               adjustments: { personal: value },
               base: 0,
@@ -138,6 +139,11 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
     assert.equal(execution.pendingSteps[0].sourceUuid, prompt.messageUuid);
     assert.match(await call("check_coc7_skill", input("Tomas"), true), /already pending/);
     assert.equal(prompt.pending, true);
+    const standby = await call("read_chat_history", { messageUuids: [prompt.messageUuid] });
+    assert.equal(standby.messages[0].extensions.CoC7.pending, "player_roll");
+    const blocked = await call("query_system", { operation: "CoC7.check_coc7_skill", revision: 1,
+      eligibility: true, input: input("Tomas") });
+    assert.equal(blocked.result.existingMessageUuid, prompt.messageUuid);
     await dice([2, 4], player);
     await click(prompt.messageUuid, "rollCheckCard", player);
     await wait((id) => !fromUuidSync(id).flags.CoC7.load.isStandby, prompt.messageUuid);
@@ -205,6 +211,8 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
     const missed = (await check("Leon")).result;
     await dice([3, 2]);
     const aid = (await check("Leon")).result;
+    assert.equal(aid.participants[0].passed, true);
+    assert.ok(await gm.evaluate(id => fromUuidSync(id).system.isSpecificSkill("i.skill.first-aid"), ids.Leon.skillUuid));
     const treatment = {
       messageUuid: aid.messageUuid,
       expectedRevision: aid.revision,
@@ -221,6 +229,9 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
       { healerUuid: ids.Eleanor.subjectUuid },
     ])
       assert.ok(await call("apply_coc7_first_aid", { ...treatment, ...bad }, true));
+    const currentAid = await read(aid.messageUuid);
+    assert.equal(currentAid.participants[0].passed, true);
+    treatment.expectedRevision = currentAid.revision;
     assert.equal((await call("apply_coc7_first_aid", treatment)).result.after, 8);
     assert.equal((await stats("Technician")).hp.value, 8);
     assert.match(await call("apply_coc7_first_aid", { ...treatment, expectedHP: 8 }, true), /reserved/);
@@ -260,6 +271,9 @@ test("CoC7 native procedures", { timeout: 150000 }, (t) =>
         assert.match(await call("start_coc7_opposed", { ...request, second: ids.Technician }, true), /native combat/);
         const post = await call("start_coc7_opposed", request);
         assert.equal(post.execution.status, "pending");
+        const duplicate = await call("query_system", { operation: "CoC7.start_coc7_opposed",
+          revision: 1, eligibility: true, input: request });
+        assert.equal(duplicate.result.existingMessageUuid, post.result.messageUuid);
         assert.match(await call("start_coc7_opposed", request, true), /existing open/);
       }
       await wait((n) => game.messages.size > n, start);

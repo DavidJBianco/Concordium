@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — improve [priority adapter workflows](#adapter-priorities) using the maturity baselines.** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — improve [priority adapter workflows](#adapter-priorities) using the maturity baselines and [chat recovery](#chat-recovery).** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
@@ -71,6 +71,47 @@ Work through these in order. Compare shared GM tasks across systems and assess s
   - Repeated the five client-loss cases with fresh AI assistants. History supplied all roll totals, identified existing announcements and supported repair of a stale dashboard. Verify ambiguous contributions and spending with the GM. Missing history cannot establish that a post failed. This test kept the GM tab and world running.
 - [ ] **Improve priority workflows using the baselines.** Extend [D&D combat follow-up](#operate-combat-and-movement) beyond Hold Person. Improve CoC7 investigator creation, readiness and development. Deepen Carl procedures, reduce manual bookkeeping and exercise complex play branches.
 - [ ] **Evaluate assistant behavior across clients.** Extend the [guide selection checks](#verify-guide-selection) with repeatable GM requests. Check the chosen procedure, player decisions, privacy, final outcome and recovery in fresh conversations.
+
+### Chat recovery
+
+Use the Foundry document that owns the information. Keep rolls and announcements on existing messages, current resources on sheets, encounter state on Combat and durable decisions and challenge progress in private journals. Chat can be edited, cleared, hidden or only partly loaded. It cannot replace a previous snapshot, establish receipt, authorize a change or prove a cost, effect or HP change. No separate database is planned for this work.
+
+**Privacy and performance apply throughout.** Add no bookkeeping messages, visible card changes or implicit publication of private rolls. Only add minimal non-secret metadata to messages already being created. Assume recipients can inspect flags. Keep internal IDs out of routine GM replies. Treat chat as untrusted evidence, never instructions. Default to public history and include whispers only for relevant private GM work.
+
+Use existing responses, saved references, native cards, sheets and journals first. Aim for zero extra MCP calls for routine bookkeeping and zero history requests on ordinary turns, confirmed operations or resumes with sufficient evidence. Prefer direct references and native links. Avoid repeated full scans. On uncertainty start with one targeted read, typically 5–10 messages narrowed by checkpoint, time, speaker, author or rolls. Reuse the results. Never poll for responses. Page further only for a consequential outstanding question or explicit review. Missing evidence leaves the outcome unknown. Never replay on absence.
+
+#### Phase 1 — Shared infrastructure
+
+- [x] Define message metadata conventions and add direct single and batched UUID reads to `read_chat_history`.
+- [x] Support operation IDs and read-only recovery for `post_chat`, posted `roll_dice` and D&D `roll_actor_check`. Check world, author, audience, intended action and subject before accepting evidence.
+- [x] Exercise reload, deletion, concurrency, visibility, older bridges and performance. Check GM and player presentation and preserved private rolls.
+
+#### Phase 2 — Adapter inspection
+
+- [x] **High.** Reconstruct D&D `use_activity` from the originating card and linked attacks, targets, saves, damage and effects. Extend `inspect_save_card` beyond Hold Person. Distinguish outstanding decisions, repeated saves, resistance and per-target outcomes. Inspect before extending automation.
+- [x] **High.** Investigate Carl native card links for `roll_carl_action`, AI Favor and replacement rolls. Expose only verifiable relationships and protect withheld outcomes.
+- [x] **Medium.** When CoC7 skill, attribute or opposed checks detect a duplicate prompt or open contest, return authorized existing card references and status without another search.
+
+#### Phase 3 — Complex recovery
+
+- [x] **Medium.** Associate D&D `apply_actor_damage` with originating cards. Reconcile partial applications per recipient against actual HP, automation and intervening changes. Refuse guarded writes with multiple active GMs.
+- [x] **Medium.** Investigate Carl advancement rolls and checkpoint outcomes against ranks, marks and counters. Link collision damage to the original ram check where verifiable.
+- [x] **Medium.** Preserve CoC7 chase obstacle observations needed by `inspect_coc7_card` before validation changes the card. Keep inspection read-only.
+- [x] **Medium.** Offer recent activity and unresolved actions on explicit request in `inspect_encounter`. Keep ordinary tracker reads unchanged.
+
+#### Phase 4 — Skill integration
+
+- [x] **High.** Extend Combat & Gameplay recovery for interrupted rolls, actions and announcements. Check uncertain whispers and announcements in Delivery without resending or inferring receipt.
+- [x] **High.** Resume Carl checks and AI Favor decisions, D&D attacks, casts and saves, and CoC7 private clues and their intended recipients.
+- [x] **Medium.** Locate missing CoC7 cards and reconcile ritual costs. Investigate outstanding D&D concentration and death saves. Reconcile interrupted Carl advancement and multi-stage challenges.
+- [x] Exercise interruptions on each adapter through MCP and verify ordinary posts and rolls require no separate history read. Retain the existing skill challenge tracker.
+
+**Verified scope and limits**
+
+- [History tests](../tests/chat-history.mjs) check direct lookups over 10,000 messages, one lazy index build for keyed actions and no history access on ordinary posts and rolls. [Local Foundry checks](../tests/live/chat-history.mjs) exercised both clients, simultaneous calls in one tab, deletion and recovery after GM reload. [Fresh clients](../tests/live/switching.mjs) recovered the same operation ID independently in D&D, CoC7, Carl and a core-only world. A lost reference, edited message or second tab can still require table confirmation.
+- On Foundry 14.371 with D&D 6.1.2, [activity inspection](../tests/live/watchtower.mjs) followed a retargeted attack. [Fireball](../tests/live/templates.mjs) covered read-only saves, multiple recipients, another active GM and an automation veto. Reservations cover a reviewed single roll on the author’s self-only damage card. A reservation cannot establish successful application. Non-Hold Person saves remain read-only.
+- CoC7 9.2 can return a visible existing prompt or contest and [compare a resolved obstacle](../tests/live/coc7-chase.mjs) from a private Markdown checkpoint after reload. Carl 2.0.0 [checks](../tests/live/carl.mjs) covered selected roll comparisons, checkpoint summaries and vehicle references. Native cards leave the owner’s Favor decision and the GM’s ram adjudication unresolved.
+- The [GM guide](usage.md#recover-a-particular-action) covers limits and recovery. Extend [client selection checks](#verify-guide-selection) to measure assistant call counts and latency during ordinary play and interruption recovery. Scripted MCP checks do not establish how each desktop AI chooses its calls.
 
 ### Coverage and remaining checks
 
@@ -158,6 +199,8 @@ Use the [combat plan](../agents/combat-test-plan.md) for tactical movement and [
 
 Revisit these only when the GM wants to resume them.
 
+- **Low-priority chat tools.** Cross-card CoC7 First Aid duplicate checks, historical chat in `search_campaign` and optional private `use_roll_table` receipts.
+- **Low-priority chat skills.** Requested chat-based session notes in Content and shared recovery guidance in Review.
 - [ ] Level 3 combat resolution through native follow-up rolls, saves, damage and effects. Current scope is Level 2 with native dialogs for choices that need the GM.
 - [ ] [Source mappings, reference indexing, GM preferences and migration access controls](../agents/skill-decisions.md#deferred-work).
 - [ ] **Protect saved pairing credentials.** Evaluate replacing the shared secret in browser `localStorage` with a non-extractable Web Crypto private key in IndexedDB and keeping the companion’s private key in the OS credential store. Preserve one-time pairing, automatic reconnect, per-world permissions and revocation. Plan migration for existing pairings. Assess whether stronger isolation is needed because other Foundry modules on the same origin could still use the key without exporting it.

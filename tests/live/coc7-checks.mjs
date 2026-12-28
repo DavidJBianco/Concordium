@@ -117,6 +117,9 @@ test("CoC7 shared pools, modifier warnings and owner decisions across a profile 
     };
     const { result: luck } = await call("check_coc7_attribute", request);
     assert.equal(luck.pending, true);
+    const blocked = await call("query_system", { operation: "CoC7.check_coc7_attribute", revision: 1,
+      eligibility: true, input: request });
+    assert.equal(blocked.result.existingMessageUuid, luck.messageUuid);
     assert.match(await call("check_coc7_attribute", request, true), /already pending/);
     const before = await gm.evaluate(() => game.messages.size);
     await gm.evaluate(() => game.settings.set("CoC7", "pulpRuleDoubleMaxHealth", true));

@@ -67,7 +67,7 @@ function options(list?: Option[]) {
 export function behavesAs(a: Activity, kind: string) {
   return a.type === kind || a.isLike?.(kind) === true;
 }
-function saveDetails(a: Activity) {
+export function saveDetails(a: Activity) {
   // The localized save label can name the caster's ability. D&D5e builds its
   // actual roll buttons from save.ability and the prepared save.dc.value.
   if (!behavesAs(a, "save")) return;

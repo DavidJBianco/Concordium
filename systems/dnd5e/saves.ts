@@ -24,6 +24,7 @@ interface Actor {
   endConcentration(effect: Effect): Promise<unknown>;
 }
 interface Card {
+  visible: boolean; isContentVisible: boolean;
   uuid: string;
   id: string;
   whisper: string[];
@@ -36,6 +37,7 @@ interface Card {
     save: { ability: Set<string>; dc: { value: number } };
   };
   getAssociatedRolls(type: string): {
+    visible: boolean; isContentVisible: boolean;
     uuid: string;
     speaker: { token: string; scene: string };
     system: { ability?: string; forceSuccess?: boolean; canResist?: boolean };
@@ -73,7 +75,7 @@ function review(messageUuid: string) {
   const activity = card?.getAssociatedActivity();
   const caster = card?.getAssociatedActor();
   if (
-    !card ||
+    !card?.visible || !card.isContentVisible ||
     card.uuid !== messageUuid ||
     !caster ||
     activity?.item?.system?.identifier !== "hold-person" ||
@@ -104,6 +106,7 @@ function review(messageUuid: string) {
     new Set(targets.map((t) => t.actor)).size !== ids.size ||
     records.some(
       (r) =>
+        !r.visible || !r.isContentVisible ||
         !ids.has("Scene." + r.speaker.scene + ".Token." + r.speaker.token) ||
         r.system.ability !== "wis" ||
         r.rolls.length !== 1 ||

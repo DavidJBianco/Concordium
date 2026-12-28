@@ -13,7 +13,11 @@ export const previewInput = z.object({ updates: z.array(z.object({ uuid, data: z
 export const usePreviewInput = z.object({
   previewId: uuid, operation: z.enum(["apply", "undo"]), fields: z.array(z.object({ uuid, path: z.string().min(1) })).min(1).max(500).optional()
 });
-export const overviewInput = z.object({ combatUuid: uuid });
+export const overviewInput = z.object({ combatUuid: uuid, recentActivity: z.strictObject({
+  since: z.int().nonnegative().describe("Earliest relevant message time in Unix milliseconds."),
+  limit: z.int().positive().max(25).default(5),
+  audience: z.enum(["public", "whisper", "visible"]).default("public")
+}).optional().describe("Only on request. Exact roster token speakers. Activity may be unrelated to this combat.") });
 export const initiativeInput = z.object({ combatantUuid: uuid, initiative: z.number() });
 export const conditionInput = z.object({ subjectUuid: uuid, condition: z.string().min(1), active: z.boolean() });
 export const sceneCueInput = z.object({ sceneUuid: uuid, levelId: uuid.optional(), operation: z.enum(["view", "activate"]) });

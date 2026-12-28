@@ -207,12 +207,14 @@ export const contract = {
       tool: "inspect_coc7_card",
       input: z.strictObject({
         messageUuid,
+        priorObstaclePageUuid: z.string().regex(/^JournalEntry\.[\w-]+\.JournalEntryPage\.[\w-]+$/).optional()
+          .describe("Private journal page containing the resolved checkpointMarkdown for this closed obstacle, instead of priorObstacle."),
         priorObstacle: obstacleSnapshot
           .optional()
           .describe(
             "The original resolved obstacle snapshot, before native validation. Use on that same closed card only.",
           ),
-      }),
+      }).refine(i => !(i.priorObstacle && i.priorObstaclePageUuid), "Choose one prior observation."),
       output: results,
       revision: 1,
       readOnly: true,

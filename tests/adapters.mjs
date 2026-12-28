@@ -167,7 +167,9 @@ test("same clients across systems reject expired, cross-client, read-channel and
   const {worldContext, adapter} = (await call("describe_capabilities")).structuredContent;
   assert.equal(adapter.id, "dnd5e");
   assert.equal(adapter.profile.edition, "2024");
-  assert.ok(adapter.operations.every(op => op.input.properties.subjectUuid && op.output.type === "object"));
+  assert.ok(adapter.operations.every(op =>
+    (op.id === "dnd5e.inspect_activity_card" ? op.input.properties.messageUuid : op.input.properties.subjectUuid)
+    && op.output.type === "object"));
   const listsActivity = async () => (await client.listTools()).tools.some(t => t.name === "use_activity");
   assert.ok(await listsActivity());
   assert.ok(tab.events.preCreateChatMessage);

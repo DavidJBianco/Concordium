@@ -4,7 +4,7 @@ import { runWorld } from "./harness.mjs";
 import { dnd5e, edition } from "./dnd5e.mjs";
 
 test("Foundry 14 • NPC Fireball templates", { timeout: 180000 }, (t) =>
-  runWorld(t, dnd5e, async ({ gm, player, call, caps }) => {
+  runWorld(t, dnd5e, async ({ gm, player, call, caps, join }) => {
     // A fresh Foundry profile may pop up the welcome tour over Cast Spell.
     await gm.addLocatorHandler(gm.locator('.step-button[data-action="exit"]'), (exit) => exit.click());
     const fixture = await gm.evaluate(async (legacy) => {
@@ -256,6 +256,12 @@ test("Foundry 14 • NPC Fireball templates", { timeout: 180000 }, (t) =>
         [...game.user.targets].map((t) => t.document.uuid),
       ];
     }, placed.messageUuid);
+    const review = (await call("inspect_save_card", { messageUuid: placed.messageUuid })).result;
+    assert.equal(review.inspectionOnly, true);
+    assert.equal(review.expected, undefined);
+    assert.deepEqual(review.damage[0].targetUuids.sort(), [...guards].sort());
+    assert.deepEqual(review.save.abilities, ["dex"]);
+    assert.ok(review.targets.every(t => t.matches && t.saveStatus === "unconfirmed"));
     assert.ok(damage[0] > 0);
     assert.deepEqual(damage.slice(1), [[...guards].sort(), [mira]]);
     assert.deepEqual(await state(), [5, 3, 3]);
@@ -300,5 +306,33 @@ test("Foundry 14 • NPC Fireball templates", { timeout: 180000 }, (t) =>
     assert.equal(stopped.result.regionUuid, undefined);
     assert.match(await refused(veto), /used/);
     assert.deepEqual(await state(), [2, 4, 6]);
+
+    // The GM has adjudicated full damage separately. Check reservation
+    // boundaries even if another module vetoes the actual HP change.
+    const source = { messageUuid: review.damage[0].messageUuid, confirmedUnused: true };
+    const packet = async subjectUuid => {
+      const hp = (await call("inspect_actor", { subjectUuid })).extensions.dnd5e.hp;
+      return { subjectUuid, amount: damage[0], type: "fire",
+        source: { ...source, expectedHP: hp.value, expectedTemp: hp.temp } };
+    };
+    const check = async input => (await call("query_system", { operation: "dnd5e.apply_actor_damage",
+      revision: 2, eligibility: true, input })).result;
+    const first = await packet(guards[0]), second = await packet(guards[1]);
+    assert.deepEqual(await check(first), { status: "eligible", eligible: true });
+    const otherId = await gm.evaluate(async () =>
+      (await User.create({ name: "Other GM", role: CONST.USER_ROLES.GAMEMASTER })).id);
+    const other = await join("Other GM");
+    await gm.waitForFunction(id => game.users.get(id).active, otherId);
+    assert.match((await check(first)).reason, /single active GM/);
+    await other.close();
+    await gm.waitForFunction(id => !game.users.get(id).active, otherId);
+    await gm.evaluate(() => Hooks.once("dnd5e.preApplyDamage", () => false));
+    const blocked = await call("apply_actor_damage", first);
+    assert.equal(blocked.execution.status, "unknown");
+    assert.match((await check(first)).reason, /reservation/);
+    assert.equal((await check(second)).eligible, true);
+    const resumed = (await call("inspect_activity_card", { messageUuid: placed.messageUuid })).result;
+    assert.equal(resumed.damage[0].reservations.filter(Boolean).length, 1);
+    assert.deepEqual(await packet(guards[0]), first);
   }),
 );

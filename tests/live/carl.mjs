@@ -244,6 +244,13 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
     const trained = await roll(pc, { kind: "skill", itemUuid: talk, opponent });
     await checkCard(trained, /Talk.*Opposed.*DC\s*13/i);
     assert.equal(trained.advancementMark, "alreadyMarked");
+    const compare = { subjectUuid: pc, messageUuid: assisted.messageUuid, replacementUuid: trained.messageUuid };
+    const recovered = (await call("inspect_carl_card", compare)).result;
+    assert.deepEqual(recovered.cards.map(c => c.rolls[0].total), [13, trained.rolls[0].total]);
+    assert.equal(recovered.replacementLink, "unverified");
+    assert.equal(recovered.favorSpent, "unknown");
+    assert.equal(recovered.current.skills.find(s => s.itemUuid === talk).mark, true);
+    await call("inspect_carl_card", { ...compare, subjectUuid: mob }, true);
     await gm.evaluate(() => game.settings.set("core", "messageMode", "gm"));
     const privateCard = await roll(pc, { ...untrained, opponent }, "gm");
     assert.equal(await player.evaluate((u) => !!fromUuidSync(u)?.isContentVisible, privateCard.messageUuid), false);
@@ -259,9 +266,14 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
     assert.equal(jump.vehicle.difficulty, 14);
     await refuse(await ref(car), { ...road, kind: "drive", maneuver: "stop", difficulty: 14 }, /determined by Move/i);
     await refuse(await ref(car), { kind: "race", driverUuid: pc, advantage: 1, nativeRules: true }, /native vehicle/i);
+    await faces(20, 20);
     const ram = await roll(car, { ...road, kind: "ram", targetEvade: 13 });
     assert.equal(ram.rolls.length, 1);
     assert.equal(ram.vehicle.ramDice, 9);
+    const collision = { kind: "ramDamage", ...road, confirmedHit: true };
+    await call("roll_carl_action", { ...await ref(car), action: { ...collision, ramMessageUuid: race.messageUuid }, audience: "public" }, true);
+    const impact = await roll(car, { ...collision, ramMessageUuid: ram.messageUuid });
+    assert.equal(impact.ramMessageUuid, ram.messageUuid);
     await refuse(await ref(car), { kind: "race", driverUuid: pc }, /Move/);
     const drive = { kind: "drive", driverUuid: pc, nativeRules: true };
     const carRef = await ref(car);
@@ -427,6 +439,10 @@ test("Carl independent world, card privacy, exact sheet and interrupted rewards"
         (i ? [skills[i]] : [skills[i], talk]).map((u) => u.split(".").at(-1)).sort(),
       );
       assert.equal(r.counter, i + 1);
+      assert.ok(r.messageUuid);
+      const review = (await call("inspect_carl_card", { subjectUuid: pc, messageUuid: r.messageUuid })).result;
+      assert.equal(review.current[checkpoint === "session" ? "pendingLevels" : "floor"], r.counter);
+      assert.deepEqual(review.cards[0].rolls.map(d => d.total).sort(), Object.values(r.rolls).sort());
     }
     assert.deepEqual(await gm.evaluate((ids) => ids.map((u) => fromUuidSync(u).system.mark), skills), [false, false]);
     // An interrupted mark must not turn a confirmed card into a retry.

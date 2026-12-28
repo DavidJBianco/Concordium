@@ -1,3 +1,4 @@
+import { resolve } from "../../module/documents.js";
 import { z } from "zod";
 import { inspectChase } from "./chase.js";
 import { obstacleSnapshot, type ObstacleSnapshot } from "./obstacle-contract.js";
@@ -13,6 +14,9 @@ interface Subject {
   actor?: Subject;
   system?: { attribs?: { hp?: { value?: number } } };
 }
+interface Reader { isGM: boolean }
+interface Access { getUserLevel(user: Reader): number }
+declare const game: { users: { contents: Reader[] } };
 declare const foundry: { utils: { fromUuidSync(uuid: string): Subject | undefined } };
 
 const nativeCard = z.object({
@@ -72,6 +76,31 @@ function compare(snapshot: ObstacleSnapshot, prior: unknown) {
   };
 }
 
+// The Keeper may save this in the existing private chase journal. A native
+// card can change in place, so history alone cannot recover the earlier HP.
+function checkpoint(s: ObstacleSnapshot) {
+  return [
+    "### Chase obstacle before validation",
+    "Proposed damage " + s.damage + " · HP " + (s.hp ?? "unknown") + " · Actions " + s.actionCost,
+    "", "```json", JSON.stringify(s), "```"
+  ].join("\n");
+}
+export function savedObstacle(pageUuid: string, messageUuid: string) {
+  const page = resolve(pageUuid) as unknown as Access & { parent: Access; text: { markdown?: string } };
+  if (game.users.contents.some(u => !u.isGM && (page.parent.getUserLevel(u) > 0 || page.getUserLevel(u) > 0)))
+    throw Error("Select a Keeper-only checkpoint page and parent journal.");
+  const source = page.text.markdown ?? "";
+  const records = [];
+  for (const block of source.matchAll(/^```json\r?\n([^\n]+)\r?\n```\r?$/gm)) {
+    try {
+      const row = obstacleSnapshot.safeParse(JSON.parse(block[1]));
+      if (row.success && row.data.messageUuid === messageUuid) records.push(row.data);
+    } catch { /* Unrelated journal content. */ }
+  }
+  if (records.length !== 1) throw Error("Check the unique saved checkpoint for this exact obstacle.");
+  return records[0];
+}
+
 export async function obstacleState(m: Message, prior?: unknown) {
   const load = m.flags.CoC7?.load;
   if (load?.as !== "CoC7ChatChaseObstacle") {
@@ -116,5 +145,6 @@ export async function obstacleState(m: Message, prior?: unknown) {
     hp: currentHp(participant.subjectUuid, participant.actorUuid),
   });
   if (!result.success) unconfirmed();
-  return { snapshot: result.data, routeObstacle: location.obstacle, comparison: compare(result.data, prior) };
+  return { snapshot: result.data, ...(result.data.phase === "resolved" && { checkpointMarkdown: checkpoint(result.data) }),
+    routeObstacle: location.obstacle, comparison: compare(result.data, prior) };
 }

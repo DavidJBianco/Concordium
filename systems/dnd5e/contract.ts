@@ -1,3 +1,4 @@
+import { postedOperationId } from "../../shared/session.js";
 import { saveOperations } from "./save-contract.js";
 import { templateOperations } from "./template-contract.js";
 import { reviewInput, reviewOutput } from "./review-contract.js";
@@ -15,12 +16,12 @@ const tokens = z.array(z.string().regex(/^Scene\.[^.]+\.Token\.[^.]+$/)).max(100
   .refine(list => new Set(list).size === list.length, "Supply each token only once.");
 export const hpInput = z.strictObject({ ...actor, expectedHP: z.number().int().nonnegative(), hp: z.number().int().nonnegative() });
 export const checkInput = z.strictObject({
-  ...actor, kind: z.enum(["ability", "save", "skill"]), key: z.string().min(1), audience: audience.optional(),
+  ...actor, kind: z.enum(["ability", "save", "skill"]), key: z.string().min(1), audience: audience.optional(), operationId: postedOperationId,
   ability: z.string().min(1).optional().describe("Alternative ability for a skill only, as ruled by the DM."),
   advantage: z.boolean().optional().describe("Include a situational source of advantage."),
   disadvantage: z.boolean().optional().describe("Include a situational source of disadvantage."),
   modifier: z.int().min(-100).max(100).optional().describe("Flat situational adjustment only. Exclude bonuses already on the sheet.")
-});
+}).refine(i => !i.operationId || i.audience, "Only posted checks can have an operation ID.");
 export const activityInput = z.strictObject({
   subjectUuid: uuid.describe("Exact scene Token UUID or world Actor UUID."),
   itemUuid: uuid.describe("Owned item UUID from inspect_actor on this subject."),
@@ -34,6 +35,10 @@ export const activityInput = z.strictObject({
 });
 export const damageInput = z.strictObject({
   subjectUuid: uuid, amount: z.number().int().positive(), type: z.string().min(1).describe("A D&D5e damage type, healing, or temphp."),
+  source: z.strictObject({
+    messageUuid: z.string().regex(/^ChatMessage\.[\w-]+$/),
+    expectedHP: z.int().nonnegative(), expectedTemp: z.int().nonnegative(), confirmedUnused: z.literal(true)
+  }).optional().describe("GM-reviewed, unapplied single damage roll on your private card. Check automation first. Reserves that recipient before applying."),
   properties: z.array(z.string().min(1)).max(30).default([])
 });
 
@@ -151,7 +156,7 @@ export const contract = {
           pendingSteps: remainingSteps.map((instruction, index) => ({ id: "damage_review_" + index, instruction,
             sourceUuid: String(result.subjectUuid), decisionMaker: "gm" })) };
       },
-      output: z.strictObject({ subjectUuid: uuid, before: hitPoints, after: hitPoints.nullable(),
+      output: z.strictObject({ subjectUuid: uuid, sourceMessageUuid: uuid.optional(), before: hitPoints, after: hitPoints.nullable(),
         evidence: z.enum(["changed", "no_change", "unconfirmed"]), nativeAmount: z.number().optional(),
         zeroHP: z.enum(["droppedToZero", "damageAtZero", "massiveDamage"]).optional(),
         concentrationDC: z.int().optional(), checkConcentrationEnd: z.boolean().optional() }) },

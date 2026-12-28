@@ -15,6 +15,7 @@ const subject = {
   subjectUuid: z.string().regex(/^(Actor\.[\w-]+|Scene\.[\w-]+\.Token\.[\w-]+)$/),
   expectedRevision: z.string().min(1),
 };
+const message = z.string().regex(/^ChatMessage\.[\w-]+$/);
 const audience = z.enum(["public", "gm"]);
 const rank = z.int().min(0).max(20),
   bounded = z.int().min(0).max(300);
@@ -151,6 +152,7 @@ export const roll = z.strictObject({
       driverUuid: worldActor,
       move: z.int().positive().max(1000),
       confirmedHit: z.literal(true),
+      ramMessageUuid: message.optional().describe("Original core ram card. Verify hit, driver and Move separately."),
     }),
   ]),
 });
@@ -261,6 +263,7 @@ const action = op(
   "Roll a native stat, untrained (disadvantage), owned skill, standalone attack, damage, driving, ram or race card. Supply opponent for opposed checks and maneuver for driving. Clear targets first. Vehicles use core rules and current Move in feet. Confirm targetEvade for ram and roll ramDamage only after a hit. Marks eligible public trained crawler skills. Review private marks separately. Withhold outcomes for Favor decisions. No automatic damage.",
   z.object({
     messageUuid: ref,
+    ramMessageUuid: message.optional(),
     subjectUuid: ref,
     rolls: z.array(z.object({ formula: ref, total: z.number() })),
     check: z
@@ -344,6 +347,15 @@ export const contract: Contract = {
     ),
     action,
     {
+      id: id + ".inspect_carl_card", tool: "inspect_carl_card", revision: 1, readOnly: true, requiresAny: ["checks"],
+      audience: "GM only via MCP",
+      input: z.strictObject({ subjectUuid: subject.subjectUuid, messageUuid: message,
+        replacementUuid: message.optional().describe("GM-selected candidate only. No native reroll link.") })
+        .refine(i => i.messageUuid !== i.replacementUuid, "Choose two different cards."),
+      output: z.looseObject({ subjectUuid: ref, cards: z.array(z.looseObject({ messageUuid: message })).min(1).max(2) }),
+      description: "Inspect exact Carl cards, current Favor, counters and marks privately. Verify replacement and spending with the owner. No automatic decision."
+    },
+    {
       id: id + ".preview_carl_damage",
       tool: "preview_carl_damage",
       revision: 1,
@@ -374,7 +386,7 @@ export const contract: Contract = {
       "advancement",
       advancement,
       "Run one confirmed native end-session or end-floor checkpoint for an independent crawler. This also changes a counter. Check marked skills and timing first.",
-      z.object({ subjectUuid: ref, counter: z.number(), rolls: z.record(z.string(), z.number()) }),
+      z.object({ subjectUuid: ref, counter: z.number(), messageUuid: message.nullable(), rolls: z.record(z.string(), z.number()) }),
       true,
     ),
   ],

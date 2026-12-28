@@ -67,14 +67,14 @@ function hold() {
   const focus = { id: "f", uuid: "Actor.c.ActiveEffect.f" };
   const caster = { uuid: "Actor.c", concentration: { effects: new Set([focus]) } };
   const save = {
-    uuid: "ChatMessage.r",
+    uuid: "ChatMessage.r", visible: true, isContentVisible: true,
     speaker: { token: "t", scene: "s" },
     flags: {},
     system: { ability: "wis" },
     rolls: [{ total: 5, options: { target: 15 }, isSuccess: false }],
   };
   const card = {
-    uuid: "ChatMessage.usage",
+    uuid: "ChatMessage.usage", visible: true, isContentVisible: true,
     whisper: [],
     system: { concentration: "f", targets: [{ token: token.uuid, actor: actor.uuid }] },
     getAssociatedActivity: () => ({
@@ -162,4 +162,10 @@ test("Hold Person binds creature type, immunity and cast level to the reviewed d
   card.system.scaling = 0;
   card.system.targets.push({ token: "Scene.s.Token.b", actor: "Actor.b" });
   assert.throws(inspect, /target count/);
+});
+
+test("concealed linked saves cannot authorize a follow-up", () => {
+  const { save, inspect } = hold();
+  save.isContentVisible = false;
+  assert.throws(inspect, /Ambiguous/);
 });

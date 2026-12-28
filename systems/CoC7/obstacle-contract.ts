@@ -26,6 +26,7 @@ export const obstacleSnapshot = z.strictObject({
 
 export const obstacle = z.strictObject({
   snapshot: obstacleSnapshot,
+  checkpointMarkdown: z.string().optional(),
   routeObstacle: z.enum(["none", "hazard", "barrier", "unspecified"]),
   comparison: z
     .strictObject({

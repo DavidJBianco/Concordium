@@ -1,3 +1,4 @@
+import { readChatHistory } from "./chat-history.js";
 import { extensions } from "./adapters.js";
 import { resolve, type Doc } from "./documents.js";
 import { actorFor, exclusive } from "./session.js";
@@ -87,8 +88,13 @@ export async function handleCampaign(command: CampaignCommand): Promise<{ data: 
       const state = combatState(doc as Battle);
       record(doc.id, state);
       const history = histories.get(doc.id)!;
+      const recent = command.recentActivity && readChatHistory({
+        action: "read_chat_history", rollsOnly: false, ...command.recentActivity
+      }, new Set(state.roster.flatMap(row => row.tokenUuid ? [row.tokenUuid] : [])));
       return {
         data: {
+          ...(recent && { recentActivity: { messages: recent.messages, truncated: !!recent.nextBeforeUuid,
+            scope: "Exact roster speakers only. Check original cards for outstanding decisions." } }),
           combatUuid: doc.uuid, ...state, observedSince: history.since, changes: history.changes, truncated: history.truncated,
           conditions: CONFIG.statusEffects.map(s => ({ id: s.id, name: game.i18n.localize(s.name ?? s.id) })),
           ...extensions("encounter", doc.uuid, (a, report) => a.encounter?.(report))

@@ -1,3 +1,4 @@
+import { carlCards, checkRam, observeCheckpoint } from "./cards.js";
 import { vehicleValues } from "./vehicle.js";
 import { previewHit } from "./damage.js";
 import type { z } from "zod";
@@ -635,6 +636,7 @@ async function rollVehicle(i: RollRequest, op: VehicleAction, options: Data, val
     dice = { roll: combat.signedFormula(balance > 0 ? "2d20kh1" : balance < 0 ? "2d20kl1" : "1d20", bonus) };
   }
   // Never copy a driver's identity into public card text.
+  if (op.kind === "ramDamage" && op.ramMessageUuid) checkRam(i.subjectUuid, op.ramMessageUuid, i.audience);
   const card = await cards.postCard(a, { name, tag: "Core rules", dc: vehicle.difficulty }, dice, {
     ...options,
     privacyOf: pc,
@@ -759,7 +761,8 @@ async function run(i: Input, valid: () => boolean): Promise<Data> {
     const session = i.checkpoint === "session",
       key = session ? "pendingLevels" : "floor",
       counter = s[key] + 1;
-    const outcome = await (session ? a.endSession() : a.endFloor());
+    const { outcome, messageUuid } = await observeCheckpoint(subjectUuid, i.checkpoint, () =>
+      session ? a.endSession() : a.endFloor());
     demand(
       outcome &&
         a.system[key] === counter &&
@@ -768,7 +771,7 @@ async function run(i: Input, valid: () => boolean): Promise<Data> {
           return row?.system.rank === u.rank && row.system.mark === u.mark;
         }),
     );
-    return { subjectUuid, counter, rolls: outcome.rolls };
+    return { subjectUuid, counter, rolls: outcome.rolls, messageUuid };
   }
   const op = i.action,
     o = {
@@ -807,6 +810,7 @@ async function run(i: Input, valid: () => boolean): Promise<Data> {
   }
   return {
     vehicle,
+    ...(op.kind === "ramDamage" && op.ramMessageUuid && { ramMessageUuid: op.ramMessageUuid }),
     advancementMark,
     check,
     driving,
@@ -969,7 +973,17 @@ export const adapter: Adapter = {
       return { status: "ineligible", reason: e instanceof Error ? e.message : "Inspect native sheet." };
     }
   },
-  run(_op, input, valid) {
+  async run(_op, input, valid) {
+    if (_op.tool === "inspect_carl_card") {
+      const subjectUuid = String(input.subjectUuid);
+      const a = actor(subjectUuid);
+      const cards = carlCards(subjectUuid, [String(input.messageUuid),
+        ...(input.replacementUuid ? [String(input.replacementUuid)] : [])]);
+      return { subjectUuid, cards, current: { aiFavor: a.system.aiFavor, pendingLevels: a.system.pendingLevels,
+        floor: a.system.floor, skills: a.items.contents.filter(i => ["skill","spell"].includes(i.type))
+          .map(i => ({ itemUuid: i.uuid, name: i.name, rank: i.system.rank, mark: i.system.mark })) },
+        replacementLink: "unverified", favorSpent: "unknown" };
+    }
     return exclusive(id, () => run(input as Input, valid));
   },
 };

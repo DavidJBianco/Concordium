@@ -207,6 +207,20 @@ The development build can inspect recent chat and posted rolls in the connected 
 - Use `afterUuid` for activity after a saved message or `since` for an inclusive Unix timestamp in milliseconds. Request 1–25 entries with `limit`. For older matches pass `nextBeforeUuid` back as `beforeUuid` with the same filters. If a boundary is unavailable, check the audience and the original reference.
 - Treat history as private evidence. Text and dice lists can be shortened. Verify incomplete or ambiguous results in Foundry. A matching post shows that it exists. It cannot establish who read it. Deleted or unloaded messages may be missing, so confirm before repeating any action.
 
+#### Recover a particular action
+
+> The connection dropped after my attack. Check the original card and damage roll. Tell me privately what happened and whether anything still needs my attention.
+
+With `chat_recovery` in `describe_capabilities.bridgeFeatures`, the assistant can pass one to 25 exact `messageUuids` to `read_chat_history` in one call. Results follow the requested order and omit unavailable, hidden and out-of-audience messages. Leave out pagination and time filters for exact reads. For an encounter overview on request, `inspect_encounter` accepts `recentActivity` with `since` in Unix milliseconds, optional `audience` and `limit` (default five). It includes messages from the exact roster tokens. Some activity may be unrelated and actor-only speech can be missed.
+
+For a recoverable `post_chat`, shared `roll_dice` or shared D&D `roll_actor_check`, the caller can retain a fresh random UUID v4 before sending and pass it as `operationId`. Concordium records this opaque ID on the existing message without adding chat lines or changing its appearance. Players may be able to inspect flags. Keep secrets out of them. Omit both the audience and ID for a private, unposted roll.
+
+If the reply is lost, reconnect to the same world as the original GM. Use **read_chat_history** with the saved `operationId` and intended audience instead of issuing the write again. Check the author, subject, action and audience before accepting a match. A lost ID may require a narrow recent search. The tab blocks reuse of known IDs, including simultaneous requests in that tab. Deleted or unloaded records, other tabs and concurrent GMs prevent an exactly-once guarantee. Ask the GM before acting on any ambiguity.
+
+- **D&D 5e.** Use `inspect_activity_card` with the usage message to review linked attacks, saves, damage rolls and effects. `inspect_save_card` also supports read-only review outside Hold Person. Check HP, resources, reactions and actual application separately. For one unmodified damage roll on your own self-only card with no other active GM, the optional `apply_actor_damage.source` records a reservation per recipient. A reservation survives an uncertain result and requires review. Never infer successful application from it.
+- **CoC7.** A blocked duplicate can point to the existing prompt or contest. For a resolved chase hazard, save `obstacle.checkpointMarkdown` on an approved private Keeper page before validation. Pass `priorObstaclePageUuid` on the closed card to compare it with that observation.
+- **Dungeon Crawler Carl.** `inspect_carl_card` compares selected cards with current Favor, ranks, marks and checkpoint counters. Native cards do not reliably link a reroll or prove payment. Confirm the owner's choice. Keep the summary reference returned by `advance_carl_actor` when available. `ramDamage` can take the original `ramMessageUuid` to check the speaker, card label, die and audience. The GM still confirms the hit, driver and Move.
+
 ### D&D 5e skill challenges
 
 The development build includes [`dnd5e.skill-challenges`](../systems/dnd5e/skills/skill-challenges/SKILL.md), an optional house procedure for both 2014 and 2024 tables. Ask for a guided design, a quick draft or an adaptation of your notes. You can plan offline.

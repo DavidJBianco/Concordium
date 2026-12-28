@@ -4,15 +4,17 @@ import { dnd5e } from "./dnd5e.mjs";
 import { runWorld } from "./harness.mjs";
 
 test("GM history reads saved posts and dice without exposing hidden rolls or changing the log", { timeout: 90000 }, t =>
-  runWorld(t, dnd5e, async ({ gm, player, caps, call }) => {
+  runWorld(t, dnd5e, async ({ gm, player, caps, call, client }) => {
     assert.ok(caps.actions.includes("read_chat_history"));
     const read = (options = {}) => call("read_chat_history", options);
     const snapshot = () => gm.evaluate(() => game.messages.map(m => m.toObject()));
     const subjectUuid = await gm.evaluate(async () =>
       (await Actor.create({ name: "Guide", type: "character" }, { renderSheet: false })).uuid);
-    const anchor = await call("post_chat", { text: "Start", audience: { kind: "public" } });
+    assert.ok(caps.bridgeFeatures.includes("chat_recovery"));
+    const postId = crypto.randomUUID(), checkId = crypto.randomUUID();
+    const anchor = await call("post_chat", { text: "Start", operationId: postId, audience: { kind: "public" } });
     const { result } = await call("roll_actor_check", {
-      subjectUuid, kind: "skill", key: "ath", advantage: true, audience: { kind: "public" }
+      subjectUuid, operationId: checkId, kind: "skill", key: "ath", advantage: true, audience: { kind: "public" }
     });
     const secret = await call("post_chat", { text: "Winch <east> & gate\nKeep private", audience: { kind: "gm" } });
     const hidden = await player.evaluate(async () => {
@@ -52,4 +54,44 @@ test("GM history reads saved posts and dice without exposing hidden rolls or cha
     assert.deepEqual(await snapshot(), before);
     assert.deepEqual(await player.evaluate(ids => ids.map(id => fromUuidSync(id)?.isContentVisible),
       [secret.messageUuid, ...hidden, result.messageUuid]), [false, true, true, true]);
+    const exact = await read({ messageUuids: [result.messageUuid, ...hidden, secret.messageUuid, last] });
+    assert.deepEqual(exact.messages.map(m => m.messageUuid), [result.messageUuid, last]);
+    assert.deepEqual((await read({ operationId: checkId })).messages, [entry]);
+    assert.equal((await read({ operationId: postId })).messages[0].messageUuid, anchor.messageUuid);
+    for (const page of [gm, player]) {
+      await page.waitForFunction(id => !!fromUuidSync(id), result.messageUuid);
+      assert.equal(await page.evaluate(id => document.body.innerText.includes(id), checkId), false);
+      assert.deepEqual(await page.evaluate(id => fromUuidSync(id).flags.concordium, result.messageUuid), { operationId: checkId });
+    }
+    const operationId = crypto.randomUUID();
+    const request = { operationId, formula: "1d20", audience: { kind: "gm" } };
+    const attempts = await Promise.all([1,2].map(() => client.callTool({ name: "roll_dice",
+      arguments: { ...request, worldContext: caps.worldContext } })));
+    assert.equal(attempts.filter(r => !r.isError).length, 1);
+    const rolled = attempts.find(r => !r.isError).structuredContent;
+    assert.deepEqual((await read({ operationId })).messages, []);
+    assert.equal((await snapshot()).length, before.length + 1);
+    await gm.reload();
+    await gm.waitForFunction(() => window.game?.ready &&
+      document.querySelector("#concordium-control button")?.getAttribute("aria-pressed") === "true");
+    let fresh;
+    for (let i = 0; i < 60; i++) {
+      fresh = (await client.callTool({ name: "describe_capabilities", arguments: {} })).structuredContent;
+      if (fresh?.world === caps.world && fresh.worldContext !== caps.worldContext) break;
+      await gm.waitForTimeout(100);
+    }
+    const worldContext = fresh.worldContext;
+    assert.equal(fresh.world, caps.world);
+    assert.notEqual(worldContext, caps.worldContext);
+    const lookup = () => read({ operationId, audience: "whisper", worldContext });
+    const restored = await lookup();
+    assert.equal(restored.messages[0].messageUuid, rolled.messageUuid);
+    assert.equal(restored.messages[0].rolls[0].total, rolled.rolls[0].total);
+    assert.match(await call("roll_dice", { ...request, worldContext }, true), /already used/);
+    assert.match(await call("post_chat", { text: "Changed", audience: { kind: "public" }, operationId: postId, worldContext }, true), /already used/);
+    assert.equal((await snapshot()).length, before.length + 1);
+    await gm.evaluate(id => fromUuidSync(id).delete(), rolled.messageUuid);
+    assert.deepEqual((await lookup()).messages, []);
+    assert.match(await call("roll_dice", { ...request, worldContext }, true), /already used/);
+    assert.equal((await snapshot()).length, before.length);
   }));

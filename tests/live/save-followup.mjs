@@ -108,6 +108,9 @@ for (const bothFail of [false, true])
       };
       assert.equal(state.maxTargets, 2);
       await step("initial", gate);
+      const activity = (await call("inspect_activity_card", { messageUuid })).result;
+      assert.equal(activity.targets.find(t => t.tokenUuid === gate).saveStatus, "failure");
+      assert.equal(activity.targets.find(t => t.tokenUuid === loft).saveStatus, "unconfirmed");
       await change("system.traits.ci.value", ["paralyzed"]);
       const immune = (await review()).targets.find(t => t.tokenUuid === gate);
       assert.equal(immune.paralysisImmune, true);

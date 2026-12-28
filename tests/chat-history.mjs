@@ -69,6 +69,26 @@ test("a module without history support cannot receive history requests", async t
   assert.match(reply.content[0].text, /lacks chat_history/);
 });
 
+test("new lookup and operation fields never fall through to an older history bridge", async t => {
+  const { address, connect } = await startNative(t);
+  const client = await connect("history-only");
+  const gm = await connectGM(address, { features: ["chat_history"] });
+  t.after(() => gm.terminate());
+  const worldContext = await context(client, gm);
+  const operationId = crypto.randomUUID();
+  for (const [name, args] of [
+    ["read_chat_history", { messageUuids: ["ChatMessage.example"] }],
+    ["read_chat_history", { operationId }],
+    ["post_chat", { text: "Stop", audience: { kind: "public" }, operationId }],
+    ["roll_dice", { formula: "1d20", audience: { kind: "gm" }, operationId }],
+    ["inspect_encounter", { combatUuid: "Combat.test", recentActivity: { since: 0 } }]
+  ]) {
+    const result = await client.callTool({ name, arguments: { worldContext, ...args } });
+    assert.equal(result.structuredContent?.status, "not_started");
+    assert.match(result.content[0].text, /lacks chat_recovery/);
+  }
+});
+
 test("history follows the active system and rejects an earlier world context", async t => {
   const { address, connect } = await startNative(t);
   const client = await connect("history");
@@ -96,4 +116,88 @@ test("history follows the active system and rejects an earlier world context", a
     previous = state.worldContext;
     await tab.disconnect();
   }
+});
+
+test("direct lookups preserve order and privacy without scanning the loaded collection", async () => {
+  const data = new Map(Array.from({length: 10000}, (_, i) => [String(i), message(String(i))]));
+  data.set("hidden", { ...message("hidden"), visible: false, get content() { throw Error("hidden"); } });
+  data.set("whisper", message("whisper", { whisper: ["gm"] }));
+  let gets = 0;
+  globalThis.game = { user: { isGM: true }, messages: {
+    get contents() { throw Error("unnecessary history scan"); },
+    get(id) { gets++; return data.get(id); }
+  }};
+  const messageUuids = ["70", "hidden", "1", "missing", "whisper", "88"].map(id => "ChatMessage." + id);
+  assert.deepEqual((await read({ messageUuids })).messages.map(m => m.text), ["70", "1", "88"]);
+  assert.equal(gets, messageUuids.length);
+  assert.deepEqual((await read({ messageUuids, audience: "whisper" })).messages.map(m => m.text), ["whisper"]);
+  for (const extra of [{ limit: 1 }, { beforeUuid: messageUuids[0] }, { since: 0 }, { operationId: crypto.randomUUID() },
+    { messageUuids: [] }, { messageUuids: ["Actor.a"] }, { messageUuids: [...messageUuids, messageUuids[0]] },
+    { messageUuids: Array.from({length: 26}, (_, i) => "ChatMessage." + i) }])
+    assert.equal(historyInput.safeParse({ messageUuids, ...extra }).success, false);
+});
+
+test("posted IDs stay scoped to author and world, with one lazy scan and no automatic replay", async () => {
+  const { diceInput, chatInput } = await import("../dist/shared/session.js");
+  const { checkInput } = await import("../dist/systems/dnd5e/contract.js");
+  const { reservePost } = await import("../dist/module/chat-operations.js");
+  const operationId = crypto.randomUUID();
+  assert.equal(diceInput.safeParse({ operationId, formula: "d20" }).success, false);
+  assert.equal(checkInput.safeParse({ operationId, subjectUuid: "Actor.a", kind: "skill", key: "prc" }).success, false);
+  assert.equal(chatInput.safeParse({ operationId: "internal note", text: "Test", audience: {kind:"public"} }).success, false);
+  const marked = id => message(id, { flags: { concordium: { operationId, other: "unrelated" } } });
+  const data = new Map([["card", marked("card")], ["fake", {...marked("fake"), author: {id:"another"}}]]);
+  let scans = 0;
+  const hooks = {};
+  globalThis.Hooks = { on: (event, handler) => { hooks[event] = handler; } };
+  globalThis.game = { user: { isGM: true, id: "user" }, messages: {
+    get contents() { scans++; return [...data.values()]; }, get: id => data.get(id)
+  }};
+  reservePost();
+  assert.equal(scans, 0);
+  const query = () => read({ operationId });
+  const initial = await query();
+  assert.deepEqual(initial.messages.map(m => m.text), ["card"]);
+  assert.doesNotMatch(JSON.stringify(initial), /unrelated|operationId/);
+  assert.throws(() => reservePost(operationId), /already used/);
+  for (let i = 0; i < 100; i++) reservePost(crypto.randomUUID());
+  data.set("second", marked("second"));
+  hooks.createChatMessage(data.get("second"));
+  await assert.rejects(query(), /Ambiguous/);
+  data.get("second").isContentVisible = false;
+  data.get("card").flags = {};
+  assert.deepEqual((await query()).messages, []);
+  assert.equal(scans, 1);
+  game.messages = { contents: [], get: () => undefined };
+  assert.deepEqual((await query()).messages, []);
+  reservePost(operationId);
+  assert.throws(() => reservePost(operationId), /already used/);
+});
+
+test("successful ordinary posts and private dice never read history or create bookkeeping messages", async t => {
+  const { address, connect } = await startNative(t);
+  const client = await connect("ordinary-turn");
+  let posts = 0;
+  const tab = await openGMTab(t, address, {system: { id: "fixture", version: "1" }}, config => {
+    game.messages = { get contents() { throw Error("unexpected history scan"); },
+      get() { throw Error("unexpected history lookup"); } };
+    config.ChatMessage.documentClass.create = async data => {
+      assert.equal(data.flags, undefined);
+      return { uuid: "ChatMessage.m" + ++posts, whisper: data.whisper };
+    };
+    globalThis.foundry = { ...globalThis.foundry, utils: { escapeHTML: text => text },
+      dice: { Roll: { create: formula => ({ evaluate: async () => ({ formula, total: 4 }) }) } } };
+  });
+  const worldContext = await context(client);
+  const run = async (name, input) => {
+    const result = await client.callTool({ name, arguments: { worldContext, ...input } });
+    assert.ok(!result.isError, result.content[0].text);
+    return result.structuredContent;
+  };
+  await run("post_chat", { text: "Go", audience: { kind: "public" } });
+  await run("roll_dice", { formula: "1d6", audience: { kind: "public" } });
+  const roll = await run("roll_dice", { formula: "1d6" });
+  assert.equal(roll.messageUuid, undefined);
+  assert.equal(posts, 2);
+  await tab.disconnect();
 });

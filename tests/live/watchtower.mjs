@@ -14,7 +14,7 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
       if (!response.execution) return response;
       assert.equal(response.delivery, "confirmed");
       assert.equal(response.execution.status, name === "use_activity" ? "pending" : "complete");
-      assert.equal(response.execution.retrySafe, name === "query_system");
+      assert.equal(response.execution.retrySafe, name === "query_system" || name === "inspect_activity_card");
       if (name === "use_activity") {
         const [step] = response.execution.pendingSteps;
         assert.equal(step.sourceUuid, response.result.messageUuid);
@@ -69,6 +69,7 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
       combatantIds: placements.slice(1).map((p) => p.combatantUuid.split(".").pop()),
     });
     const roster = await call("inspect_encounter", { combatUuid });
+    assert.equal(roster.recentActivity, undefined);
     assert.equal(roster.round, 0);
     assert.equal(roster.roster.filter((r) => r.initiative !== null).length, 2);
     assert.equal(
@@ -256,6 +257,11 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
     assert.equal((await check("use_activity", fire)).eligible, true);
     assert.equal((await check("use_activity", { ...fire, itemUuid: "Item.missing" })).eligible, false);
     assert.ok(previous === (await snapshot()), "Activity checks changed world data or selection");
+    // Pin the disposable attack die so the linked damage path always runs.
+    await gm.evaluate(() => {
+      const original = CONFIG.Dice.randomUniform;
+      CONFIG.Dice.randomUniform = () => { CONFIG.Dice.randomUniform = original; return 0.075; };
+    });
     const shot = await call("use_activity", fire);
 
     assert.equal(shot.attack, "rolled");
@@ -267,6 +273,12 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
 
     assert.equal(shot.attackRolls[0].targets[0].tokenUuid, gate);
     assert.ok(await hiddenFromPlayer(shotIds));
+    const recent = async audience => (await call("inspect_encounter", { combatUuid,
+      recentActivity: { since: 0, audience } })).recentActivity.messages;
+    const observed = await recent("visible");
+    assert.ok(observed.some(m => m.messageUuid === shot.messageUuid));
+    assert.equal(observed.find(m => m.messageUuid === shotIds[1]).extensions.dnd5e.usageMessageUuid, shot.messageUuid);
+    assert.ok(!(await recent("public")).some(m => shotIds.includes(m.messageUuid)));
     const damage = await gm.evaluate(
       async ([id, target]) => {
         const usage = fromUuidSync(id),
@@ -289,11 +301,24 @@ test("Foundry 14 • The Broken Watchtower", { timeout: 180000 }, (t) =>
       [shot.messageUuid, gate],
     );
 
+    const history = await call("inspect_activity_card", { messageUuid: shot.messageUuid });
+    assert.equal(history.attacks[0].messageUuid, shotIds[1]);
+    assert.deepEqual(history.damage[0].targetUuids, [gate]);
+    assert.deepEqual(history.damage[0].rolls.map(r => r.total), damage[1]);
     assert.deepEqual(damage[0], [true]);
     assert.equal(damage[2], 1);
-    if (!damage[3] && damage[1]?.[0] > 0) {
+    assert.ok(!damage[3] && damage[1]?.[0] > 0);
+    {
       const amount = damage[1][0];
-      await call("apply_actor_damage", { subjectUuid: gate, amount, type: "piercing" });
+      const source = { messageUuid: history.damage[0].messageUuid, expectedHP: 7, expectedTemp: 0, confirmedUnused: true };
+      const packet = { subjectUuid: gate, amount, type: "piercing", source };
+      assert.equal((await check("apply_actor_damage", { ...packet, subjectUuid: loft })).eligible, false);
+      assert.equal((await check("apply_actor_damage", { ...packet, amount: amount + 1 })).eligible, false);
+      const applied = await call("apply_actor_damage", packet);
+      assert.equal(applied.sourceMessageUuid, source.messageUuid);
+      const again = await call("inspect_activity_card", { messageUuid: shot.messageUuid });
+      assert.deepEqual(again.damage[0].reservations, ["reserved"]);
+      await call("apply_actor_damage", { ...packet, source: { ...source, expectedHP: applied.after.value } }, true);
       const values = await state();
       assert.equal(values[0][0], Math.max(0, 7 - amount));
       assert.deepEqual(values.slice(1), [
@@ -422,12 +447,17 @@ test("Native character checks and damage handoffs", { timeout: 90000 }, (t) =>
           attributes: { hp: { value: 5, max: 10, tempmax: 2 }, inspiration: true },
         },
       });
+      await game.users.get(owner).update({ character: actor.id });
       return actor.uuid;
     }, await player.evaluate(() => game.user.id));
     const sheet = async () => (await call("inspect_actor", { subjectUuid })).extensions.dnd5e;
     const ownerHP = (value) => player.waitForFunction(
       ([id, hp]) => fromUuidSync(id)?.system.attributes.hp.value === hp, [subjectUuid, value], { timeout: 5000 },
     );
+    // Exercise a fresh owner client with the newly assigned character.
+    await player.reload();
+    await player.waitForFunction(() => window.game?.ready);
+    assert.ok(await player.evaluate(id => fromUuidSync(id)?.isOwner, subjectUuid));
     await ownerHP(5);
     assert.equal((await sheet()).hp.max, 12);
     const { result: check } = await call("roll_actor_check", {
