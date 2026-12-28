@@ -76,3 +76,34 @@ test("shared procedures use folder IDs, valid metadata and regular local files",
   await symlink(folder("concordium-journey"), folder("concordium-alias"));
   await assert.rejects(read, /directory/);
 });
+
+test("primary guides point to bundled specialties without repeating their detailed steps", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const text = new Map(skills.map(s => [s.id, s.text]));
+  // Each example identifies a step owned by the specialty. Actual choice
+  // by a client requires the fresh-conversation checks in desktop-checks.
+  const routes = [
+    ["combat", "recovery", "nextBeforeUuid"],
+    ["delivery", "recovery", "nextBeforeUuid"],
+    ["delivery", "scene-preparation", "clone_scene"],
+    ["content", "character-management", "prototypeToken.texture.src"],
+    ["storage", "storage-setup", "storage check Harbor"],
+    ["storage", "storage-provisioning", "storage plan"],
+    ["storage", "storage-migration", "migrate_assets"],
+    ["storage", "storage-backups", "restore_assets"],
+    ["dnd5e", "dnd5e.characters", "advance_character"],
+    ["dnd5e", "dnd5e.area-templates", "preview_template"],
+    ["dnd5e", "dnd5e.spell-follow-up", "result.expected"],
+    ["CoC7", "CoC7.chases", "priorObstaclePageUuid"],
+    ["CoC7", "CoC7.development", "mastery SAN"],
+    ["CoC7", "CoC7.tomes-and-magic", "inspect_coc7_preflight"],
+    ["dungeon-crawler-carl", "dungeon-crawler-carl.vehicles", "ramMessageUuid"],
+    ["dungeon-crawler-carl", "dungeon-crawler-carl.advancement", "advance_carl_actor"]
+  ];
+  for (const [base, id, step] of routes) {
+    assert.ok(text.get(base)?.includes("`" + id + "`"), base + " should route to " + id);
+    assert.ok(text.get(id)?.includes(step), id + " should cover " + step);
+    assert.ok(!text.get(base).includes(step), base + " duplicated " + step);
+  }
+});

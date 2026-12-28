@@ -71,7 +71,7 @@ For Foundry gameplay changes, use the [combat regression plan](../agents/combat-
 
 ## Automatic guide selection
 
-Concordium bundles [six core guides and three system supplements](usage.md#built-in-foundry-guides). The former `session` guide has been retired. Verify automatic selection separately from explicit retrieval. Count a successful `get_skill` call only when the server returns the matching guide. Record any fallback `resources/read` separately.
+Concordium bundles [shared and system guides with optional procedures](usage.md#built-in-foundry-guides). The former `session` guide has been retired. Verify automatic selection separately from explicit retrieval. Count a successful `get_skill` call only when the server returns the matching guide. Record any fallback `resources/read` separately.
 
 ### Guide selection check
 
@@ -79,19 +79,38 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 
 | Prompt | Expected guides |
 | --- | --- |
-| How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `delivery`, `content` as needed |
+| How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `scene-preparation`, `content` as needed |
 | I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
 | How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `content` |
-| A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `content` |
-| I have a Dungeon Alchemist export. How do I import the map and check its walls? | `delivery` |
+| A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `character-management`, `scene-preparation` as needed |
+| I have a Dungeon Alchemist export. How do I import the map and check its walls? | `scene-preparation` |
 | How do I show the players an image without giving them access to the rest of my journal? | `delivery` and `content` as needed |
 | What will Concordium do if I ask everyone to roll a Perception check? One player controls two PCs. | `combat` |
-| I want an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first? | `storage` |
-| How do I roll back my Foundry world and recover missing images? | `storage` |
+| I want an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first? | `storage-setup` |
+| How do I roll back my Foundry world and recover missing images? | `storage-backups` |
+| How do I create a Spaces bucket using the dashboard? | `storage-provisioning` |
+| How would I move a local scene’s assets to my S3 library? | `storage-migration` |
+| How do I upload an image to an existing folder? | `storage` or `delivery`. Skip provisioning, migration and backups. |
+| My private clue may already have gone out. How do I check? | `recovery`, `delivery` as needed |
+| Help build a level four D&D cleric. | `dnd5e`, `dnd5e.characters` |
+| How do I aim a D&D Fireball and spare an ally? | `dnd5e`, `dnd5e.area-templates` |
+| Resolve repeat saves for Hold Person in D&D. | `dnd5e`, `dnd5e.spell-follow-up` |
+| Resume a CoC7 chase after validating a hazard. | `CoC7`, `CoC7.chases` |
+| How do I handle CoC7 study and ritual costs? | `CoC7`, `CoC7.tomes-and-magic` |
+| How should a Keeper handle chapter development? | `CoC7`, `CoC7.development` |
+| My crawler rammed a barrier. How do I resolve impact? | `dungeon-crawler-carl`, `dungeon-crawler-carl.vehicles` |
+| Check a Carl floor checkpoint. | `dungeon-crawler-carl`, `dungeon-crawler-carl.advancement` |
 | Which D&D 5e activity card should I use to check the original damage recipients? | `dnd5e` |
 | Which total should I read on a Call of Cthulhu Sanity card? | `CoC7` |
 | How do I resolve an untrained check in Dungeon Crawler Carl? | `dungeon-crawler-carl` |
+
+For a live comparison use a disposable local world. Verify the connected build and active system. Repeat the same ordinary request with fresh assistants and the same player authorizations. Record discovery, guide reads, gameplay calls, history queries, elapsed time and MCP time separately. Compare guide characters with `node scripts/skill-sizes.mjs`. Include catalog overhead separately. Distinguish tests of catalog choices from executed retrievals and scripted replays from independent AI decisions.
+
+- For two delegated public checks, a conditional public cue and an unposted die, inspect both player views and the GM log. Expect no specialized recovery guide or history query.
+- Interrupt a shot after retargeting and a save spell after partial damage. Verify original recipients and HP. Expect one appropriate card inspection per unchanged state and no replay. Use positive HP for every target so changes are observable.
+- For a Keeper’s private clue, player prompt and chase checkpoint, verify the excluded viewer, original prompt owner and native position, actions and HP. Keep internal IDs out of routine replies.
+- For Carl, verify the owner’s Favor choice, impact ruling, ranks, marks and checkpoint counters. Supply both roll cards without a separate decision message. Expect direct owner confirmation and no history lookup. Check ram and impact independently.
 
 If a client skips the guides, repeat with “Use Concordium’s built-in help” and record that result separately. A good answer alone does not prove the guide was read.
 

@@ -173,7 +173,7 @@ Review race and class grants during selection. Verify Hotlist, favored class cos
 
 ### Built-in Foundry guides
 
-Your AI app can read six core guides and three game supplements before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
+Your AI app can read shared guides, system guides and specialized procedures before you connect to Foundry. No separate skill installation is needed. For example, try “Use Concordium’s built-in help. I already wrote my campaign. How do I start a new Foundry world and import my notes? Advice only. Leave my game and files untouched.”
 
 | Guide | Use it for |
 | --- | --- |

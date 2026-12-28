@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — complete [selective skill loading](#selective-skill-loading) in order, then resume [priority adapter workflows](#adapter-priorities).** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — resume [priority adapter workflows](#adapter-priorities) using the maturity baselines and [selective skill loading](#selective-skill-loading).** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
@@ -81,7 +81,9 @@ Work through these in order. Compare shared GM tasks across systems and assess s
 - [x] **Phase 3. High-priority adapter procedures.** Extract D&D character planning, creation, verification and advancement, directed area templates, CoC7 chases, and tomes and magic. Check selection and ordinary play before continuing. All 267 tests passed. A fresh assistant selected each specialty from the catalog. The local D&D gate check loaded only Combat and D&D and skipped history. Combined lengths fell to 26,760 for D&D and 27,857 for CoC7.
 - [x] **Phase 4. Storage.** Separate provider setup, explicit provisioning and migration. Preserve everyday file and credential safeguards. Verified the build and 35 targeted discovery, storage and administration checks. The primary storage guide is 6,526 characters before splitting backups.
 - [x] **Phase 5. Medium priorities.** Extract CoC7 development and downtime, D&D spell follow-up, Carl vehicles and advancement, shared scene preparation, actor management and storage backups. All 267 source tests passed. The catalog uses one URI pattern and global scope guidance. Its repeated summaries and ID list now total 6,019 characters. Check actual selections and end-to-end latency next.
-- [ ] **Phase 6. Comparative AI playtests.** Check positive and negative selection, guide volume, calls, latency, missed steps and recovery through MCP. Check isolation after switching systems.
+- [x] **Phase 6. Comparative AI playtests.** Check positive and negative selection, guide volume, calls, latency, missed steps and recovery through MCP. Check isolation after switching systems. All 268 source tests passed. Fresh assistants chose the expected guides for 20 catalog prompts. In disposable local Foundry worlds, ordinary D&D play used only Combat and D&D, six gameplay calls and zero history reads, matching the baseline call counts. A single comparison showed similar elapsed time. Recovery checks covered all three adapters, including a Carl replay that skipped redundant history. Two connected clients followed six world sessions across both transports. Desktop app selection and latency remain [separate checks](#verify-guide-selection).
+
+Final Combat plus primary guide sizes are 25,171 characters for D&D, 26,838 for CoC7 and 20,701 for Carl. Storage is 4,553. The catalog estimate grew from 4,671 to 6,019 characters. Include that cost when evaluating further splits.
 
 ### Chat recovery
 
