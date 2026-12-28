@@ -186,7 +186,9 @@ Your AI app can read six core guides and three game supplements before you conne
 | **D&D 5e** | Character planning, verification, setup and advancement, sheet details, checks, attacks, linked saves, spells, damage, HP and reactions |
 | **Dungeon Crawler Carl** | Crawler, mob and vehicle sheets, action cards, Health Bar, achievements, loot and independent advancement |
 | **CoC7** | Investigator skills, native player prompts, percentile checks, revised cards and Keeper decisions |
-| **Storage, Backup & Recovery** | Shared libraries, asset changes, S3 setup, backups and recovery |
+| **Storage** | Everyday uploads, file changes, reference repairs and deletion |
+| **Storage setup, provisioning and migration** | Connecting a library, creating a bucket, rotating credentials or moving files between libraries |
+| **Backups and recovery** | Checking backup coverage or restoring assets and worlds |
 
 Your AI app can use several guides together. The example above uses Setup and Content Management. For a change involving several steps, try “Use Review and Content to plan these updates. Show me which entries conflict and how you would check them. Stop before applying anything.” Review is guidance for using existing tools. It does not create a saved plan or guarantee rollback. Reading a guide leaves your world and campaign files alone. If your app skips a guide, ask it to use Concordium’s built-in help.
 

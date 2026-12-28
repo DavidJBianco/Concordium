@@ -115,7 +115,7 @@ Use the companion’s [Storage panel](usage.md#use-s3-for-a-campaign) for intera
 | `apply FILE` | Provision the reviewed resources and save the connection. May change remote access and incur charges. |
 | `rotate FILE` | Issue replacement credentials for an existing mapping. Verify access before retiring old keys. |
 
-For administrative requests, see the [request format and permissions](../skills/concordium-storage/SKILL.md#administrative-provisioning-by-explicit-request). Keep the file owner-only outside the campaign and repository. Review the provider, bucket, public access, origins and requested changes before authorizing any write.
+For administrative requests, see the [request format and permissions](../skills/concordium-storage-provisioning/SKILL.md#administrative-provisioning-by-explicit-request). Keep the file owner-only outside the campaign and repository. Review the provider, bucket, public access, origins and requested changes before authorizing any write.
 
 ### Companion storage operations
 

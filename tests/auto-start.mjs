@@ -194,6 +194,13 @@ test("MCP instructions route to readable guides before a GM connects, without em
         assert.ok(text.includes(term), term);
     }
     if (skill === "delivery") assert.ok(text.includes("clone_scene") && text.includes("`recovery`"));
+    if (skill === "storage") {
+      for (const id of ["storage-setup", "storage-migration", "storage-provisioning"]) assert.ok(text.includes(id));
+      assert.doesNotMatch(text, /storage plan|TEMPORARY_ADMIN_ID|migrate_assets/);
+    }
+    if (skill === "storage-provisioning") assert.match(text, /storage plan[\s\S]*explicit approval/);
+    if (skill === "storage-setup") assert.match(text, /storage check/);
+    if (skill === "storage-migration") assert.match(text, /migrate_assets/);
     if (skill === "recovery") {
       for (const term of ["Never poll", "Stop when", "messageUuids", "read_chat_history", "internal"])
         assert.ok(text.includes(term), term);
