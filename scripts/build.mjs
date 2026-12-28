@@ -1,8 +1,8 @@
-import { adapterSources } from "./adapter-sources.mjs";
+import { adapterSources, sharedSkillFiles } from "./adapter-sources.mjs";
 import { build } from "esbuild";
 import { releaseURLs } from "./release/policy.mjs";
 import { buildRelease } from "./release.mjs";
-import { installedModuleId, skillFiles, treeId } from "../dist/server/environment.js";
+import { installedModuleId, treeId } from "../dist/server/environment.js";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -10,6 +10,7 @@ import { ZipFile } from "yazl";
 
 
 const ids = (await readdir("systems", { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name).sort();
+const skillFiles = await sharedSkillFiles();
 const sources = new Map();
 for (const id of ids) {
   if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(id)) throw new Error("Invalid system directory");
@@ -24,6 +25,7 @@ for (const [layer, entry] of [["shared", "contract"], ["module", "adapter"]]) {
   });
   const contents = [
     ...imports,
+    ...(layer === "shared" ? [`export const skillFiles = ${JSON.stringify(skillFiles)};`] : []),
     'export * from "./dist/shared/core.js";',
     'export { lookup, permittedOperations, effectiveChecks, validateInput } from "./dist/shared/systems.js";',
     `export const installed = [${rows.join(",")}];`

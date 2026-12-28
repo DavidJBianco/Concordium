@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
@@ -19,6 +19,27 @@ function parseSkill(file, text) {
   const result = metadata.safeParse(doc.toJS({ maxAliasCount: 0 }));
   if (!result.success) throw new Error(`${file} requires only a lowercase hyphenated name and a nonempty description`);
   return result.data;
+}
+
+// Keep only the reviewed file list and metadata in the server build. Both
+// the checkout and the app read the Markdown from their own resource root.
+export async function sharedSkillFiles(root = "skills") {
+  if (!(await lstat(root)).isDirectory()) throw new Error("Expected a local skills directory");
+  const skills = [];
+  for (const folder of (await readdir(root)).sort()) {
+    if (folder === ".DS_Store") continue;
+    const id = folder.slice("concordium-".length);
+    const dir = join(root, folder);
+    if (!folder.startsWith("concordium-") || !slug.test(id) || !(await lstat(dir)).isDirectory())
+      throw new Error("Invalid shared skill directory " + folder);
+    const name = folder + "/SKILL.md";
+    const file = join(dir, "SKILL.md");
+    if (!(await lstat(file)).isFile()) throw new Error("Expected a regular file for " + name);
+    const header = parseSkill(name, await readFile(file, "utf8"));
+    if (header.name !== folder) throw new Error("Skill name must match its directory in " + name);
+    skills.push({ id, name, description: header.description });
+  }
+  return skills;
 }
 
 // Hash exactly the same Markdown bytes that will be embedded in the server.

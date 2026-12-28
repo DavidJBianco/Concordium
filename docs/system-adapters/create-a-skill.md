@@ -2,7 +2,7 @@
 
 Use a skill for a GM procedure that belongs to one game. Keep the adapter’s essential rules and handoffs in `guide.md`. Add a separate skill when the assistant should load the procedure only for certain requests. Each adapter can have any number of these skills, including none.
 
-Start with a GM request and a [maturity target](maturity.md#choose-the-workflow-and-target). A planning skill can work entirely from the GM’s instructions. For live play, combine existing tools and identify decisions that stay at the table. If the procedure needs a missing Foundry operation, follow the [adapter guide](create-an-adapter.md).
+For cross-system procedures use [shared skill discovery](../architecture.md#selective-skill-loading). Start with a GM request and a [maturity target](maturity.md#choose-the-workflow-and-target). A planning skill can work entirely from the GM’s instructions. For live play, combine existing tools and identify decisions that stay at the table. If the procedure needs a missing Foundry operation, follow the [adapter guide](create-an-adapter.md).
 
 ## Write one Markdown file
 

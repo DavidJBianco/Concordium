@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -210,6 +210,9 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   await symlink(path.resolve("node_modules"),file("node_modules"),"dir");
   for (const root of ["systems","dist/systems"])
     await cp("tests/fixtures/bellkeepers", file(root + "/bellkeepers"), {recursive:true});
+  const sharedText = "---\nname: concordium-draw-counter\ndescription: Count shared tokens.\n---\nShared counter instructions.";
+  await mkdir(file("skills/concordium-draw-counter"));
+  await writeFile(file("skills/concordium-draw-counter/SKILL.md"), sharedText);
   // The same local name in a different system must remain independent.
   await cp("tests/fixtures/bellkeepers/skills/draw-counter", file("systems/dnd5e/skills/draw-counter"), {recursive:true});
   await promisify(execFile)(process.execPath, ["scripts/build.mjs"], {cwd:dir});
@@ -226,6 +229,10 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   ];
   for (const client of [one,two]) {
     const tool = (await client.listTools()).tools.find(tool => tool.name === "get_skill");
+    assert.ok(tool.description.includes("Count shared tokens."));
+    assert.equal((await readSkill(client, "draw-counter")).content[0].text, sharedText);
+    const sharedUri = "concordium://skills/concordium-draw-counter/SKILL.md";
+    assert.equal((await client.readResource({ uri: sharedUri })).contents[0].text, sharedText);
     for (const {id,description} of skills) {
       const body = await readFile(file("systems/bellkeepers/skills/"+id.split(".")[1]+"/SKILL.md"),"utf8");
       const uri = "concordium://skills/concordium-"+id+"/SKILL.md";

@@ -14,6 +14,8 @@ Add an MCP tool when an agent needs a capability the existing tools cannot provi
 
 Prioritize GM tasks, then player benefit. A workflow can justify its own tool when the steps need a shared guarantee, such as resuming an interrupted encounter setup without duplicating tokens.
 
+Keep [selective skill loading](docs/architecture.md#selective-skill-loading) in mind when extending a workflow. Keep ordinary play and pre-action safeguards in the primary guide. Put substantial specialized procedures in discoverable skills and test when to load and skip them.
+
 ## Put code in the right layer
 
 - `shared/` defines command schemas and types used on both sides of the bridge.

@@ -7,33 +7,6 @@ import { checkout, installed } from "./profile.js";
 // the current working directory or a global skills folder.
 const root = path.resolve(checkout);
 export const cli = path.join(root, "dist", "server", installed ? "cli.mjs" : "cli.js");
-export const skillFiles = [
-  {
-    id: "setup", name: "concordium-setup/SKILL.md",
-    description: "Get started, create a new Foundry world, load an existing campaign, assess or adopt a world, choose settings, pair a GM browser or troubleshoot the bridge."
-  },
-  {
-    id: "content", name: "concordium-content/SKILL.md",
-    description: "Import or update campaign content, journals, NPCs, actors, items, folders, compendiums and roll tables. Format read-aloud text, protect secrets, check ownership, token art and vision."
-  },
-  {
-    id: "delivery", name: "concordium-delivery/SKILL.md",
-    description: "Clone scenes, stage media, import maps from Dungeon Alchemist, align grids, place pins, share handouts, check journal permissions, reveal scenes or control playlists and audio."
-  },
-  {
-    id: "combat", name: "concordium-combat/SKILL.md",
-    description: "Operate Foundry combat, initiative, turns, player requests, sheet inspection, selection, targeting, rolls, checks, conditions and item use, token movement and party transitions."
-  },
-  {
-    id: "storage", name: "concordium-storage/SKILL.md",
-    description: "Manage campaign assets and the File Browser, connect S3, check GM keys, CORS and player access, migrate files, repair links, back up or restore assets and worlds."
-  },
-  {
-    id: "review", name: "concordium-review/SKILL.md",
-    description: "Use alongside task guides to plan and review related changes, verify a requested outcome or reconcile an interrupted operation."
-  },
-] as const;
-
 async function localFile(file: string) {
   if (await realpath(file) !== file || !(await stat(file)).isFile())
     throw new Error((installed ? "Expected a regular file in the app bundle: " : "Expected a regular file in this checkout: ") + file);
@@ -76,10 +49,10 @@ export async function loadBundle() {
       hash.update(JSON.stringify([directory, name, await localFile(path.join(folder, name))]));
     }
   }
+  const { installed: adapters, skillFiles } = await import("../shared/installed.js");
   const core = await Promise.all(skillFiles.map(async skill => ({
     ...skill, uri: "concordium://skills/" + skill.name, text: await localFile(path.join(root, "skills", skill.name))
   })));
-  const { installed: adapters } = await import("../shared/installed.js");
   const skills = [...core, ...adapters.flatMap(adapter => {
     const primary = { id: adapter.guide, text: adapter.guideText,
       description: adapter.guideText.match(/^description: (.+)$/m)?.[1] ?? "" };
@@ -93,4 +66,5 @@ export async function loadBundle() {
   const build = hash.update(JSON.stringify(skills)).digest("hex");
   return { build, skills };
 }
+export const guideSummary = (s: Bundle["skills"][number]) => `skill="${s.id}" — ${s.description}`;
 export type Bundle = Awaited<ReturnType<typeof loadBundle>>;

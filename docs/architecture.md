@@ -70,3 +70,11 @@ Store current state on its owning document. For example, HP belongs to the actor
 - The GM browser carries real Foundry privileges. Keep client registrations, pairing data and browser profiles private. Revoking a browser does not revoke a storage provider’s credentials.
 - [Campaign file tools](../server/campaign-files.ts) can work without an open world. Reading a local draft, uploading its artwork and sharing a Foundry handout are separate actions. A private journal cannot make a publicly readable asset URL private.
 - AI clients can send tool results to their providers. Limit reads to the requested material. Follow the [reporting guidance](../SECURITY.md) before sharing diagnostics.
+
+## Selective skill loading
+
+A routine turn should need no extra guide requests as specialties grow. Keep common actions, owner decisions, privacy, pre-action checks and unknown-write safeguards in the primary guides. Group substantial procedures by the GM’s intent. State the trigger and the skill ID where the assistant must decide to load it. Leave occasional short steps in place. Avoid speculative reads, chains of referrals and duplicate procedures. Reuse current guidance in a session. After a reconnect or world switch refresh discovery and check applicability again.
+
+For a shared procedure create `skills/concordium-<id>/SKILL.md` with YAML `name: concordium-<id>`, a concise `description` stating when to use it and a Markdown body. The build validates directories, names and headers and generates the shared catalog used by the server and app packager. Rebuild and restart after edits. Keep system rules in [adapter skills](system-adapters/create-a-skill.md). Both kinds use `get_skill` and the existing MCP resources. Only system-specific extras belong in `adapter.skills`.
+
+Run `npm run build` then `node scripts/skill-sizes.mjs` to compare guide bodies and discovery text. Test a request that should load each new procedure and an ordinary request that should skip it. Check actual calls, input volume and time separately. Discovery text is paid even when the skill stays closed.

@@ -5,7 +5,7 @@ import { isBuiltin } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { skillFiles } from "../dist/server/environment.js";
+import { skillFiles } from "../dist/shared/installed.js";
 
 // Pin the official standalone archive, independently of the build host's Node.
 const runtime = "node-v24.24.0-darwin-arm64";

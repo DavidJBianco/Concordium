@@ -7,7 +7,7 @@ import { version } from "../shared/build-info.js";
 import { bridgePath } from "../shared/bridge-protocol.js";
 import { pairs } from "./pairs.js";
 import { Negotiation } from "./negotiation.js";
-import { cli, treeId } from "./environment.js";
+import { cli, guideSummary, treeId } from "./environment.js";
 import {registerAssetTools, allowsImage} from "./asset-tools.js";
 import {z} from "zod";
 import { registerCampaignTools, campaignInstructions } from "./campaign-tools.js";
@@ -111,8 +111,7 @@ const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
 async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, activity: ServerActivity,
   scope = targetContext.getStore(), onClose?: (dispose: () => void) => void) {
   const runTool = (command: BridgeCommand, markdown = false) => activity.track(() => dispatch(bridge, command, markdown));
-  const guideSummary = (s: Bundle["skills"][number]) => `skill="${s.id}" — ${s.description}`;
-  const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. For live mechanics, first check describe_capabilities. Read adapter.guide and choose relevant optional skills only from the current adapter.skills. Refresh after switching worlds. Other systems’ guides are for explicit offline advice only.";
+  const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Reuse guides already read in this session while applicable. Load specialized procedures only for the current task, never speculatively. For live mechanics, first check describe_capabilities. Read adapter.guide and choose relevant optional skills only from the current adapter.skills. Refresh after switching worlds. Other systems’ guides are for explicit offline advice only.";
   const instructions = [
     "Concordium helps game masters (GMs) operate Foundry VTT through an open GM tab. Local campaign materials are optional. Built-in help works offline without personal files.",
     guidance,

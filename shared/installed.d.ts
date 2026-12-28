@@ -5,3 +5,4 @@ export type InstalledContract = Contract & {
   skills: { id: string; description: string; text: string }[];
 };
 export declare const installed: InstalledContract[];
+export declare const skillFiles: { id: string; name: string; description: string }[];

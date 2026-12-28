@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — improve [priority adapter workflows](#adapter-priorities) using the maturity baselines and [chat recovery](#chat-recovery).** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — complete [selective skill loading](#selective-skill-loading) in order, then resume [priority adapter workflows](#adapter-priorities).** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Repository security
 
@@ -71,6 +71,17 @@ Work through these in order. Compare shared GM tasks across systems and assess s
   - Repeated the five client-loss cases with fresh AI assistants. History supplied all roll totals, identified existing announcements and supported repair of a stale dashboard. Verify ambiguous contributions and spending with the GM. Missing history cannot establish that a post failed. This test kept the GM tab and world running.
 - [ ] **Improve priority workflows using the baselines.** Extend [D&D combat follow-up](#operate-combat-and-movement) beyond Hold Person. Improve CoC7 investigator creation, readiness and development. Deepen Carl procedures, reduce manual bookkeeping and exercise complex play branches.
 - [ ] **Evaluate assistant behavior across clients.** Extend the [guide selection checks](#verify-guide-selection) with repeatable GM requests. Check the chosen procedure, player decisions, privacy, final outcome and recovery in fresh conversations.
+
+### Selective skill loading
+
+[Design principle](architecture.md#selective-skill-loading) for all systems. Keep ordinary play self-contained. Load specialized procedures only when needed and keep descriptions short. Compare against the chat recovery baseline. Original Combat plus primary guide lengths were 36,520 characters for D&D, 36,650 for CoC7 and 24,706 for Carl. Storage was 21,079. Character counts measure input size only.
+
+- [x] **Phase 1. Discovery and measurement.** Discover shared procedures at build time. Preserve IDs, offline resources, client isolation and packaging. Measure common guide combinations and catalog overhead. All 267 source tests passed, including shared and adapter discovery through both transports. The initial catalog occupies 5,273 characters across instructions, tool summaries and the ID list. Use `node scripts/skill-sizes.mjs` after building.
+- [ ] **Phase 2. Recovery.** Extract shared recovery. Prefer one appropriate D&D card inspection, stop searching when evidence suffices and keep internal IDs out of ordinary GM replies. Retain pre-action safeguards.
+- [ ] **Phase 3. High-priority adapter procedures.** Extract D&D character planning, creation, verification and advancement, directed area templates, CoC7 chases, and tomes and magic. Check selection and ordinary play before continuing.
+- [ ] **Phase 4. Storage.** Separate provider setup, explicit provisioning and migration. Preserve everyday file and credential safeguards.
+- [ ] **Phase 5. Medium priorities.** Extract CoC7 development and downtime, D&D spell follow-up, Carl vehicles and advancement, shared scene preparation, actor management and storage backups.
+- [ ] **Phase 6. Comparative AI playtests.** Check positive and negative selection, guide volume, calls, latency, missed steps and recovery through MCP. Check isolation after switching systems.
 
 ### Chat recovery
 
@@ -199,6 +210,7 @@ Use the [combat plan](../agents/combat-test-plan.md) for tactical movement and [
 
 Revisit these only when the GM wants to resume them.
 
+- **Deferred skill splits.** Keep CoC7 Sanity, combat and injuries, routine D&D saves, damage, concentration and death saves, Carl crafting, spells and inventory, party transitions, journal presentation, music and ambience in their current guides. Keep Setup, Review and the already optional D&D Skill Challenges intact. Revisit if usage or size changes.
 - **Low-priority chat tools.** Cross-card CoC7 First Aid duplicate checks, historical chat in `search_campaign` and optional private `use_roll_table` receipts.
 - **Low-priority chat skills.** Requested chat-based session notes in Content and shared recovery guidance in Review.
 - [ ] Level 3 combat resolution through native follow-up rolls, saves, damage and effects. Current scope is Level 2 with native dialogs for choices that need the GM.

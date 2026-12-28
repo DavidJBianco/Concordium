@@ -191,9 +191,9 @@ Your AI app can use several guides together. The example above uses Setup and Co
 
 The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Native prompts depend on the active adapter and the particular check.
 
-In a development build, an adapter can also include [optional skills](system-adapters/create-a-skill.md) for particular GM requests. Ask “Which extra procedures are available for this world?” Your AI app can check `adapter.skills` in `describe_capabilities`. An empty list leaves the main guide available for a supported system. You can still ask for offline advice about a different game.
+In a development build, the assistant can load shared procedures on demand from built-in help. An adapter can also include [optional skills](system-adapters/create-a-skill.md) for particular GM requests. Ask “Which extra procedures are available for this world?” Your AI app can check `adapter.skills` in `describe_capabilities`. An empty list leaves the main guide available for a supported system. You can still ask for offline advice about a different game.
 
-The server loads these files from the app bundle or its own development checkout at startup. After editing a system guide or skill, rebuild both components, reload the matching module, restart the companion and reconnect your AI app. Concordium leaves any skills installed separately in the AI app untouched.
+The server loads these files from the app bundle or its own development checkout at startup. After editing a guide or skill, rebuild both components, reload the matching module, restart the companion and reconnect your AI app. Concordium leaves any skills installed separately in the AI app untouched.
 
 ### Read chat history
 

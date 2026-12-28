@@ -146,7 +146,9 @@ test("MCP instructions route to readable guides before a GM connects, without em
   assert.equal(tool.annotations.openWorldHint, false);
   const getSkill = args => client.callTool({ name: "get_skill", arguments: args });
   const { resources } = await client.listResources();
-  const guides = ["setup", "content", "delivery", "combat", "storage", "review"];
+  const guides = (await readdir("skills")).filter(s => s.startsWith("concordium-"))
+    .map(s => s.slice("concordium-".length)).sort();
+  for (const id of ["setup", "content", "delivery", "combat", "storage", "review"]) assert.ok(guides.includes(id));
   const systemFiles = new Map();
   for (const id of ["CoC7", "dnd5e", "dungeon-crawler-carl"]) {
     systemFiles.set(id, "systems/"+id+"/guide.md");

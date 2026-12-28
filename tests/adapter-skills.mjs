@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { adapterSources } from "../scripts/adapter-sources.mjs";
+import { adapterSources, sharedSkillFiles } from "../scripts/adapter-sources.mjs";
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "adapter-skills-"));
@@ -16,7 +16,7 @@ async function fixture(t) {
     await writeFile(join(folder(name), "SKILL.md"), text);
     return text;
   }
-  return { add, folder, read: () => adapterSources("Test-System", root) };
+  return { add, folder, root, read: () => adapterSources("Test-System", root) };
 }
 
 test("optional skills have stable scoped IDs and contribute to the adapter fingerprint", async t => {
@@ -60,4 +60,19 @@ test("the builder rejects a symlink in place of a bundled skill", async t => {
   await mkdir(folder("draw"), { recursive: true });
   await symlink("../../guide.md", join(folder("draw"), "SKILL.md"));
   await assert.rejects(read, /Unexpected symlink/);
+});
+
+test("shared procedures use folder IDs, valid metadata and regular local files", async t => {
+  const { add, folder, root } = await fixture(t);
+  const read = () => sharedSkillFiles(join(root, "skills"));
+  await add("concordium-journey", "name: concordium-journey\ndescription: >\n  Prepare a\n  journey.");
+  const [entry] = await read();
+  assert.deepEqual(entry, { id: "journey", name: "concordium-journey/SKILL.md", description: "Prepare a journey." });
+  await add("concordium-journey", "name: concordium-other\ndescription: Mismatch");
+  await assert.rejects(read, /must match/);
+  await rm(join(folder("concordium-journey"), "SKILL.md"));
+  await symlink("../../guide.md", join(folder("concordium-journey"), "SKILL.md"));
+  await assert.rejects(read, /regular file/);
+  await symlink(folder("concordium-journey"), folder("concordium-alias"));
+  await assert.rejects(read, /directory/);
 });
