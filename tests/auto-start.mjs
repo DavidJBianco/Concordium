@@ -185,11 +185,11 @@ test("MCP instructions route to readable guides before a GM connects, without em
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity|roll_actor_check/i);
     }
     if (skill === "CoC7") {
-      for (const term of ["check_coc7_skill", "inspect_coc7_card", "Keeper", "Sanity", "Luck", "existingMessageUuid", "priorObstaclePageUuid"]) assert.ok(text.includes(term));
+      for (const term of ["check_coc7_skill", "inspect_coc7_card", "Keeper", "Sanity", "Luck", "existingMessageUuid", "CoC7.chases", "CoC7.tomes-and-magic"]) assert.ok(text.includes(term));
       assert.doesNotMatch(text, /dnd5e|D&D|use_activity/i);
     }
     if (skill === "dnd5e") {
-      for (const term of ["review_character", "use_activity", "manual fallback", "inspect_activity_card", "confirmedUnused",
+      for (const term of ["dnd5e.characters", "dnd5e.area-templates", "use_activity", "manual fallback", "inspect_activity_card", "confirmedUnused",
         "Do not request both", "save.abilities", "save.dcAbility", "save.damageOnSuccess", "rollBonus"])
         assert.ok(text.includes(term), term);
     }
@@ -201,6 +201,10 @@ test("MCP instructions route to readable guides before a GM connects, without em
     if (skill === "dungeon-crawler-carl") {
       for (const term of ["inspect_carl_card", "ramMessageUuid", "replacementUuid"]) assert.ok(text.includes(term));
     }
+    if (skill === "dnd5e.characters") assert.match(text, /review_character[\s\S]*advance_character/);
+    if (skill === "dnd5e.area-templates") assert.match(text, /preview_template.*cast_template/);
+    if (skill === "CoC7.chases") assert.match(text, /priorObstaclePageUuid/);
+    if (skill === "CoC7.tomes-and-magic") assert.match(text, /inspect_coc7_preflight/);
     if (skill === "content") assert.ok(text.includes("inspect_actor"));
     assert.ok(!instructions.includes(text));
     assert.equal((await client.readResource({ uri })).contents[0].text, text);

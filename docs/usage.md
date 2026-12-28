@@ -266,7 +266,7 @@ By default, every selected player must already have Observer access. To reveal a
 
 On supported D&D 5e 6.x worlds, try asking “Create a rogue named Nessa. Start with Dexterity 16 and Constitution 14. Use the Rogue class from the 2024 compendium. Bring her to level five, let me pick her skills and subclass, then check her HP and shortbow attack.”
 
-The assistant creates a character and uses `inspect_actor` and `configure_character` for reviewed scores and proficiencies. `advance_character` starts the system’s native process. Finish any choices in the GM window before editing the sheet again. Ask the assistant to verify the saved class, level, features, equipment and spells. It can also prepare a leveled spell or set an agreed starting number of available spell slots within the sheet maximum. Handle multiclassing and level decreases in Foundry. Check available operations before starting. See the [D&D 5e guide](../systems/dnd5e/guide.md#build-a-player-character).
+The assistant creates a character and uses `inspect_actor` and `configure_character` for reviewed scores and proficiencies. `advance_character` starts the system’s native process. Finish any choices in the GM window before editing the sheet again. Ask the assistant to verify the saved class, level, features, equipment and spells. It can also prepare a leveled spell or set an agreed starting number of available spell slots within the sheet maximum. Handle multiclassing and level decreases in Foundry. Check available operations before starting. See the [D&D 5e guide](../systems/dnd5e/skills/characters/SKILL.md#build-a-player-character).
 
 ### Review a build without editing it
 
@@ -274,7 +274,7 @@ For an existing blank character, try “I want a fifth-level wizard with Intelli
 
 When advertised, `review_character` reads the proposed sources and flags the predicted 20. Unresolved choices stay visible. It never starts advancement or applies a correction. After the GM completes or cancels a build, ask “Check the saved sheet against my original goals, including prepared Hold Person and at least one available third-level slot. Report any differences without changing anything.”
 
-Verification covers the supplied criteria. It cannot certify rules legality or predict every nested feature. See the [D&D workflow](../systems/dnd5e/guide.md#plan-and-verify-a-character).
+Verification covers the supplied criteria. It cannot certify rules legality or predict every nested feature. See the [D&D workflow](../systems/dnd5e/skills/characters/SKILL.md#plan-and-verify-a-character).
 
 ## Prepare a scene and run an encounter
 

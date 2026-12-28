@@ -1,6 +1,6 @@
 # B.8.4 · D&D5e character review
 
-[Workflow design](../../docs/system-adapters/reviewed-workflows.md) · [Built-in D&D guide](../../systems/dnd5e/guide.md#plan-and-verify-a-character) · [Roadmap](../../docs/roadmap.md#system-adapters)
+[Workflow design](../../docs/system-adapters/reviewed-workflows.md) · [Built-in D&D guide](../../systems/dnd5e/skills/characters/SKILL.md#plan-and-verify-a-character) · [Roadmap](../../docs/roadmap.md#system-adapters)
 
 ## Why a read operation
 
