@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — review [Adapt](#adventure-authoring-and-journal-preparation) with the GM before designing Guided and Quick.** Prioritize GM preparation before resuming [adapter workflows](#adapter-priorities). Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — design [Guided adventure authoring](#adventure-authoring-and-journal-preparation) with the GM.** Prioritize GM preparation before resuming [adapter workflows](#adapter-priorities). Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
 
 ## Adventure authoring and journal preparation
 
@@ -8,8 +8,10 @@
 
 [Adventure Authoring](../skills/concordium-adventure-authoring/SKILL.md) supports [Adapt](usage.md#adapt-an-adventure) in the development build. The [design decisions](../agents/skill-decisions.md#adventure-authoring) cover approvals, creative control, campaign continuity, editorial review and the preparation checklist.
 
-- [ ] **Evaluate Adapt with the GM** on a longer adventure. Try separate reviews, resuming after a chapter and publishing a subset. Check whether the GM can easily distinguish available assets from unfinished preparation. See the [Adapt checks](desktop-checks.md#adapt-checks).
-- [ ] **Design Guided and Quick** after evaluating Adapt. Decide which checkpoints and permissions carry over to collaborative design and drafting from a brief.
+The GM tried Adapt in an existing campaign and was satisfied with the workflow. Keep separate reviews, resuming after a chapter and publishing a subset in the [Adapt checks](desktop-checks.md#adapt-checks).
+
+- [ ] **Design Guided** for collaborative adventure design. Decide how to elicit the GM’s ideas, when to offer creative contributions and which Adapt checkpoints to retain.
+- [ ] **Design Quick** for drafting from a brief. Define what the GM delegates and when to pause for decisions.
 - [ ] **Design and test [Simulated Playthrough](../agents/skill-decisions.md#simulated-playthrough) as a separate shared skill.** Verify that accepting the final review offer loads it and declining skips it. Test direct requests on an existing manuscript and a Foundry journal without starting Adapt. Check that a party missing a clue cannot act on GM-only knowledge.
 
 The source suite passed 269 tests. Both MCP transports expose both authoring skills offline and after a switch to a core-only world. The offline file test found an earlier adventure’s map reference and rejected stale edits to private notes across clients. Independent trials using the offline catalog exercised both approvals and waivers, scoped creative permission, mixed journal grouping, unresolved campaign conflict, fixed and flexible clues and final review. A typo correction selected only Content Management. Verify [automatic desktop selection](desktop-checks.md#guide-selection-check) separately.
