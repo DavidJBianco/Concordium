@@ -6,7 +6,7 @@
   Concordium
 </h1>
 
-Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world. The development build includes [Journal Authoring](docs/usage.md#journal-pages) for organizing scenes, NPCs, secrets and clues in any system. Your assistant can load this and other [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
+Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world. In the development build you can [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign or use [Journal Authoring](docs/usage.md#journal-pages) to organize individual scenes, NPCs, secrets and clues. Your assistant can load these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
 
 > The party is about to reach the watchtower. Check whether both players can control their characters and see the courtyard. Is the prisoner visible through the closed door? Report what you can verify. Leave the scene unchanged.
 

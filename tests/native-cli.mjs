@@ -12,6 +12,45 @@ import { connectGM, cli, origin, startNative } from "./helpers/native.mjs";
 const run = promisify(execFile);
 const mode = async file => (await stat(file)).mode & 0o777;
 
+test("offline Adapt can resume across MCP clients with separate source, drafts, notes and earlier assets", async t => {
+  const { connect } = await startNative(t);
+  const campaign = "Harbor";
+  const open = async (name, transport) => {
+    const client = await connect(name, transport);
+    const guide = await client.callTool({ name: "get_skill", arguments: { skill: "adventure-authoring" } });
+    assert.ok(!guide.isError);
+    const call = async (name, args = {}, conflict = false) => {
+      const reply = await client.callTool({ name, arguments: { campaign, ...args } });
+      assert.equal(Boolean(reply.isError), conflict, reply.content[0].text);
+      return reply.structuredContent;
+    };
+    await call("campaign_context");
+    return call;
+  };
+  const draft = await open("draft", "stdio");
+  const original = { path: "adventures/bell/source/bell.md", text: "A stamped receipt lies under the boards." };
+  const notes = { adventure: "bell", kind: "note", filename: "authoring.md" };
+  const progress = "Plan approved. Sample awaiting review.\n- [ ] Check the quay map in Foundry.";
+  const page = { path: "adventures/bell/journals/quay.md", text: "## Key information\n\n" + original.text };
+  const map = "adventures/tide/maps/quay/scene.json";
+  await draft("write_campaign_text", { path: map, text: '{"name":"Quay"}' });
+  await draft("write_campaign_text", original);
+  await draft("write_campaign_text", page);
+  const { path: notePath } = await draft("write_campaign_text", { ...notes, text: progress });
+  assert.equal(notePath, "adventures/bell/notes/authoring.md");
+
+  const resume = await open("resume", "/mcp");
+  assert.deepEqual((await resume("list_campaign_files", { query: "authoring.md" })).files, [notePath]);
+  assert.deepEqual((await resume("list_campaign_files", { query: "quay" })).files, [page.path, map]);
+  const saved = await resume("read_campaign_text", { path: notePath });
+  assert.equal(saved.text, progress);
+  const revision = progress.replace("awaiting review", "approved by GM");
+  await draft("write_campaign_text", { ...notes, text: revision, expectedText: progress });
+  await resume("write_campaign_text", { ...notes, text: "Stale update", expectedText: saved.text }, true);
+  for (const { path, text } of [original, page, { path: notePath, text: revision }])
+    assert.equal((await resume("read_campaign_text", { path })).text, text);
+});
+
 test("native setup, stdio campaign work, media preview and private backup survive a restart", { timeout: 30000 }, async t => {
   const initial = await startNative(t, { http: false });
   const { profile } = initial;

@@ -34,6 +34,99 @@ The topic numbers below trace decisions to the interview. Later answers supersed
 - Raise settings proactively only if changing them later would require reworking content. Examples include the rules version for new actors, source compendiums and token defaults. Leave unrelated options alone. Recommend third-party modules only on request.
 - Ask about content sources at the first real choice between suitable options. Proceed when only one fits. Leave readiness checklists to the GM and their AI.
 
+## Adventure Authoring
+
+The shared [Adventure Authoring skill](../skills/concordium-adventure-authoring/SKILL.md) implements Adapt. See the [GM walkthrough](../docs/usage.md#adapt-an-adventure).
+
+### Adapt and authorial control
+
+At the start of an adaptation, explain the defaults and ask what latitude the GM wants, taking any instructions already given into account. Keep the original source intact.
+
+- **Included in Adapt.** Format, reorganize and copyedit for spelling, punctuation and grammar while preserving meaning and voice. Compile GM summaries, NPC references, timelines and clue lists from supplied facts. Keep uncertainty visible. A suspected motive stays a suspicion.
+- **Player-facing text.** Preserve identifiable narration, dialogue and handouts with their original audience and reveal conditions. If a room has only GM notes, omit the read-aloud section unless the GM asks for one. Even a paraphrase of known facts can give players new information.
+- **Additional permissions.** Ask before substantive rewriting or creative contributions unless the GM already requested them. Honor the scope of the request. Permission to write missing introductions does not extend to adding clues or changing encounters.
+- **Review.** Always call out proposed changes that could affect mechanics or the narrative, even within delegated work. Explain the possible effect and leave the decision to the GM.
+
+### Adapt analysis and organization plan
+
+Read the whole supplied adventure where practical and check relevant [campaign context](#campaign-context). Give the GM a brief account of the adventure’s structure, key dependencies, campaign connections and immediate concerns. Identify any material that remains unread or unavailable.
+
+Use [Journal Authoring](../skills/concordium-journal-authoring/SKILL.md#propose-the-journal-outline) to propose journal groupings and a table of contents for each journal. Show where supporting references, cross-links and player-facing material belong. Identify the proposed presentation, using Classic by default.
+
+- **Combined review by default.** Present the analysis and organization plan together. Wait for GM approval of both before drafting.
+- **Separate reviews by choice.** For larger adventures or campaigns, offer this option at intake. If selected, get approval of the analysis before preparing the organization plan, then get approval of the plan before drafting.
+
+If the GM explicitly directs automatic continuation, still present the review material and proceed within that instruction’s scope. Record the review choice, corrections and approvals or standing instructions in the [authoring notes](#adventure-authoring-notes) so a resumed session respects those decisions. The GM can leave individual questions open for [editorial review](#editorial-review). Creative contributions and Foundry changes retain their own permission requirements.
+
+### First representative section
+
+Start with one complete section typical of the adventure. For example, choose a scene with both GM guidance and a conditional clue if that combination recurs throughout the manuscript. Present the full adaptation so the GM can judge its style, organization, level of detail and fidelity to the source. Apply requested revisions and wait for approval before adapting further sections unless the GM explicitly opts out. Record the approval or waiver and any guidance in the [authoring notes](#adventure-authoring-notes).
+
+After approval or a waiver, continue independently unless the GM requests more frequent approvals. At each section or chapter boundary, summarize progress, point to the full draft and report [editorial findings](#editorial-review) together. Give the GM the assembled draft and final review before publication.
+
+### Drafts and Foundry previews
+
+Draft and revise in local Markdown by default. Keep the original manuscript intact and retain the editable drafts after publication. At the GM’s request, preview selected pages privately in Foundry during authoring. Keep previews separate from published pages and check access before writing.
+
+When revisiting a preview or published page, compare its editable source with the corresponding local file section by section. Neither location nor modification date gives a version priority.
+
+- Show differences and let the GM keep the local version, keep the Foundry version or select changes from each. Leave disputed passages untouched and continue independent work. If either copy is unavailable, identify the unchecked material and defer reconciliation.
+- Before applying the GM’s choices, recheck both copies. If either changed during review, show the new differences for the affected sections. Use the [local file](../docs/usage.md#named-targets) and [journal editing](../skills/concordium-content/SKILL.md) safeguards and verify each approved update.
+
+### Campaign context
+
+Use relevant campaign context throughout Adventure Authoring by default. Skip the mode picker. A standalone one-shot with no wider context can proceed from the supplied material alone.
+
+- Identify the intended campaign from the GM’s request and established context. Ask when the target is ambiguous, for example when a single world hosts several unrelated adventures. Respect any limits the GM places on sources.
+- Within the authorized material, select relevant references as the work develops. Start with the campaign overview if available. Follow connections to earlier adventures, session outcomes, characters, factions and unresolved clues. For local campaign access follow the [campaign selection guidance](../docs/usage.md#named-targets).
+- Use those references during drafting and again in the final review. If relevant history is unavailable, say which checks remain open and continue independent work. Route conflicts through editorial review. Finding a conflict gives no permission to rewrite the adventure.
+
+### Campaign canon
+
+Weigh each claim by what establishes it. Give priority to explicit GM instructions and corrections, then events established in play, then established campaign lore and character histories. Distinguish what happened from what characters believe and what the GM planned. A session recap can establish that the party heard a rumor while leaving its truth unresolved.
+
+Previously prepared but unplayed adventures and the adventure being adapted have equal standing as plans. Preparation order gives neither priority. If they conflict, show what each assumes, cite both passages and explain what depends on each version. Let the GM decide which to change. Continue unaffected work and include the discrepancy in the next [editorial review](#editorial-review).
+
+### Adventure authoring notes
+
+Keep one private Markdown file per adventure and retain it after completion by default. Use `adventures/<adventure>/notes/authoring.md` within the selected [local campaign](../docs/usage.md#named-targets), respecting the GM’s layout and access choices. For a Foundry-only campaign, offer a private **Adventure Authoring Notes** journal for that adventure.
+
+- Record source references, authoring preferences and permissions, progress by section, open issues and dependencies, GM decisions and their rationale when known. Note deliberate departures from the source and implications for later adventures.
+- Update the notes at section or chapter boundaries and when decisions change. Preserve GM edits and mark superseded decisions. On resuming, check the notes against the current draft and pick up outstanding work.
+- When preparing another adventure in the same campaign, consult relevant earlier notes. Distinguish campaign-wide rulings from adventure-specific choices and unplayed plans. A decision to let an NPC escape if possible does not establish that they escaped. Creative permission for one adventure stays with that adventure unless the GM explicitly extends it.
+
+### Editorial review
+
+At both stages, identify the issue, point to the relevant material, explain the consequence for play and offer to help. Wait for the GM’s invitation before developing creative fixes. Keep editorial findings private.
+
+- **During authoring**, collect findings as they arise. At the end of each section or chapter, report all three levels together and group related decisions for the GM. Between approval checkpoints, continue independent work across sections while decisions are pending. Interrupt the GM early only when no useful independent work remains.
+  - **Blocking** — A GM decision is needed to draft part of the material accurately. Set aside only the affected passages and their dependencies. Identify what is waiting on each decision, then resume those passages once resolved.
+  - **Significant** — Drafting can continue, but the issue could materially affect play. For example, if the only witness may die before sharing an essential clue, explain which lead the party could lose.
+  - **Minor** — Include smaller observations alongside significant findings in the same section or chapter report, even if they are the only findings.
+- **At the end**, review the assembled draft afresh, even when every section has been checked individually. Compare an encounter with the rest of its adventure and an adventure with relevant campaign material the GM supplied or authorized. Trace dependencies across scenes, timelines, NPC knowledge, clues and outcomes already established in play. Revisit unresolved issues and respect deliberate GM decisions.
+
+Distinguish confirmed contradictions from possible risks and state what context was unavailable. A useful regression case is a scene that works in isolation but depends on a witness who died in a previous session. The [Review skill](../skills/concordium-review/SKILL.md) handles planning and verifying changes in Foundry. Editorial review alone authorizes no changes.
+
+### Publication and preparation checklist
+
+Maintain a private preparation checklist in the adventure’s [`authoring.md`](#adventure-authoring-notes) as needs emerge. Group entries by where they are needed in play. Track actors, items, scenes, maps, encounters, token placements, tables, handouts and media as relevant. Record dependencies, availability and the GM’s choices separately. Finding a map does not mean the scene is ready.
+
+- **Check existing material before offering to create anything.** Search both the authorized local campaign directory and Foundry where applicable. Check each independently so preparation can continue offline or with a Foundry-only campaign.
+  - **Local campaign.** Use `campaign_context` and `list_campaign_files` to locate relevant portraits, token art, maps, handouts, audio and exports. Follow the GM’s layout, including shared campaign folders and earlier adventures. Record campaign-relative paths.
+  - **Foundry.** Confirm the intended world and system with `describe_capabilities`. Check relevant world documents and embedded content, authorized compendiums and asset libraries. Record verified UUIDs or file references.
+- **Track availability separately from setup.** Inspect candidates beyond their names and flag ambiguous matches. Mark unavailable sources as unchecked. A local token image may still need uploading and assigning to an existing actor. Offer to use the image and identify the remaining work. Propose creating an asset only after checking the relevant sources for reusable material.
+- **Let the GM choose what to tackle and when.** Offer reuse, upload or import as appropriate. Leave deferred and skipped items in the checklist. When resuming, recheck availability before proposing new work. Use the relevant specialized skills for selected tasks and verify results before marking them complete.
+
+The GM may publish all approved journals, select a subset or defer publication. Unfinished preparation can remain on the checklist. Flag dependencies that affect selected pages, including unresolved links. Verify published content and access. Keep handouts private until the GM authorizes sharing with specific recipients.
+
+## Simulated Playthrough
+
+Design a separate, selectively loaded skill for GMs across systems. Offer it during Adventure Authoring’s final review. Load it only when the GM requests or accepts a playthrough. The editorial review stands on its own if the GM declines.
+
+Support direct requests about existing adventures, including supplied manuscripts and authorized Foundry journals. Skip adaptation, reformatting and publication. A GM can ask, “Can the party still find the wreckers if they miss the clue at the boathouse?”
+
+Trace plausible choices using only what the party could know at each step. Account for missed clues, failed checks and alternate routes. Report the path, where progress could stall and what remains untested. Keep findings private and separate hypothetical outcomes from [campaign canon](#campaign-canon). When run during authoring, include findings in the [editorial review](#editorial-review). A simulation alone authorizes no edits or live game actions.
+
 ## Content Management
 
 ### Imports and edits

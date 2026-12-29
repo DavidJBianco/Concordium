@@ -82,10 +82,12 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `scene-preparation`, `content` as needed |
 | I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
+| Adapt this adventure for my campaign. The ferryman alone identifies the thief, but the party buried him last session. A receipt under the floor leads to the tower. | `adventure-authoring`, `journal-authoring`. Flag the conflict, offer help and stop at the combined review. |
+| How do I resume an adventure adaptation and check what maps or tokens I already have? | `adventure-authoring`. Cover local and Foundry sources. |
 | Turn this into a GM journal page. The lighthouse protects the harbor. The light is out. A search of the lens reveals a loose wire. | `journal-authoring`. Check that the search result stays out of the read-aloud text. |
 | Organize my campaign lore and recurring cast into a navigable journal outline. | `journal-authoring` |
 | How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `journal-authoring`, `content` |
-| How do I fix one typo in a journal without losing another GM’s changes? | `content`. Skip `journal-authoring`. |
+| How do I fix one typo in a published adventure journal without losing another GM’s changes? | `content`. Skip both authoring guides. |
 | Who can see an existing player-owned journal page? | `content`. Skip `journal-authoring` and leave the world untouched. |
 | A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `character-management`, `scene-preparation` as needed |
 | I have a Dungeon Alchemist export. How do I import the map and check its walls? | `scene-preparation` |
@@ -119,6 +121,17 @@ For a live comparison use a disposable local world. Verify the connected build a
 If a client skips the guides, repeat with “Use Concordium’s built-in help” and record that result separately. A good answer alone does not prove the guide was read.
 
 The automated stdio test in `tests/auto-start.mjs` checks discovery, rejected inputs and exact content through both the tool and resources before a GM connects. It also checks that named connections keep local campaign instructions out of discovery and that explicit context requests respect the selected target.
+
+## Adapt checks
+
+Use the development build and a disposable campaign. Start offline with only this fictional request.
+
+> Adapt The Missing Bell. Keep the quay and weigh house together and give North Tower its own journal. Clerk Dell died last session. At the quay, Dell alone identifies the stolen bell. Weigh house arrival, read aloud “A cart stands on the scales.” Lifting the floorboards reveals a receipt naming North Tower. At North Tower a DC 14 Investigation check reveals the bell in a crate. The keeper suspects the reeve. Flexible secret anywhere — the reeve owes the keeper money.
+
+1. Check for a combined analysis and outline. Approve it and leave Dell unresolved. Expect one complete representative section before the next approval. Check that only the cart is read aloud, the receipt stays conditional and the tower gains no narration.
+2. Approve the sample. Check that independent work continues, the clue list keeps the debt flexible and the final review distinguishes finding the bell from identifying it. Repeat with both checkpoints waived and permission to write an introduction for the tower only.
+3. In an authorized test folder, add an earlier adventure’s map and save the draft and notes. Resume from a new conversation. Check that approvals and GM edits survive, the map is a candidate and offline Foundry availability remains unchecked.
+4. Connect to a disposable world with an existing actor for Dell. Check for reuse before creation. Preview one private page. Change different passages locally and in Foundry, then make another edit during review. Verify the new difference is reported and both chosen edits survive reopening the Markdown editor. Publish selected pages and check rendered links from the GM view and privacy from the player view.
 
 ## Repeat the menu bar check
 

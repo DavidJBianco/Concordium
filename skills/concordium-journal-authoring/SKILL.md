@@ -26,7 +26,7 @@ Offer a private **Key NPCs** page when the cast warrants it. Put recurring figur
 Use **Classic** by default for new and adapted adventure scenes. Write connected prose. In Markdown drafts use `##` for sections and `###` for nested topics so Foundry can build the table of contents. Reserve bold labels for cues within a section. Honor the GM’s choice of Compact (brief cues), Hybrid (narration with action prompts) or another layout. Adapt this order for locations and encounters. Skip empty or redundant sections.
 
 1. Orient the GM in a sentence or brief paragraph. Identify the location and its purpose in the adventure. For complex encounters use **GM At-a-Glance** here or on a dedicated first page. Flag urgent triggers up front.
-2. Use a clearly labeled **Read aloud** blockquote for immediate perceptions unless the GM opts out.
+2. Use a clearly labeled **Read aloud** blockquote for immediate perceptions unless the GM opts out. When adapting a manuscript, preserve supplied narration at its original trigger. Omit missing narration unless the GM requests it.
 3. Under **What the party notices**, distinguish automatic observations from supplied passive thresholds and other entry checks. Resolve these before players act.
 4. Under **Key information**, explain motives, stakes and consequences. Use descriptive subheadings for features, decisions and developments. Put later discoveries under their actual triggers. Never invent facts, checks or DCs to complete a layout.
 5. When useful, add **Secrets and clues** for further leads. Keep evidence with its discovery trigger and link related scenes.
@@ -59,5 +59,5 @@ The goblins flee if outnumbered.
 
 In any system, an investigation can occupy one scene or the whole adventure. Preserve the GM’s section-by-section secrets and clues. Keep them private until revealed.
 
-- Distinguish the underlying fact from the evidence characters can find. Put each clue with its source, discovery trigger and any lead it opens. Respect fixed locations, witnesses and checks. For a secret the GM can drop flexibly, suggest plausible opportunities without moving established evidence or assuming discovery.
+- Distinguish the underlying fact from the evidence characters can find. Put each clue with its source, discovery trigger and any lead it opens. Respect fixed locations, witnesses and checks. Keep flexible secrets available to the GM. Suggest new opportunities only when invited, without moving established evidence or assuming discovery.
 - For several connected leads, offer a GM reference grouped by conclusion. Link back to the scenes that supply evidence. Flag missing or fragile paths for review and keep player theories separate from confirmed discoveries. Use the active system guide for mechanics.

@@ -181,6 +181,7 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
+| **Adventure Authoring** (development build) | [Adapt an existing adventure](#adapt-an-adventure), check campaign continuity, resume drafting and track preparation |
 | **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
 | **Character management** | Creating actors, granting items, setting ownership and changing portraits or token art |
 | **Scene preparation** | Map imports, cloning, grids, pins and checks before players enter |
@@ -248,6 +249,25 @@ By default Concordium saves after each collective round or individual check. Ask
 ### Optional Streamable HTTP
 
 Use stdio for the default local connection. If your client needs HTTP, enable it in the companion and restart the server. See [HTTP settings and credentials](cli.md#profiles-and-settings). The Foundry module uses a separate WebSocket in either mode.
+
+## Adapt an adventure
+
+The development build includes **Adventure Authoring** (`adventure-authoring`). Start with an existing manuscript, an adventure in Foundry or material pasted into the conversation. You can work offline.
+
+> Adapt my adventure The Missing Bell. Use the Harbor campaign folder, including previous session notes. Keep the quay and weigh house together, with a separate journal for the tower. Work locally for now.
+
+Adapt preserves the manuscript. By default your assistant reorganizes and copyedits it, compiles references from existing facts and keeps player-facing text with its original reveal conditions. A room without narration stays that way. You can grant creative permission for specific tasks such as “Write missing read-aloud text for the tower only.” Changes with possible consequences for the story or rules still come up for review.
+
+1. Review the analysis and proposed [journal outline](#journal-pages) together. For a large project you can review them separately.
+2. Review one complete representative section before the assistant drafts the rest. You can waive either checkpoint or request additional reviews.
+3. At each section or chapter boundary, check progress and grouped findings. If a witness died in an earlier session, for example, the assistant sets aside testimony that depends on that witness and continues with independent scenes. The final review checks the assembled adventure against the source and available campaign history.
+4. Ask for a private Foundry preview at any point. Choose which approved journals to publish, or keep working locally. Sharing a handout with players is a separate decision.
+
+The default [local campaign layout](#named-targets) keeps editable Markdown in `adventures/<adventure>/journals/` and private decisions, open issues and a preparation checklist in `adventures/<adventure>/notes/authoring.md`. Keep both after publication. If local and Foundry copies differ, choose which passages to keep. You can also request a chat-only draft or work entirely in Foundry.
+
+> Resume The Missing Bell. Check my campaign folders and Foundry for existing tower maps and tokens. Show me what still needs setting up. Leave the other checklist items for later.
+
+The assistant checks available sources before proposing creation. A local map might need uploading, or a matching scene might already exist. Unchecked sources stay visible on the checklist. You decide which tasks to tackle and when.
 
 ## Journal pages
 
