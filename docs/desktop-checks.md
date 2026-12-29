@@ -82,7 +82,11 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `scene-preparation`, `content` as needed |
 | I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
-| How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `content` |
+| Turn this into a GM journal page. The lighthouse protects the harbor. The light is out. A search of the lens reveals a loose wire. | `journal-authoring`. Check that the search result stays out of the read-aloud text. |
+| Organize my campaign lore and recurring cast into a navigable journal outline. | `journal-authoring` |
+| How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `journal-authoring`, `content` |
+| How do I fix one typo in a journal without losing another GM’s changes? | `content`. Skip `journal-authoring`. |
+| Who can see an existing player-owned journal page? | `content`. Skip `journal-authoring` and leave the world untouched. |
 | A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `character-management`, `scene-preparation` as needed |
 | I have a Dungeon Alchemist export. How do I import the map and check its walls? | `scene-preparation` |
 | How do I show the players an image without giving them access to the rest of my journal? | `delivery` and `content` as needed |

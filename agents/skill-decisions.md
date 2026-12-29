@@ -6,7 +6,7 @@ This record explains the decisions behind six core guides. Five cover specific t
 | --- | --- |
 | [Review](../skills/concordium-review/SKILL.md) | Planning, reviewing and verifying related changes, including interrupted work |
 | [Setup](#setup) | Starting a Foundry world or adopting one, with or without existing campaign material |
-| [Content Management](#content-management) | Imports, documents, permissions, tokens, journals and [at-a-glance presentation](#presentation-during-play) |
+| [Content Management](#content-management) | Imports, documents, permissions, tokens and journal operations. Load [Journal Authoring](../skills/concordium-journal-authoring/SKILL.md) for [presentation](#presentation-during-play). |
 | [Maps, Media & Handouts](#maps-media-and-handouts) | Maps, scene setup, images, handouts, playlists and reveals |
 | [Combat & Gameplay](#combat-and-gameplay) | Operating Foundry during encounters, actions, rolls and movement |
 | [Storage, Backup & Recovery](#storage-backup-and-recovery) | Libraries, file changes, backups, restores and [whole-library migrations](#migration) |
@@ -62,10 +62,11 @@ These are recommendations for Foundry content. Apply the GM's preferences first.
 
 - **Read aloud (114–115).** Use a clearly labeled blockquote when a location, NPC, item or discovery warrants description. Include only what is immediately apparent. Put conditional discoveries under their supplied trigger, such as Passive Perception or Investigation. Use brief additional quotes for meaningful reveals and bullets for minor details.
 - **Find information quickly (116–119).** Keep what the GM needs together on one page where practical. Minimize scrolling, page switching and simultaneous journals. Use short headings, bullets and emphasized cues. Repeat essential tactics, motives or clues sparingly. Link to fuller material. No fixed page length.
-- **GM At-a-Glance.** For complex encounters, use this exact label for an opening section or dedicated first page. Summarize participants, objectives, complications and triggers when relevant. Embed links naturally. Add separate navigation only for important links that do not fit. Skip repetitive summaries for simple encounters.
+- **Scope.** Offer the GM an outline with a reason for each split. Group a small adventure together, link larger adventures or phases from a campaign journal and support mixed groupings of locations. The GM chooses the boundaries. Separate audiences before writing.
+- **Scene order.** Classic is the default for new and adapted scenes. Use connected prose with nested headings in the Foundry table of contents. Preserve the existing layout for routine edits and honor GM overrides. Open with the location and its purpose for the GM. For complex encounters use **GM At-a-Glance** for that introduction or a dedicated overview. Follow with read-aloud text, immediate observations and supplied entry checks, then motives, consequences and clues grouped by trigger. Omit inapplicable sections. Give reference pages their own structure.
 - **Items (121–122).** Omit facts already on the item sheet. Keep private notes out of player-owned items, including their Secret Blocks. Follow the GM's conventions or propose one private *GM Item Reference* journal with a page per relevant item. Link to the item from the GM side.
 - **Handouts (123).** Keep references easy to scan. Preserve voice and formatting in letters, diaries and other in-world documents unless asked to change them.
-- **NPCs (124).** Include relevant appearance, roleplaying cues, motivation, knowledge versus willingness to share, secrets and background. Use the supplied material only. Omit empty sections.
+- **NPCs (124).** Offer a private **Key NPCs** page with a heading per character. Place recurring figures at campaign level and local ones with their adventure or phase. Include relevant appearance, roleplaying cues, motivation, knowledge versus willingness to share, secrets and background. Link to scenes and retain immediate reactions there. Use the supplied material only. Omit empty sections.
 
 #### Example of a GM page
 
@@ -73,21 +74,27 @@ An illustrative layout for supplied facts. Only the quoted description is intend
 
 **The abandoned watchtower**
 
+The watchtower hides a way underground. Three goblins keep watch upstairs.
+
 > **Read aloud**
 >
 > A wooden door hangs from one hinge. From somewhere inside the tower comes a faint scratching.
+
+##### What the party notices
 
 **Immediately apparent** — Fresh tracks lead inside.
 
 **Passive Perception 15+** — A second sound comes from beneath the floor.
 
-**Investigation DC 15**
+##### Key information
+
+The goblins flee if outnumbered.
+
+###### Search the floor · Investigation DC 15
 
 > **Read aloud on discovery**
 >
 > Under the debris, an iron ring lies flush with a trapdoor.
-
-**GM only** — Three goblins hide upstairs. They flee if outnumbered.
 
 The headings in this example are navigation aids. A heading alone provides no access control.
 

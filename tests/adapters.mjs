@@ -223,11 +223,19 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const one = await connect("one"), two = await connect("two", "/mcp");
   const discover = async client => (await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
   const readSkill = (client, skill) => client.callTool({name:"get_skill",arguments:{skill}});
+  const journalGuide = "skills/concordium-journal-authoring/SKILL.md";
+  const journalText = await readFile(file(journalGuide), "utf8");
+  const checkJournalGuide = async client => {
+    assert.equal((await readSkill(client, "journal-authoring")).content[0].text, journalText);
+    const resource = await client.readResource({uri: "concordium://" + journalGuide});
+    assert.equal(resource.contents[0].text, journalText);
+  };
   const skills = [
     {id:"bellkeepers.draw-counter",description:"Draw a tower counter and check who can see its color."},
     {id:"bellkeepers.private-offer",description:"Transfer a private offer between keepers."},
   ];
   for (const client of [one,two]) {
+    await checkJournalGuide(client);
     const tool = (await client.listTools()).tools.find(tool => tool.name === "get_skill");
     assert.ok(tool.description.includes("Count shared tokens."));
     assert.equal((await readSkill(client, "draw-counter")).content[0].text, sharedText);
@@ -323,6 +331,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const fallback = (await discover(one)).adapter;
   assert.equal(fallback.support,"core_only");
   assert.deepEqual(fallback.skills,[]);
+  for (const client of [one,two]) await checkJournalGuide(client);
 });
 
 test("stable family boundaries separate real evidence, previews, unsupported cores and provisional releases", () => {

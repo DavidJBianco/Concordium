@@ -1,6 +1,18 @@
 # Concordium development roadmap
 
-**Next up — resume [priority adapter workflows](#adapter-priorities) using the maturity baselines and [selective skill loading](#selective-skill-loading).** Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — design the shared [Adventure Authoring skill](#adventure-authoring-and-journal-preparation).** Prioritize GM preparation before resuming [adapter workflows](#adapter-priorities). Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+
+## Adventure authoring and journal preparation
+
+[Journal Authoring](../skills/concordium-journal-authoring/SKILL.md) is a shared skill for drafting, organizing and restyling pages. [Classic](usage.md#journal-pages) is the default for new and adapted scenes. Content Management retains ordinary edits, permissions and write safeguards.
+
+- [ ] **Define the authoring workflow with the GM.** Start with an adaptation of supplied notes. Decide when the assistant may invent material, what to present for review and how to handle revisions. Compare with guided design and drafting from a brief.
+- [ ] **Prototype Adventure Authoring as a separate shared skill.** Test an offline draft, use Journal Authoring for presentation, then Content Management and Review for approved Foundry work. Check that a simple journal edit skips both authoring skills. Exercise mixed groupings on a larger adventure.
+- [ ] **Check authoring from fresh GM requests.** The shared [investigation guidance](../skills/concordium-journal-authoring/SKILL.md#secrets-and-clues) covers any system, from a single scene to an entire adventure. Check section-level secrets, fixed and flexible clues, links by conclusion and system-specific rulings. Preserve the GM’s material when testing [reviewed revisions](#improve-imports-and-content-management).
+
+Both MCP transports expose Journal Authoring offline and after switching to a core-only world. An independent check using the offline catalog selected Journal Authoring for an outline, Content Management for a correction and both for a private scene with a player-owned source. Verify [automatic desktop selection](desktop-checks.md#guide-selection-check) separately.
+
+Local Foundry checks on 14.371 with D&D 5e 6.1.2 verified editable Markdown, campaign and cast links, nested headings and player privacy. For an assistant-drafted scene, the GM saw the conditional discovery outside the read-aloud text and the owner of a separate handout could not see the private page. Wait for the table of contents to populate before checking its headings. Presentation during play still needs GM evaluation. See [design references](../CREDITS.md#adventure-journals).
 
 ## Repository security
 
@@ -212,7 +224,7 @@ Use the [combat plan](../agents/combat-test-plan.md) for tactical movement and [
 
 Revisit these only when the GM wants to resume them.
 
-- **Deferred skill splits.** Keep CoC7 Sanity, combat and injuries, routine D&D saves, damage, concentration and death saves, Carl crafting, spells and inventory, party transitions, journal presentation, music and ambience in their current guides. Keep Setup, Review and the already optional D&D Skill Challenges intact. Revisit if usage or size changes.
+- **Deferred skill splits.** Keep CoC7 Sanity, combat and injuries, routine D&D saves, damage, concentration and death saves, Carl crafting, spells and inventory, party transitions, music and ambience in their current guides. Keep Setup, Review and the already optional D&D Skill Challenges intact. Revisit if usage or size changes.
 - **Low-priority chat tools.** Cross-card CoC7 First Aid duplicate checks, historical chat in `search_campaign` and optional private `use_roll_table` receipts.
 - **Low-priority chat skills.** Requested chat-based session notes in Content and shared recovery guidance in Review.
 - [ ] Level 3 combat resolution through native follow-up rolls, saves, damage and effects. Current scope is Level 2 with native dialogs for choices that need the GM.

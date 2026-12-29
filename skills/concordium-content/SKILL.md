@@ -1,11 +1,13 @@
 ---
 name: concordium-content
-description: Import or revise campaigns, journals, read-aloud notes, items, folders, compendiums and roll tables. Protect secrets.
+description: Import campaigns and compendiums, edit journals, actors, items and roll tables, check permissions and links.
 ---
 
 # Manage Foundry content
 
 For advice only, use supplied material and bundled help. For live work, confirm the world and system with `describe_capabilities`. Keep source files intact. The GM and their AI supply content, game statistics and creative choices. Leave gaps visible rather than filling them.
+
+For drafting, organizing or restyling journal pages, read `journal-authoring`. Skip it for a lookup, typo fix, verbatim import or permission check. Keep the existing layout and editable format for routine edits. Prefer native Markdown for new text unless the GM requests another format.
 
 For related edits, exclusions or an interrupted import, use the `review` guide with these content rules.
 
@@ -17,38 +19,12 @@ For related edits, exclusions or an interrupted import, use the `review` guide w
 4. Check `describe_document_type` before writing. Use `apply_document_batch` for supported fields and `import_compendium_entry` for an approved world copy. Each import creates a new copy. Save returned UUIDs for dependent operations. For existing fields, `preview_document_updates` and `use_update_preview` support selected fields and conditional undo. Recheck current values before writing.
 5. A batch stops at its first failure. Reconcile confirmed, failed, unknown and unattempted items. Continue independent approved work in fresh batches when the connection is valid. Skip dependents and explain why. Inspect unknown outcomes before retrying. Do not repeat successful creates. Report what still requires work in Foundry.
 
-## At-a-glance presentation
-
-Recommend an adapted preview for existing material. Offer edits or import as-is. Preserve format on copies. For new text prefer native Markdown where supported, unless the GM requests another format. Keep reference handouts concise. Preserve the voice and formatting of in-world letters, diaries and similar artifacts.
-
-- Group information the GM needs together. Suggest pages from headings and let the GM reorganize before import. Group minor locations when useful. Avoid arbitrary page lengths. Minimize scrolling, page switching and opening multiple entries.
-- For complex encounters, start with **GM At-a-Glance** as a short section or first page. Include relevant participants, motives, risks and triggers. Embed links naturally. Add separate navigation only for important links that do not fit. Skip redundant summaries for simple encounters.
-- Repeat brief facts the GM will need immediately, such as tactics or what an NPC will divulge. Link to full entries for the rest. Use short bullets and bold cues.
-- Include clearly labeled **Read aloud** blockquotes for meaningful introductions unless the GM opts out. Describe only what is immediately perceptible. Put conditional reveals under supplied triggers such as a successful search. Reserve additional quotes for discoveries that benefit from narration.
-- For NPCs, include relevant appearance, mannerisms, motivations, knowledge versus willingness to share, secrets and background. For items, omit information already on the sheet. Omit irrelevant sections. Never invent facts, checks or DCs to complete a layout.
-
-Example layout for a private GM page, using only details supplied for the encounter:
-
-> **Read aloud**
->
-> A door hangs from one hinge. Something scratches inside the tower.
-
-**After examining the floor** — A second sound comes from beneath the floor.
-
-**Investigation DC 15**
-
-> **Read aloud on discovery**
->
-> Under the debris, an iron ring lies flush with a trapdoor.
-
-**GM only** — The guards upstairs flee if outnumbered.
-
 ## Protect private material before writing
 
 Headings and quotes confer no privacy. Inspect effective ownership on both the journal and page with `get_document_ownership`, including offline readers. New pages inherit their parent. Never stage private text under an exposed parent while planning to fix access later.
 
 - Flag every proposed Secret Block for review. Warn which players have Owner access. If a player owns the page, pause before adding secrets and offer a separate GM-only page in a private entry. If secret formatting cannot be verified in the chosen editor and a player view, use the same safe alternative with approval. Never change permissions without approval.
-- Keep private item notes out of player-owned items entirely. Follow existing conventions or propose one private **GM Item Reference** journal with a page per relevant item. Link from the GM side.
+- Omit facts already on the item sheet. Keep private item notes out of player-owned items entirely. Follow existing conventions or propose one private **GM Item Reference** journal with a page per relevant item. Link from the GM side.
 - Use spoiler-free player labels. Check the destination, surrounding text and reader access before linking. See `delivery` for publishing or granting access.
 
 ## Journals, links and tables

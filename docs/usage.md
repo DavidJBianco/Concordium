@@ -180,7 +180,8 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Recovery** | Investigating missing rolls, uncertain chat delivery and conflicting records during play |
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
-| **Content Management** | Imports, concise journals, read-aloud text, private notes, actors, items and permissions |
+| **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
+| **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
 | **Character management** | Creating actors, granting items, setting ownership and changing portraits or token art |
 | **Scene preparation** | Map imports, cloning, grids, pins and checks before players enter |
 | **Maps, Media & Handouts** | Media staging, handouts, player access, scene activation and audio |
@@ -249,6 +250,14 @@ By default Concordium saves after each collective round or individual check. Ask
 Use stdio for the default local connection. If your client needs HTTP, enable it in the companion and restart the server. See [HTTP settings and credentials](cli.md#profiles-and-settings). The Foundry module uses a separate WebSocket in either mode.
 
 ## Journal pages
+
+In the development build, **Journal Authoring** (`journal-authoring`) can draft pages from supplied notes before you connect Foundry. Try “Turn these notes into a private GM page and show me the draft here.” Your assistant uses **Content Management** (`content`) for permissions and saving. Routine corrections and verbatim imports need only Content Management.
+
+Ask for a proposed outline before importing. Keep a short adventure in one journal, or use a campaign journal to link adventures, phases and major locations. You can mix both approaches. For example, “Group the five village locations together, give the lighthouse its own journal and keep recurring characters on a private Key NPCs page in the campaign journal. Show me the outline first.”
+
+Journal Authoring defaults to **Classic** for new and adapted adventure scenes. Connected prose uses headings and subheadings for navigation in Foundry. A scene opens with its purpose for the GM, then read-aloud text, immediate observations and any entry checks. Key information follows with motives, triggers and consequences. You can also request Compact or Hybrid. Routine edits keep the existing layout.
+
+For an investigation in any system, try “Preserve my secrets and clues in each section. Keep discoveries with their triggers and link the evidence for each conclusion from a private GM reference.”
 
 Use `create_journal_page` with a world journal's `journalUuid`, a page `title`, a `format` (`plain`, `html`, or `markdown`), and the `source`. Foundry stores plain text as an escaped HTML code block so literal markup, indentation, and blank lines survive. HTML and Markdown pages use their respective built-in source editors.
 

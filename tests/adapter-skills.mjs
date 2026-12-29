@@ -88,6 +88,7 @@ test("primary guides point to bundled specialties without repeating their detail
     ["delivery", "recovery", "nextBeforeUuid"],
     ["delivery", "scene-preparation", "clone_scene"],
     ["content", "character-management", "prototypeToken.texture.src"],
+    ["content", "journal-authoring", "What the party notices"],
     ["storage", "storage-setup", "storage check Harbor"],
     ["storage", "storage-provisioning", "storage plan"],
     ["storage", "storage-migration", "migrate_assets"],

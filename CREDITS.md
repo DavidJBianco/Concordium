@@ -49,6 +49,18 @@ These sources inform development and GM guidance. They require no installation.
 - Foundry Virtual Tabletop’s [Backups and Snapshots](https://foundryvtt.com/article/backups/) explains the world backup and recovery options used in the [campaign backup skill](skills/concordium-storage-backups/SKILL.md#backups-and-recovery).
 - [How to run Skill Challenges in Dungeons & Dragons 5.5e](https://www.gamesradar.com/tabletop-gaming/how-to-run-skill-challenges-in-dungeons-and-dragons-5-5e/) by Joel Franey, GamesRadar+, 25 December 2026. The [D&D 5e skill challenges guide](systems/dnd5e/skills/skill-challenges/SKILL.md) adapts his best-of-five format and combines the party’s checks against a shared DC each round.
 
+### Adventure journals
+
+These references informed the journal layouts and investigation guidance in [Journal Authoring](skills/concordium-journal-authoring/SKILL.md). The comparisons use original adventures.
+
+- Wizards of the Coast’s [Frozen Sick](https://www.dndbeyond.com/sources/dnd/wa/frozen-sick) illustrates the classic progression from an adventure overview to keyed locations, descriptions and discoveries.
+- Justin Alexander’s [The Art of the Key](https://thealexandrian.net/wordpress/35180/roleplaying-games/the-art-of-the-key) and [The Essential Key](https://thealexandrian.net/wordpress/35201/roleplaying-games/the-art-of-the-key-part-2-the-essential-key) in The Alexandrian inform the sequence of immediate impressions, entry checks and details triggered by interaction.
+- Gavin Norman’s [Winter’s Daughter](https://d1vzi28wh99zvq.cloudfront.net/pdf_previews/270795-sample.pdf), published by Necrotic Gnome with layout by Sascha Schnitzer, illustrates compact location descriptions and grouping consequences with features.
+- Kelsey Dionne’s [How to Write a D&D Adventure](https://www.thearcanelibrary.com/blogs/news/how-to-write-a-d-d-adventure-the-complete-guide) at The Arcane Library informs the use of self-contained encounters and brief NPC cues.
+- Mike Shea’s [Write One Page of Prep Notes](https://slyflourish.com/one_page_prep_notes.html), [Using the Lazy DM’s Eight Steps at the Table](https://slyflourish.com/using_the_8_steps_at_the_table.html) and [Secrets and Clues](https://slyflourish.com/sharing_secrets.html) at Sly Flourish inform concise GM overviews and flexible opportunities to reveal information.
+- Justin Alexander’s [Left Hand of Mythos — Revelation Lists](https://thealexandrian.net/wordpress/49458/roleplaying-games/left-hand-of-mythos-part-1-revelation-lists) illustrates grouping evidence by conclusion and linking back to its sources. The [GUMSHOE System Reference Document](https://pelgranepress.com/2013/10/24/the-gumshoe-system-reference-document/) from Pelgrane Press, edited by Robin D. Laws with additional material by Kenneth Hite, describes recording leads into and out of scenes. Both inform [Secrets and clues](skills/concordium-journal-authoring/SKILL.md#secrets-and-clues) across systems.
+- Sean Esopenko’s [From PDF to Foundry](https://fromthetabletop.seanesopenko.ca/blog/2025-01-06-foundry-adventure-import/) and Foundry Virtual Tabletop’s [Journal Entries](https://foundryvtt.com/article/journal/) inform the choice of separate entries for side-by-side reference and linked pages for individual locations.
+
 <!-- For roleplaying articles, credit the original source alongside the affected skill.
 - [Article title](canonical URL) by Author, publication and date. How the idea informs [skill or section](relative link).
 -->

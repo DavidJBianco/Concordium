@@ -148,7 +148,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
   const { resources } = await client.listResources();
   const guides = (await readdir("skills")).filter(s => s.startsWith("concordium-"))
     .map(s => s.slice("concordium-".length)).sort();
-  for (const id of ["setup", "content", "delivery", "combat", "storage", "review", "recovery"]) assert.ok(guides.includes(id));
+  for (const id of ["setup", "content", "journal-authoring", "delivery", "combat", "storage", "review", "recovery"]) assert.ok(guides.includes(id));
   const systemFiles = new Map();
   for (const id of ["CoC7", "dnd5e", "dungeon-crawler-carl"]) {
     systemFiles.set(id, "systems/"+id+"/guide.md");
@@ -220,7 +220,20 @@ test("MCP instructions route to readable guides before a GM connects, without em
     if (skill === "scene-preparation") assert.match(text, /clone_scene[\s\S]*check_scene_readiness/);
     if (skill === "character-management") assert.match(text, /prototypeToken.texture.src/);
     if (skill === "storage-backups") assert.match(text, /asset_backup[\s\S]*restore_assets/);
-    if (skill === "content") assert.ok(text.includes("inspect_actor"));
+    if (skill === "content") {
+      for (const cue of ["inspect_actor", "get_document_ownership", "expectedMarkdown", "expectedSource", "update_journal_page"])
+        assert.ok(text.includes(cue), cue);
+      assert.match(text, /`journal-authoring`[^\n]*Skip it[^\n]*typo fix/);
+      assert.doesNotMatch(text, /Key NPCs|Passive Perception|## Secrets and clues/);
+    }
+    if (skill === "journal-authoring") {
+      assert.match(text, /\*\*Classic\*\* by default/);
+      for (const cue of ["`content`", "Key NPCs", "campaign journal", "Secrets and clues"])
+        assert.ok(text.includes(cue), cue);
+      assert.match(text, /> \*\*Read aloud\*\*[\s\S]*## What the party notices[\s\S]*Passive Perception[\s\S]*## Key information[\s\S]*### .+/);
+      assert.doesNotMatch(text, /update_journal_page|apply_document_batch/);
+      assert.doesNotMatch(instructions + tool.description, /What the party notices/);
+    }
     assert.ok(!instructions.includes(text));
     assert.equal((await client.readResource({ uri })).contents[0].text, text);
     assert.deepEqual((await getSkill({ skill })).content, [{ type: "text", text }]);
