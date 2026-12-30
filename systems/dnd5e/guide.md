@@ -5,6 +5,8 @@ description: D&D 5e sheets, checks, combat, spells, saves, damage and movement.
 
 # D&D 5e in Foundry
 
+For planning DCs, success odds or encounter balance, use `mechanics-design` and `dnd5e.mechanics-design`. Skip them for ordinary play.
+
 Use with the combat guide for D&D 5e. For offline advice use the supplied edition and facts. For live work check `describe_capabilities` and the adapter profile. Confirm the world uses `dnd5e`. Check each actor and item's `rules` as well as the world default. Mixed 2014 and 2024 content is possible. Ask about unresolved choices. Use only advertised operations with the current `worldContext`. Never automatically resolve a follow-up.
 
 Read sheet and roster data under `extensions.dnd5e`, including each inventory item's own extension. System operation replies have `delivery`, `execution` and `result`. The roll, card or HP data is under `result`. For an operation advertising eligibility, send its exact arguments to `query_system` with `eligibility: true` first when uncertain. Continue only on an eligible subject. For `requires_decision` ask the indicated person and check again. For `unknown` inspect Foundry. A positive check reserves nothing. Check again after changes. Treat `execution.pendingSteps` as manual. Use the specified card, decision maker and instruction. Never infer permission from a pending step. Reconcile partial and unknown outcomes before proceeding. On 5.3.x use Foundry itself for activities and linked damage cards.

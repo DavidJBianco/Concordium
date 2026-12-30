@@ -36,7 +36,81 @@ The topic numbers below trace decisions to the interview. Later answers supersed
 
 ## Adventure Authoring
 
-The shared [Adventure Authoring skill](../skills/concordium-adventure-authoring/SKILL.md) implements Adapt. See the [GM walkthrough](../docs/usage.md#adapt-an-adventure).
+The shared [Adventure Authoring skill](../skills/concordium-adventure-authoring/SKILL.md) supports [Adapt](../docs/usage.md#adapt-an-adventure) and [Guided](../docs/usage.md#develop-an-adventure). Both review the overall plan before drafting by default. Guided also tracks [individual scenes and reviews](#guided-scene-reviews).
+
+### Guided interviews and creative control
+
+Guided uses an interview to provide **developmental editing** by default. Ask a few focused questions at a time, organize the GM’s answers and proactively flag consequential gaps. Explain why they matter in play and offer help. Choose Guided when the GM wants to develop an idea together, even if they bring written material. Use Adapt when they want to preserve and organize an existing adventure.
+
+- **With a loose idea**, start with whatever caught the GM’s imagination. Ask what they already know or want the players to experience. Leave room to discover the rest as the interview progresses.
+- **With partial notes**, read the supplied material first. Briefly reflect back what seems decided, what is tentative and what remains open. Ask about consequential gaps or conflicts without making the GM repeat decisions or complete a questionnaire.
+- **Creative help is optional throughout.** Offer help when useful and wait for an invitation before suggesting or drafting new material. If the GM asks for three possible motives, supply those options and leave the choice open. Continue interviewing on other topics. Record the scope of the request and the GM’s decisions separately in the [authoring notes](#adventure-authoring-notes). An unanswered question grants no creative permission.
+
+### Guided adventure concept and structure
+
+During the concept discussion, ask what kind of adventure the GM has in mind (**genre**) and how they want it to feel at the table (**mood**). Both are optional. Keep the GM’s own words, even when a phrase covers both. A heist could feel like a lighthearted caper. Body horror could feel oppressive and stifling. Leave either open if the GM has no preference.
+
+Use the intended experience to guide follow-up questions, drafting and both stages of [editorial review](#editorial-review). Consider the effect of what players can discover and do as well as the prose. If a choice seems to pull the adventure away from the GM’s intent, point to the passage and explain the likely effect. Allow deliberate changes of mood and room for contrast. Never infer permission to add genre conventions or rewrite a scene.
+
+Build the overall structure before detailing individual scenes by default. Establish the underlying situation, stakes, reasons for the characters to get involved and connections between possible scenes. Leave the players’ choices open.
+
+- **Start with what the GM already sees clearly.** Preserve any scenes, locations or moments they bring and explore how those fit together. A haunted lighthouse might be a setting, a single encounter or the focus of several scenes. Ask what the GM already imagines happening there before assuming a sequence or an explanation for the haunting.
+- **Identify key NPCs and objects as soon as they matter.** Capture those central to the premise during the concept discussion. When exploring the situation, ask who wants what, who controls it, why it matters and what could change. For a heist, the target and its custodian may define the stakes. Develop details as needed and follow their consequences through scenes and possible outcomes.
+
+### Guided underlying situation
+
+Cover three questions by default, drawing on the GM’s notes and earlier answers. Scale each answer independently. A sentence may be enough for one while another warrants a timeline.
+
+1. **What has already happened?** Record the events and decisions that explain how the situation arose.
+2. **What is happening now?** Establish the circumstances when the adventure opens, including what key people are doing.
+3. **What happens if the PCs never intervene?** Record what changes on its own and what stays as it is. Include timing or triggers only where they matter. Once the PCs act, reconsider which events still follow.
+
+“Nothing changes until the PCs act” is a complete answer. Distinguish it from a question the GM has left open. Never invent urgency, escalation or a deadline to fill this section.
+
+### Guided scenes and locations
+
+Every scene needs a GM description of the situation and its purpose. Explore relevant people, objects, interactions, consequences and connections in the order that helps the GM. Respect a straightforward encounter. If the only route forward depends on recovering a journal, ask what happens if the party retreats without it. Offer to brainstorm if useful. An invitation to develop the ghost’s motives covers only that topic. Continue as a developmental editor on the rest of the encounter.
+
+Reuse existing locations and follow [Journal Authoring](../skills/concordium-journal-authoring/SKILL.md#present-scenes-in-play-order) when developing a place. Keep the permanent layout separate from changes such as a storm obscuring the view. Combine a scene and location on one page when convenient. Reference shared locations across scenes or link several places from a single scene. Read-aloud text is optional and belongs at its trigger.
+
+### Guided mechanical advice
+
+Offer applicable mechanics proactively by default, independently of permission to invent story content. Start with the GM’s intended outcome, stakes and desired challenge. Explain when a roll would help, suggest a check and difficulty where appropriate, and assess encounter difficulty against the intended party and purpose. A dangerous encounter can be intentional. Distinguish published rules, table conventions and recommendations.
+
+Establish the adventure’s target system, edition and relevant options. For offline work use the GM’s brief and authorized campaign context. For live work verify the connected world and adapter. Resolve material discrepancies before giving specific numbers. Where the rules or party details are missing, explain the uncertainty and continue independent preparation. Never assume D&D mechanics for another system.
+
+Keep proposed mechanics separate from settled scene text until the GM chooses them. Group decisions for convenient review and carry unresolved suggestions forward. Waiving scene approvals grants no authority to adopt mechanics, add fiction, roll dice or change Foundry.
+
+Use the [Mechanics Design architecture and rule references](system-adapters/mechanics-design.md) for three levels of assessment. Check individual challenges as they arise, the encounter as a whole and cumulative difficulty across plausible routes through the adventure.
+
+- **Party-aware by default.** Establish the system’s baseline first. Explain how the known characters, equipment and resources affect it. Flag gaps or unexpectedly easy solutions without automatically adjusting the challenge.
+- **Party-tailored by invitation.** Suggest adjustments for the encounter the GM names. Keep recommendations pending until accepted. Resume the default elsewhere, including after a break. An invitation to adjust mechanics grants no permission to invent story content.
+- **Rules-based fallback.** With no party information, use the system’s guidance and any stated audience. With partial information, use what is known and identify the remaining assumptions. Leave party-dependent estimates open when inputs are missing.
+
+Show [probabilities](system-adapters/mechanics-design.md#when-to-show-probabilities) by default when the odds reveal something useful or when either success or failure has a meaningful consequence. Let the GM request odds for every recommendation where they can be calculated and switch back at any time. Record the preference in the authoring notes independently of party tailoring and creative permissions.
+
+### Guided scene reviews
+
+Establish the overall structure, then alternate between developing and drafting individual scenes as they become ready. The first complete draft can come from anywhere in the adventure. Keep unresolved scenes in outline and revisit them as dependencies clear. Track scene status, dependencies and open decisions in the [authoring notes](#adventure-authoring-notes).
+
+Show each complete scene as it is drafted. By default, ask for approval only on the first representative scene and wait before drafting further scenes. Offer to change this at planning time and accept changes throughout. The GM can waive that pause, review every scene or set custom checkpoints. Preserve the current schedule and outstanding reviews on resumption. Distinguish showing a draft from receiving approval, including when multiple scenes share a page. Scene review preferences leave creative permissions, overall plan review and publication decisions unchanged.
+
+### Player involvement and campaign connections
+
+In Guided, explore how the PCs learn about the situation, why they might care, what they think their objectives are and which choices they can make, including declining involvement. Revisit their understanding as discoveries change what they know.
+
+In both Guided and Adapt, proactively point out promising connections to established backgrounds, goals, relationships and unresolved events. Cite what each source establishes, explain the potential relevance and offer to explore it privately. For example, a missing merchant and a PC’s estranged brother in the same trade could give the PC a personal stake. The shared occupation alone establishes no relationship.
+
+Treat these as optional opportunities outside the editorial severity levels. Continue independent work if the GM leaves one open. Permission to brainstorm leaves the decision to incorporate a connection with the GM. Record the decision in the authoring notes so a declined idea stays closed when work resumes.
+
+### Adventure diagrams
+
+Offer the two views independently in Guided as the structure emerges and in Adapt during organization. Record the GM’s choices, including a decision to skip either view. Load [Journal Diagrams](../skills/concordium-journal-diagrams/SKILL.md) only to draft or revise a selected diagram. A list of clues can stand alone.
+
+- An **adventure flowchart** helps the GM navigate scenes, choices, timing and possible outcomes. It applies even when the adventure has no investigation.
+- A **clue map** helps the GM trace evidence to conclusions and rulings. Preserve nested alternatives and prerequisites. Finding a document, understanding it and proving a claim can be separate events.
+
+Use separate private, editable HTML pages so a GM can consult either view without losing the other. Preserve the original scene sources. Check both diagrams against the adventure at review, including any changes to timing, clues or decisions.
 
 ### Adapt and authorial control
 

@@ -54,6 +54,9 @@ test("Two retained clients follow one companion across local Foundry worlds", { 
             assert.equal(names.includes("change_carl_health"), id === carl);
             const skills = installed.find(a => a.id === id)?.skills ?? [];
             assert.deepEqual(state.adapter.skills, skills.map(({ id, description }) => ({ id, description })));
+            const design = state.adapter.skills.filter(s => s.id.endsWith(".mechanics-design"));
+            assert.deepEqual(design.map(s => s.id), tool ? [id + ".mechanics-design"] : []);
+            assert.ok(!(await invoke(c, "get_skill", { skill: "mechanics-design" })).isError);
             for (const skill of skills)
               assert.equal((await invoke(c, "get_skill", { skill: skill.id })).content[0].text, skill.text);
             if (tool) {

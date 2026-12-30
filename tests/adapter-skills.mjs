@@ -77,6 +77,31 @@ test("shared procedures use folder IDs, valid metadata and regular local files",
   await assert.rejects(read, /directory/);
 });
 
+test("D&D design lookup keeps all levels and the two encounter scales distinct", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const { text } = skills.find(s => s.id === "dnd5e.mechanics-design");
+  const rows = text.split("\n").filter(line => /^\| \d/.test(line)).map(line => {
+    const [level, revised, legacy] = line.split("|").slice(1, 4);
+    return { level: Number(level), revised: revised.split("/").map(Number), legacy: legacy.split("/").map(Number) };
+  });
+  assert.deepEqual(rows.map(r => r.level), Array.from({ length: 20 }, (_, i) => i + 1));
+  for (const [edition, count] of [["revised", 3], ["legacy", 4]]) {
+    for (const [i, row] of rows.entries()) {
+      const values = row[edition];
+      assert.equal(values.length, count);
+      for (const [j, value] of values.entries()) {
+        assert.ok(Number.isInteger(value) && value > 0);
+        if (j) assert.ok(value > values[j - 1]);
+        if (i) assert.ok(value >= rows[i - 1][edition][j]);
+      }
+    }
+  }
+  const fifth = rows[4];
+  assert.deepEqual(fifth.revised.map(x => x * 4), [2000, 3000, 4400]);
+  assert.deepEqual(fifth.legacy.map(x => x * 4), [1000, 2000, 3000, 4400]);
+});
+
 test("primary guides point to bundled specialties without repeating their detailed steps", async () => {
   const { loadBundle } = await import("../dist/server/environment.js");
   const { skills } = await loadBundle();
@@ -84,6 +109,11 @@ test("primary guides point to bundled specialties without repeating their detail
   // Each example identifies a step owned by the specialty. Actual choice
   // by a client requires the fresh-conversation checks in desktop-checks.
   const routes = [
+    ["combat", "mechanics-design", "Meaningful only"],
+    ["adventure-authoring", "mechanics-design", "Meaningful only"],
+    ["dnd5e", "dnd5e.mechanics-design", "2014 Easy / Medium / Hard / Deadly"],
+    ["CoC7", "CoC7.mechanics-design", "shared units digit"],
+    ["dungeon-crawler-carl", "dungeon-crawler-carl.mechanics-design", "Table 49"],
     ["combat", "recovery", "nextBeforeUuid"],
     ["delivery", "recovery", "nextBeforeUuid"],
     ["delivery", "scene-preparation", "clone_scene"],
@@ -91,6 +121,9 @@ test("primary guides point to bundled specialties without repeating their detail
     ["content", "journal-authoring", "What the party notices"],
     ["content", "adventure-authoring", "authoring.md"],
     ["adventure-authoring", "journal-authoring", "What the party notices"],
+    ["content", "journal-diagrams", "@UUID[ROOM]"],
+    ["adventure-authoring", "journal-diagrams", "@UUID[ROOM]"],
+    ["journal-authoring", "journal-diagrams", "@UUID[ROOM]"],
     ["storage", "storage-setup", "storage check Harbor"],
     ["storage", "storage-provisioning", "storage plan"],
     ["storage", "storage-migration", "migrate_assets"],

@@ -5,7 +5,9 @@ description: Investigator checks, player prompts, Luck, Sanity, combat and injur
 
 # Call of Cthulhu 7th Edition
 
-Check describe_capabilities first. Confirm CoC7, world, adapter, era, Pulp and standby settings. Read pulpRulesEnabled for individual options, especially in mixed worlds. Confirm initiativeRule, opposedRollTieBreaker and pushFumbles. Refresh discovery after changing settings. Respect the Keeper's and players' decisions. Live calls require the current worldContext. For another system refresh discovery. Use the combat and content guides for ordinary Foundry tasks.
+For planning difficulty, clue access, odds or encounter danger use `mechanics-design` and `CoC7.mechanics-design`. Use supplied facts offline. Skip design guides for ordinary play.
+
+For live work check describe_capabilities first. Confirm CoC7, world, adapter, era, Pulp and standby settings. Read pulpRulesEnabled for individual options, especially in mixed worlds. Confirm initiativeRule, opposedRollTieBreaker and pushFumbles. Refresh discovery after changing settings. Respect the Keeper's and players' decisions. Live calls require the current worldContext. For another system refresh discovery. Use the combat and content guides for ordinary Foundry tasks.
 
 ## Investigations and checks
 

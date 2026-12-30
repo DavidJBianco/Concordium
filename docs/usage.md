@@ -181,7 +181,9 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
-| **Adventure Authoring** (development build) | [Adapt an existing adventure](#adapt-an-adventure), check campaign continuity, resume drafting and track preparation |
+| **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity and track preparation |
+| **Mechanics Design** (development build) | [Assess checks, encounter difficulty and cumulative risk](#assess-adventure-mechanics) in D&D 5e, CoC7 or Dungeon Crawler Carl |
+| **Journal Diagrams** (development build) | [Adventure flowcharts and investigation clue maps](#adventure-diagrams) for the GM |
 | **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
 | **Character management** | Creating actors, granting items, setting ownership and changing portraits or token art |
 | **Scene preparation** | Map imports, cloning, grids, pins and checks before players enter |
@@ -250,6 +252,40 @@ By default Concordium saves after each collective round or individual check. Ask
 
 Use stdio for the default local connection. If your client needs HTTP, enable it in the companion and restart the server. See [HTTP settings and credentials](cli.md#profiles-and-settings). The Foundry module uses a separate WebSocket in either mode.
 
+## Develop an adventure
+
+Start **Guided** with an idea, a scene you already have in mind or a set of partial notes. Your assistant interviews you a few questions at a time. It helps you work out the situation, key people and objects, player choices and what might change if nobody intervenes. You can give it a genre and mood to keep in mind as you go.
+
+> Interview me about my haunted lighthouse idea. I know what happens in the lantern room. Help me work out how the party might get there. Sketch an adventure flowchart here as we go.
+
+By default, your assistant acts as a **developmental editor**. If the party needs a journal to find the next location, it might ask what happens if they retreat without it. You decide when to invite creative suggestions and which ones to use. “Give me three possible motives for the ghost” leaves the motive up to you and keeps the rest of the scene in your hands.
+
+Once you approve the overall structure and journal plan, draft scenes in whatever order works best for you. You can leave an unresolved scene in outline and come back to it later. Guided tracks each scene and its open questions in `authoring.md` when working locally.
+
+Guided shows each scene in full as it’s drafted. By default, it waits for your approval on the first scene only. You can change that schedule at the start or as you go.
+
+> Start with the lantern room. Leave the keeper’s cottage in outline until I decide what the keeper knows. After the first scene, pause only at the end of each chapter.
+
+## Assess adventure mechanics
+
+Ask for a private review of one check, an encounter or a whole adventure. Guided offers mechanical suggestions as you develop scenes. Adapt flags issues and preserves the source. You can also ask directly without starting either workflow.
+
+> Review this for four level 5 characters under the 2024 D&D rules. The only lead is in a locked desk. Then four 500 XP enemies guard the exit. We want a moderate fight. Tailor just that fight to the party.
+
+**Mechanics Design** starts with the rules and explains how your party’s abilities and resources affect the result. Give your assistant the relevant details offline or ask it to check specific characters in the intended Foundry world. Without a roster it uses the available rules and identifies what it can’t estimate. You decide which recommendations to adopt. Asking for advice leaves the world unchanged.
+
+| Game | What your assistant checks |
+| --- | --- |
+| D&D 5e | Specific DCs, skill and tool proficiencies, 2014 encounter thresholds or 2024 XP budgets, and opportunities to rest |
+| Call of Cthulhu 7e | Skill difficulty, obvious and obscured clues, the cost of failure, wounds and cumulative Sanity risk |
+| Dungeon Crawler Carl | Floor and opposition, Skill upgrades, Mob numbers, Boss danger, cooldowns and time to collapse |
+
+By default you’ll see odds when they expose a design problem or when success or failure matters. For example, two independent checks with a 50% chance each give the party only a 25% chance if both must succeed. If either suffices and both can be attempted, the chance rises to 75%.
+
+> Show me the odds for every recommendation you can calculate. Leave the story unchanged.
+
+Switch back with “Show only meaningful odds.” Local authoring notes retain your preference. You can ask for adjustments to a specific encounter without changing the review of later scenes.
+
 ## Adapt an adventure
 
 The development build includes **Adventure Authoring** (`adventure-authoring`). Start with an existing manuscript, an adventure in Foundry or material pasted into the conversation. You can work offline.
@@ -257,6 +293,8 @@ The development build includes **Adventure Authoring** (`adventure-authoring`). 
 > Adapt my adventure The Missing Bell. Use the Harbor campaign folder, including previous session notes. Keep the quay and weigh house together, with a separate journal for the tower. Work locally for now.
 
 Adapt preserves the manuscript. By default your assistant reorganizes and copyedits it, compiles references from existing facts and keeps player-facing text with its original reveal conditions. A room without narration stays that way. You can grant creative permission for specific tasks such as “Write missing read-aloud text for the tower only.” Changes with possible consequences for the story or rules still come up for review.
+
+Your assistant also points out opportunities to connect the adventure to character backgrounds or unfinished campaign threads. You can explore an idea, decline it or leave it open. The connection stays out of the draft until you choose to include it.
 
 1. Review the analysis and proposed [journal outline](#journal-pages) together. For a large project you can review them separately.
 2. Review one complete representative section before the assistant drafts the rest. You can waive either checkpoint or request additional reviews.
@@ -269,13 +307,26 @@ The default [local campaign layout](#named-targets) keeps editable Markdown in `
 
 The assistant checks available sources before proposing creation. A local map might need uploading, or a matching scene might already exist. Unchecked sources stay visible on the checklist. You decide which tasks to tackle and when.
 
+## Adventure diagrams
+
+In **Guided**, sketch the routes as you develop the adventure. In **Adapt**, choose diagrams as part of the journal outline. You can also request a diagram for existing scenes on its own. Choose either view, both or neither.
+
+| GM question | View |
+| --- | --- |
+| Where can the party go next? | The **adventure flowchart** shows the opening, linked scenes, branches, deadlines and possible outcomes from top to bottom. |
+| What would establish this conclusion? | The **clue map** follows evidence from left to right. It shows where each clue comes from, which clues must go together (**AND**) and which offer alternative routes (**OR**). Use it for a single investigation or an entire mystery in any system. |
+
+> Give me a flowchart for the whole adventure and a separate clue map just for the trial. The confession clears Ed on its own. Without it, the party needs the ledger plus either the oath or the ship’s log.
+
+Each view gets its own editable GM-only HTML page with links to the relevant scenes. Local copies go alongside the Markdown pages. You can ask the assistant to mark discoveries you confirm. The map does not automatically track what the party knows.
+
 ## Journal pages
 
 In the development build, **Journal Authoring** (`journal-authoring`) can draft pages from supplied notes before you connect Foundry. Try “Turn these notes into a private GM page and show me the draft here.” Your assistant uses **Content Management** (`content`) for permissions and saving. Routine corrections and verbatim imports need only Content Management.
 
 Ask for a proposed outline before importing. Keep a short adventure in one journal, or use a campaign journal to link adventures, phases and major locations. You can mix both approaches. For example, “Group the five village locations together, give the lighthouse its own journal and keep recurring characters on a private Key NPCs page in the campaign journal. Show me the outline first.”
 
-Journal Authoring defaults to **Classic** for new and adapted adventure scenes. Connected prose uses headings and subheadings for navigation in Foundry. A scene opens with its purpose for the GM, then read-aloud text, immediate observations and any entry checks. Key information follows with motives, triggers and consequences. You can also request Compact or Hybrid. Routine edits keep the existing layout.
+Journal Authoring defaults to **Classic** for new and adapted adventure scenes. Connected prose uses headings and subheadings for navigation in Foundry. Each scene opens with a description and purpose for the GM. Include immediate observations and any entry checks, followed by key information such as motives, triggers and consequences. Optional read-aloud text appears when the characters experience it. Several scenes can share one location description, and a scene can span several locations. You can also request Compact or Hybrid. Routine edits keep the existing layout.
 
 For an investigation in any system, try “Preserve my secrets and clues in each section. Keep discoveries with their triggers and link the evidence for each conclusion from a private GM reference.”
 

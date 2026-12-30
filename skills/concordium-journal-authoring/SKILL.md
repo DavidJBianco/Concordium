@@ -17,6 +17,8 @@ Organize overviews and references by topic. For lore or session notes, group rel
 
 ## Propose the journal outline
 
+For a GM overview of scene connections offer an adventure flowchart. For tracing evidence to conclusions offer a clue map. Respect prior choices. Load `journal-diagrams` when drafting or revising either diagram. A prose outline or list of clues alone needs no diagram guide.
+
 Recommend a grouping during authoring. Explain the tradeoff between fewer windows and easier navigation or side-by-side reference. Let the GM keep, split or regroup any subset before import. A short adventure usually fits in one entry. For multiple adventures or phases, offer a campaign journal with shared context and links to adventure, phase or major location journals. Group related locations even when others stand alone. Separate material with different audiences.
 
 Offer a private **Key NPCs** page when the cast warrants it. Put recurring figures at campaign level and local ones with their adventure or phase. Use a heading per name, roleplaying cues, motives, secrets, what they know versus what they will share and links to relevant scenes. Repeat immediate reactions in the scene. Avoid duplicating biographies.
@@ -25,8 +27,8 @@ Offer a private **Key NPCs** page when the cast warrants it. Put recurring figur
 
 Use **Classic** by default for new and adapted adventure scenes. Write connected prose. In Markdown drafts use `##` for sections and `###` for nested topics so Foundry can build the table of contents. Reserve bold labels for cues within a section. Honor the GM’s choice of Compact (brief cues), Hybrid (narration with action prompts) or another layout. Adapt this order for locations and encounters. Skip empty or redundant sections.
 
-1. Orient the GM in a sentence or brief paragraph. Identify the location and its purpose in the adventure. For complex encounters use **GM At-a-Glance** here or on a dedicated first page. Flag urgent triggers up front.
-2. Use a clearly labeled **Read aloud** blockquote for immediate perceptions unless the GM opts out. When adapting a manuscript, preserve supplied narration at its original trigger. Omit missing narration unless the GM requests it.
+1. Describe the situation and its purpose for the GM in a sentence or brief paragraph. For a location, establish the place and its role. Keep persistent features together and put temporary changes with the relevant scene. For complex encounters use **GM At-a-Glance** here or on a dedicated first page. Flag urgent triggers up front.
+2. Read-aloud text is optional. For a new location page, offer a **Read aloud** blockquote for immediate perceptions. For scenes, put narration at its trigger, which may come later. Preserve supplied narration when adapting. In Guided and Adapt, omit missing narration unless the GM requests it.
 3. Under **What the party notices**, distinguish automatic observations from supplied passive thresholds and other entry checks. Resolve these before players act.
 4. Under **Key information**, explain motives, stakes and consequences. Use descriptive subheadings for features, decisions and developments. Put later discoveries under their actual triggers. Never invent facts, checks or DCs to complete a layout.
 5. When useful, add **Secrets and clues** for further leads. Keep evidence with its discovery trigger and link related scenes.

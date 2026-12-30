@@ -5,7 +5,9 @@ description: Prepare crawlers and mobs. Resolve checks, AI Favor, combat, invent
 
 # Dungeon Crawler Carl
 
-Call describe_capabilities. Confirm world, system, worldContext and operations. Use inspect_actor on the exact actor or token and read extensions["dungeon-crawler-carl"] and inventory. Pass revision as expectedRevision. Reinspect after every change. For uncertain writes, check chat, counters, inventory, effects and the current sheet before proceeding. Never replay an ambiguous roll, grant or checkpoint.
+For planning checks, odds or encounter danger use `mechanics-design` and `dungeon-crawler-carl.mechanics-design`. Use supplied facts offline. Skip design guides for ordinary play.
+
+For live work call describe_capabilities. Confirm world, system, worldContext and operations. Use inspect_actor on the exact actor or token and read extensions["dungeon-crawler-carl"] and inventory. Pass revision as expectedRevision. Reinspect after every change. For uncertain writes, check chat, counters, inventory, effects and the current sheet before proceeding. Never replay an ambiguous roll, grant or checkpoint.
 
 Use the published core rules by default. Tell the GM about material differences before acting. Confirm any alternate rule. The GM chooses stakes, eligible participants, recipients and consequences. Preserve private identities, clues and rewards in GM-only notes until their release. Verify actual recipients before posting recaps.
 

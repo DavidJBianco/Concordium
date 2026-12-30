@@ -125,6 +125,11 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
   const tools=async()=> (await client.listTools()).tools.map(x=>x.name);
   const first=await openGMTab(t,address);
   const dnd=await discover();
+  const checkDesign = (caps, system) => assert.deepEqual(
+    caps.adapter.skills.filter(s => s.id.endsWith(".mechanics-design")).map(s => s.id),
+    [system + ".mechanics-design"],
+  );
+  checkDesign(dnd, "dnd5e");
   const skill = "dnd5e.skill-challenges";
   const challenge = dnd.adapter.skills.find(s => s.id === skill);
   assert.match(challenge.description, /skill challenge/i);
@@ -139,6 +144,7 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
     config.Actor.documentClass.prototype.skillCheck=()=>{};
   });
   const keeper=await discover();
+  checkDesign(keeper, "CoC7");
   assert.equal(keeper.adapter.guide,"CoC7");
   assert.ok(!keeper.adapter.skills.some(s => s.id === skill));
   assert.equal((await call("get_skill", { skill })).content[0].text, source);
@@ -150,6 +156,7 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
   await second.disconnect();
   await openGMTab(t,address);
   const back=await discover();
+  checkDesign(back, "dnd5e");
   assert.equal(back.adapter.id,"dnd5e");
   assert.deepEqual(back.adapter.skills.find(s => s.id === skill), challenge);
   assert.ok((await tools()).includes("use_activity"));
@@ -224,9 +231,11 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const discover = async client => (await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
   const readSkill = (client, skill) => client.callTool({name:"get_skill",arguments:{skill}});
   const checkAuthoringGuides = async client => {
-    for (const id of ["adventure-authoring", "journal-authoring"]) {
+    for (const id of ["adventure-authoring", "journal-authoring", "journal-diagrams", "mechanics-design",
+      "dnd5e.mechanics-design", "CoC7.mechanics-design", "dungeon-crawler-carl.mechanics-design"]) {
       const guide = "skills/concordium-" + id + "/SKILL.md";
-      const text = await readFile(file(guide), "utf8");
+      const source = id.includes(".") ? "systems/" + id.replace(".", "/skills/") + "/SKILL.md" : guide;
+      const text = await readFile(file(source), "utf8");
       assert.equal((await readSkill(client, id)).content[0].text, text);
       const resource = await client.readResource({uri: "concordium://" + guide});
       assert.equal(resource.contents[0].text, text);

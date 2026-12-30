@@ -6,7 +6,9 @@
   Concordium
 </h1>
 
-Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world. In the development build you can [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign or use [Journal Authoring](docs/usage.md#journal-pages) to organize individual scenes, NPCs, secrets and clues. Your assistant can load these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
+Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world.
+
+In the development build you can [develop an idea](docs/usage.md#develop-an-adventure) or [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign. Use [Journal Authoring](docs/usage.md#journal-pages) to organize scenes, NPCs, secrets and clues. Add an [adventure flowchart or clue map](docs/usage.md#adventure-diagrams) for quick reference during play. Your assistant loads these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
 
 > The party is about to reach the watchtower. Check whether both players can control their characters and see the courtyard. Is the prisoner visible through the closed door? Report what you can verify. Leave the scene unchanged.
 
@@ -16,6 +18,7 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 
 | At the table | Try asking |
 | --- | --- |
+| [Assess difficulty](docs/usage.md#assess-adventure-mechanics) (development build) | “Review these checks for our party. Flag any clues we’re likely to miss and assess how dangerous the final fight will be if we can’t rest.” |
 | Prepare clues | “Make a player handout from the letter. Keep my notes about the author in a separate GM-only entry. Show me the plan first.” |
 | Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |

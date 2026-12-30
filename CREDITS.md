@@ -15,7 +15,7 @@ The [MIT license](LICENSE) covers the project’s source and original artwork, i
 
 Concordium includes adapters for D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl. Foundry loads the game system installed for your world. The adapters use that system’s rules and data. The game systems and rulebooks are distributed separately.
 
-The D&D adapter and its guide adapt the rules for checks, damage, concentration and spell targets.
+The D&D adapter and its guides adapt the rules for checks, damage, concentration, spell targets and encounter budgets.
 
 This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <https://www.dndbeyond.com/srd>. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at <https://creativecommons.org/licenses/by/4.0/legalcode>.
 
@@ -46,6 +46,8 @@ These tools and assets stay outside the companion and module packages.
 These sources inform development and GM guidance. They require no installation.
 
 - The [system study](agents/system-adapters/study.md#evidence-and-scope) cites the Foundry implementations and rulebook passages consulted for the three adapters and the ALIEN comparison. The [Keeper procedures](agents/system-adapters/milestone-c.md) document additional Call of Cthulhu references.
+- The [D&D Mechanics Design skill](systems/dnd5e/skills/mechanics-design/SKILL.md) compares SRD 5.2.1 with Wizards of the Coast’s 2014 Basic Rules on [equipment](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/equipment), [ability checks](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/using-ability-scores) and [combat encounters](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/building-combat-encounters). The guide combines the editions’ numeric benchmarks and explains their different uses.
+- Chaosium’s *Call of Cthulhu Keeper Rulebook* and *Quick-Start Rules* inform the [Keeper’s difficulty, clue and danger guidance](systems/CoC7/skills/mechanics-design/SKILL.md). Renegade Game Studios’ *Dungeon Crawler Carl Roleplaying Game Core Rulebook* informs [Carl checks and encounter scaling](systems/dungeon-crawler-carl/skills/mechanics-design/SKILL.md). The [Mechanics Design review](agents/system-adapters/mechanics-design.md) lists the relevant pages and uses Free League’s *ALIEN Evolved Edition Starter Set Rules Reference* as a comparison.
 - Foundry Virtual Tabletop’s [Backups and Snapshots](https://foundryvtt.com/article/backups/) explains the world backup and recovery options used in the [campaign backup skill](skills/concordium-storage-backups/SKILL.md#backups-and-recovery).
 - [How to run Skill Challenges in Dungeons & Dragons 5.5e](https://www.gamesradar.com/tabletop-gaming/how-to-run-skill-challenges-in-dungeons-and-dragons-5-5e/) by Joel Franey, GamesRadar+, 25 December 2026. The [D&D 5e skill challenges guide](systems/dnd5e/skills/skill-challenges/SKILL.md) adapts his best-of-five format and combines the party’s checks against a shared DC each round.
 

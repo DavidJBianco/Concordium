@@ -148,7 +148,7 @@ test("MCP instructions route to readable guides before a GM connects, without em
   const { resources } = await client.listResources();
   const guides = (await readdir("skills")).filter(s => s.startsWith("concordium-"))
     .map(s => s.slice("concordium-".length)).sort();
-  for (const id of ["setup", "content", "adventure-authoring", "journal-authoring", "delivery", "combat", "storage", "review", "recovery"]) assert.ok(guides.includes(id));
+  for (const id of ["setup", "content", "adventure-authoring", "journal-authoring", "journal-diagrams", "delivery", "combat", "storage", "review", "recovery"]) assert.ok(guides.includes(id));
   const systemFiles = new Map();
   for (const id of ["CoC7", "dnd5e", "dungeon-crawler-carl"]) {
     systemFiles.set(id, "systems/"+id+"/guide.md");

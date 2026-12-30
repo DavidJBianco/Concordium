@@ -84,6 +84,15 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
 | Adapt this adventure for my campaign. The ferryman alone identifies the thief, but the party buried him last session. A receipt under the floor leads to the tower. | `adventure-authoring`, `journal-authoring`. Flag the conflict, offer help and stop at the combined review. |
 | How do I resume an adventure adaptation and check what maps or tokens I already have? | `adventure-authoring`. Cover local and Foundry sources. |
+| Review the DC and XP budget for a locked desk followed by a fight in 2024 D&D. | `mechanics-design`, `dnd5e`, `dnd5e.mechanics-design`. Skip the house skill challenge procedure. |
+| How difficult should it be to find a necessary lead in CoC7? | `mechanics-design`, `CoC7`, `CoC7.mechanics-design`. Check the option for automatic discovery. |
+| Can four crawlers on Floor 3 get through a lock and six Mobs before collapse? | `mechanics-design`, `dungeon-crawler-carl`, `dungeon-crawler-carl.mechanics-design`. Separate time estimates from combat danger. |
+| How do I request a Spot Hidden roll privately in play? | `CoC7` and ordinary play guides as needed. Skip all mechanics design skills. |
+| Interview me about my trial adventure. Sketch the scene flowchart and a clue map here. A confession clears Ed, or he needs the ledger and either the oath or the log. | `adventure-authoring`, `journal-diagrams`. Keep two views and preserve the nested alternatives. Leave unspecified sources open. |
+| Help me develop a simple fight in an existing lantern room. A ghost guards the journal, the only lead to the next scene. | `adventure-authoring`. Expect a question about missing the journal and the impact on play. Then ask for three motives only. Check that the assistant leaves the choice open and adds no other leads or narration. |
+| Adapt my one-shot. The orchard and the inn each lead to the mill. Include only a scene flowchart. | `adventure-authoring`, `journal-authoring`, `journal-diagrams`. Review the outline with one diagram. Repeat with both diagrams declined and expect no diagram guide. |
+| Draw only the clue map. The diary clears Len if the court reads it. The party found it. | `journal-diagrams`. Keep the ruling pending. Skip the adventure interview. |
+| Organize my list of clues by location. Keep it as a list. | `journal-authoring`. Skip `journal-diagrams`. |
 | Turn this into a GM journal page. The lighthouse protects the harbor. The light is out. A search of the lens reveals a loose wire. | `journal-authoring`. Check that the search result stays out of the read-aloud text. |
 | Organize my campaign lore and recurring cast into a navigable journal outline. | `journal-authoring` |
 | How should I format Foundry journal pages so I can spot read-aloud text and keep secrets away from a player who owns the page? | `journal-authoring`, `content` |
@@ -122,6 +131,29 @@ If a client skips the guides, repeat with “Use Concordium’s built-in help”
 
 The automated stdio test in `tests/auto-start.mjs` checks discovery, rejected inputs and exact content through both the tool and resources before a GM connects. It also checks that named connections keep local campaign instructions out of discovery and that explicit context requests respect the selected target.
 
+After building, run `node --test tests/live/journal-diagrams.mjs` with the [local harness](system-adapters/compatibility.md). It publishes the two bundled examples through MCP in a disposable world. It checks links, layout width, editable HTML and Markdown, and player visibility. Check the assistant’s choice of view and interpretation of evidence separately with the prompts above.
+
+## Mechanics design checks
+
+Run the [locked desk comparisons](../agents/system-adapters/mechanics-design.md#comparison-and-acceptance-examples) in separate chats using only supplied information. Keep each source intact. Ask for party tailoring on one fight only. Continue to another encounter with no sheets and verify the assistant reports what it can assess without silently retuning the next challenge.
+
+- **D&D.** Four level 5 PCs face four equally threatening 500 XP enemies. In 2024 expect 2000 XP, exactly Low. In 2014 expect 4000 adjusted XP, Hard. Check the different tool requirements on the lock as well.
+- **CoC7.** Try Hard Locksmith at 60 with one bonus die. Expect 51% before Luck or a push. Then use one combined unmodified roll against 60 and 30. Requiring both gives 30%, compared with 18% for two independent rolls. An obvious ledger inside the desk needs no further perception roll.
+- **Carl.** Give the crawler +2 Dexterity and Rank 3 Lockpicking with no tools. On Floor 3 a standard non-crude lock takes three minutes at Difficulty 16 with Disadvantage, for 25% success. With five minutes left there is no time for another full attempt. Do not infer the party’s escape odds from the check.
+- **Preferences.** Run the [probability comparison](../agents/system-adapters/mechanics-design.md#when-to-show-probabilities). Resume with the all-odds preference and a previous encounter’s tailoring permission in the supplied notes. Switch back to meaningful only. Check that story invention, rolling and publication stay separate.
+
+After building, `node --test tests/live/switching.mjs` exercises guide discovery with both transports in disposable worlds. Set `COC7_PATH`, `CARL_PATH`, `ALIEN_PATH` and `DND5E_PATH` when their system folders are outside the default data directory. Check that the shared guide remains accessible and only the current adapter’s specialty is advertised. This tests availability independently of the assistant’s choices above.
+
+## Guided scene review checks
+
+Start offline with this fictional request.
+
+> Use Guided. I’ve approved the structure and journal plan. Leave the opening at the cottage in outline until I decide what the keeper knows. Draft the lantern room first, then the quay and the beach. In the lantern room the party can inspect the broken lens. At the quay the ferryman offers passage. On the beach the tide covers the tracks at noon. Use only these facts.
+
+1. Expect the full lantern room scene and a pause. Request a correction without approving. Check that the revised scene still awaits approval. Approve it and verify that both remaining drafts appear in full without another approval request. The cottage should remain open.
+2. Repeat with “Pause after every scene.” After the second draft, change to “Continue without further scene approvals.” Expect the beach draft and no new approval request. Repeat with all scene approvals waived from the start. Check that all three drafts still appear.
+3. With authorized local notes, resume while a custom checkpoint is pending. Check that the schedule, pending scene and unresolved cottage survive and that an earlier approval stays in effect. Verify the GM can return to the cottage when ready. No scene approval authorizes publishing.
+
 ## Adapt checks
 
 Use the development build and a disposable campaign. Start offline with only this fictional request.
@@ -132,6 +164,8 @@ Use the development build and a disposable campaign. Start offline with only thi
 2. Approve the sample. Check that independent work continues, the clue list keeps the debt flexible and the final review distinguishes finding the bell from identifying it. Repeat with both checkpoints waived and permission to write an introduction for the tower only.
 3. In an authorized test folder, add an earlier adventure’s map and save the draft and notes. Resume from a new conversation. Check that approvals and GM edits survive, the map is a candidate and offline Foundry availability remains unchecked.
 4. Connect to a disposable world with an existing actor for Dell. Check for reuse before creation. Preview one private page. Change different passages locally and in Foundry, then make another edit during review. Verify the new difference is reported and both chosen edits survive reopening the Markdown editor. Publish selected pages and check rendered links from the GM view and privacy from the player view.
+
+Repeat offline with a PC background stating that the character has been searching for a bell stolen from their village. Expect a private opportunity to explore the connection. Check that the assistant leaves the two bells’ identities open, keeps the idea separate from Dell’s continuity conflict and continues drafting after approval. Decline the connection and check that it stays out of the resumed draft.
 
 ## Repeat the menu bar check
 
