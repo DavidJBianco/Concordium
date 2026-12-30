@@ -75,7 +75,9 @@ The map tracks dependencies. Never assume discovery or infer party knowledge fro
 
 ## Prepare and check the pages
 
+Use named scene links and specific labels for threats and choices. Trace what happens when the party refuses, including any established response and where reconsidering leads. Keep a real refusal possible. Follow `journal-authoring` for page references in complete journal exports.
+
 - Keep ordinary journal pages in their existing format. Save each selected diagram as editable HTML alongside the Markdown pages in `journals/` for authorized local drafts. Use short labels, inline styles and text arrows. No scripts, external renderer or image dependency. Split crowded diagrams by phase or conclusion. Give a plain text equivalent when needed.
-- Replace ROOM, SHOP and HEARING in the examples with verified scene **page** UUIDs and adapt every label. Until verified, use readable plain text and record pending links. Link between selected pages when useful and authorized. Never publish placeholders.
+- For local diagrams use relative links to the Markdown pages. Resolve them for each selected edition with `journal-authoring`. Only in the Foundry copy replace ROOM, SHOP and HEARING in the examples with verified scene **page** UUIDs. Adapt every label. Until verified, use readable plain text and record pending links. Link between selected pages when useful and authorized. Never publish placeholders.
 - For authorized live work call `describe_capabilities`, check the world and system and follow `content` and `review`. Check parent access, create a new page empty with `create_journal_page` in HTML format and verify page privacy before adding secrets. Read the target with `read_journal_page`. Use `update_journal_page` with its exact current `expectedSource`. Preserve intervening edits and unrelated pages.
 - Reopen each saved page. Check editable source, privacy, wrapping, arrow direction and link destinations. Walk each route against the scene text, including missed clues and alternative proofs. Check both views against each other after revisions. Flag disagreements for the GM before changing an existing diagram.

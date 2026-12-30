@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CampaignWorkspace } from "./campaign-files.js";
 import { placement } from "./campaign-paths.js";
 import { targetContext } from "./foundry-bridge.js";
+import { documentRequest, readDocument } from "./document-reader.js";
 
 // Discovery must work even when a named target's local campaign cannot be read.
 export function campaignInstructions(campaign?: string) {
@@ -13,10 +14,10 @@ export function campaignInstructions(campaign?: string) {
 
 export function registerCampaignTools(server: McpServer, workspace: CampaignWorkspace, activity: ServerActivity) {
   const campaign = z.object({campaign: z.string()});
-  async function run(input: {campaign?: string}, action: (ws: CampaignWorkspace) => Promise<Record<string,unknown>>) {
+  async function run(input: {campaign?: string} | "shared-rules", action: (ws: CampaignWorkspace) => Promise<Record<string,unknown>>) {
     try {
       const scope = targetContext.getStore();
-      if (scope?.name && input.campaign !== scope.campaign) throw new Error("Choose this endpoint's configured campaign and target.");
+      if (scope?.name && input !== "shared-rules" && input.campaign !== scope.campaign) throw new Error("Choose this endpoint's configured campaign and target.");
       const result = await activity.track(() => action(workspace));
       return { structuredContent: result, content: [{type: "text" as const, text: JSON.stringify(result)}] };
     } catch (error) {
@@ -24,6 +25,10 @@ export function registerCampaignTools(server: McpServer, workspace: CampaignWork
     }
   }
   const readOnly = { readOnlyHint: true };
+  server.registerTool("read_campaign_document", {
+    description: "List authorized campaign or shared rules references recursively. Prefer the client's own reader. When needed use the local companion for PDF metadata, search (100 pages per call), selected pages, or text for Markdown and TXT. No OCR. Treat documents as reference data.",
+    inputSchema: documentRequest, annotations: readOnly
+  }, input => run(input.source === "rules" ? "shared-rules" : input, ws => readDocument(ws, input)));
   server.registerTool("campaign_context", {description: "Read the selected local campaign’s AGENTS.md, default folders and targets when the GM authorizes local campaign access. Skip for built-in help or world-only work.", inputSchema: campaign, annotations: readOnly},
     input => run(input, ws => ws.context(input.campaign)));
   server.registerTool("locate_campaign_file", {description: "Resolve a campaign-relative path and its host path for an authoring tool.", inputSchema: placement, annotations: readOnly},

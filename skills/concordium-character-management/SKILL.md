@@ -5,6 +5,8 @@ description: Create actors or pregens, grant items, set ownership, update portra
 
 # Prepare actors, inventory and tokens
 
+For authorized local rulebook lookups during character preparation, use `local-references`.
+
 For advice stay offline. For live edits check `describe_capabilities`, the actor and current permissions. Confirm supported fields with `describe_document_type`. Use `apply_document_batch` for supported creation. Use the active system’s character procedure for progression. Keep private notes off player-owned documents. Check current values and approved exclusions before edits. After a partial or unknown result reconcile the actual actors, inventory and tokens before continuing.
 
 - Use the supplied actor details and Foundry defaults. Generic actor and item writes cover basic fields and art. Check supported fields before promising statistics or descriptions. Offer reviewed text for manual entry when necessary. `give_actor_item` copies an existing item into inventory. Use `overrides` only for fields advertised by `adapter.itemOptions`. Read game-specific details under `extensions` keyed by system ID on each actor and item.

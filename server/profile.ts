@@ -33,6 +33,15 @@ export async function defaultCampaignRoot(profile: string) {
   return path.join(homedir(), "Documents", "Concordium", "Campaigns");
 }
 
+// Only the standard layout has a known parent. A custom campaign path grants
+// no access to adjacent directories, even if its last component is Campaigns.
+export async function selectedWorkspace(profile: string, settings: ReturnType<typeof validateConfig>) {
+  if (settings.workspaceRoot) return settings.workspaceRoot;
+  const standard = await defaultCampaignRoot(profile);
+  if (settings.campaignRoot === standard && path.basename(standard) === "Campaigns")
+    return path.dirname(standard);
+}
+
 export async function privateDirectory(directory: string) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const info = await lstat(directory);
@@ -88,23 +97,27 @@ export async function openWorkspace(profile: string, root?: string) {
   const existing = await lstat(file).catch(error => {
     if (!missing(error)) throw error;
   });
-  if (existing) {
-    const settings = await readConfig(profile);
-    const resolved = await workspacePath(profile, settings.campaignRoot);
-    if (root) {
-      const selected = await realpath(requested).catch(error => {
-        if (!missing(error)) throw error;
-      });
-      if (selected !== resolved) throw new Error("Configuration already exists. Use workspace use PATH to change folders.");
-    }
-    return { settings, root: resolved };
+  if (!existing) await mkdir(requested, { recursive: true, mode: 0o700 });
+  const settings = existing ? await readConfig(profile) : validateConfig({ campaignRoot: requested });
+  const resolved = await workspacePath(profile, settings.campaignRoot);
+  const workspace = await selectedWorkspace(profile, settings);
+  if (workspace) {
+    const parent = await workspacePath(profile, workspace);
+    if (resolved !== path.join(parent, "Campaigns")) throw new Error("Expected a real Campaigns folder within the workspace.");
+    settings.workspaceRoot = parent;
+    settings.campaignRoot = resolved;
   }
-  await mkdir(requested, { recursive: true, mode: 0o700 });
-  const resolved = await workspacePath(profile, requested);
-  const config = { campaignRoot: requested, targets: {} };
-  await writeFile(file, JSON.stringify(config, null, 2) + "\n",
-    { flag: "wx", mode: 0o600 });
-  return { settings: validateConfig(config), root: resolved };
+  if (existing && root) {
+    const selected = await realpath(requested).catch(error => {
+      if (!missing(error)) throw error;
+    });
+    if (selected !== resolved) throw new Error("Configuration already exists. Use workspace use PATH to change folders.");
+  }
+  if (!existing) {
+    const config = { campaignRoot: requested, targets: {} };
+    await writeFile(file, JSON.stringify(config, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  }
+  return { settings, root: resolved };
 }
 
 export async function setup(profile: string, root?: string) {

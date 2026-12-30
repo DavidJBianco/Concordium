@@ -7,6 +7,8 @@ description: Run encounters, inspect sheets, manage initiative, targets and move
 
 For preparation advice about encounter balance or check difficulty use `mechanics-design`. Skip it for routine play.
 
+For authorized local rulebook lookups use `local-references`. A request to simulate an adventure or test an alternate outcome uses `simulated-playthrough`. Keep those rolls offline.
+
 Check `actions` and `core.checks` before changing initiative, conditions or turn order. Use the active system's procedure when a generic action is restricted. Resolve `execution.pendingSteps` manually with the indicated person and source. Check for native automation and existing outcomes before applying damage or effects.
 
 For advice only, use built-in help without opening the game or files. For live work, start with `describe_capabilities`. Confirm world, system and supported actions. Pass the returned `worldContext` with live calls. Refresh after reconnecting. Keep answers short during play. Let Foundry apply its game mechanics. If unsupported, explain the limitation and offer a manual step or a specific edit for GM approval. Leave rules calculations to the GM and their AI.
@@ -34,6 +36,8 @@ When someone joins a fight, reconcile the exact token and roll only missing init
 - Check live capabilities. On older bridges use UUID lookup and guide the GM through missing canvas controls. Never guess selection or targets.
 
 ## Rolls and player requests
+
+**Offline practice.** For a requested offline roll or private simulation, use `roll_dice` with `engine: "offline"` and a self-contained formula. Skip live discovery, chat audience and operation ID. Use `repeat` for independent rolls in one request. Omit `seed` for fresh dice. Reuse the returned seed only for deliberate replay. Explain unsupported syntax or limits without silently changing the formula or engine. Never switch a live roll to offline because of a disconnect.
 
 **GM rolls.** Default ordinary GM rolls to public using explicit `{"kind":"public"}` on `roll_dice`. Omission returns the result privately to MCP. Honor a private or narrower audience. Check whether the roll, actor name or label could expose a hidden creature. If so, warn and obtain confirmation before public dispatch. If visibility is uncertain, clarify first. Do not repeat a roll just to publish a result. Table draws via `use_roll_table` are private. Get approval for what to share from a table.
 

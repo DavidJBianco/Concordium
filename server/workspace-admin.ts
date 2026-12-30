@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants, copyFile, lstat, mkdir, readdir, realpath, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { missing, segment, validateConfig } from "./campaign-paths.js";
-import { configFile, contains, defaultCampaignRoot, readPrivate, setup, workspacePath } from "./profile.js";
+import { configFile, contains, defaultCampaignRoot, readPrivate, selectedWorkspace, setup, workspacePath } from "./profile.js";
 import type { S3Config } from "./storage-config.js";
 
 async function current(profile: string) {
@@ -12,15 +12,17 @@ async function current(profile: string) {
   });
   if (raw === undefined) return;
   const config = JSON.parse(raw);
-  const { campaignRoot } = validateConfig(config);
+  const settings = validateConfig(config);
+  const { campaignRoot } = settings;
   if (!path.isAbsolute(campaignRoot)) throw new Error("Use an absolute campaign root.");
-  return { raw, config, campaignRoot };
+  return { raw, config, campaignRoot, workspaceRoot: await selectedWorkspace(profile, settings) };
 }
 
 export async function workspaceInfo(profile: string) {
   const saved = await current(profile);
   const defaultRoot = await defaultCampaignRoot(profile);
-  return { configFile: configFile(profile), configured: !!saved, defaultRoot,
+  const workspaceRoot = saved ? saved.workspaceRoot : await selectedWorkspace(profile, validateConfig({campaignRoot:defaultRoot}));
+  return { configFile: configFile(profile), configured: !!saved, defaultRoot, workspaceRoot,
     campaignRoot: saved?.campaignRoot ?? defaultRoot };
 }
 
@@ -31,7 +33,7 @@ export function campaignName(value: string) {
 
 // Only enumerate folder names when the storage chooser is open.
 export async function campaignFolders(profile: string, create?: string) {
-  const { campaignRoot } = await workspaceInfo(profile);
+  const { campaignRoot, workspaceRoot } = await workspaceInfo(profile);
   if (create !== undefined) {
     campaignName(create);
     await mkdir(campaignRoot, { recursive: true, mode: 0o700 });
@@ -40,6 +42,8 @@ export async function campaignFolders(profile: string, create?: string) {
     if (create !== undefined || !missing(error)) throw error;
   });
   if (!root) return [];
+  if (workspaceRoot && root !== path.join(await workspacePath(profile, workspaceRoot), "Campaigns"))
+    throw new Error("Expected a real Campaigns folder within the workspace.");
   if (create !== undefined) await mkdir(path.join(root, create), { mode: 0o700 });
   const folders = await readdir(root, { withFileTypes: true });
   return folders.flatMap(entry => {
@@ -50,11 +54,15 @@ export async function campaignFolders(profile: string, create?: string) {
 
 // Inventory the entire collection, including hidden files and empty directories.
 // A link could point outside the collection. Never follow it during a move.
-async function inventory(root: string) {
+async function inventory(root: string, managed = false) {
   const { digest } = await import("./asset-store.js");
   const entries = new Map<string, string | null>();
   async function visit(folder: string) {
     for (const item of await readdir(path.join(root, folder), { withFileTypes: true })) {
+      if (managed && !folder) {
+        if (!["Campaigns", "System Rules"].includes(item.name)) continue;
+        if (!item.isDirectory()) throw new Error("Expected real directories for Campaigns and System Rules.");
+      }
       const name = path.join(folder, item.name);
       if (item.isDirectory()) {
         entries.set(name, null);
@@ -65,11 +73,12 @@ async function inventory(root: string) {
     }
   }
   await visit("");
+  if (managed && !entries.has("Campaigns")) throw new Error("Workspace is missing its Campaigns folder.");
   return entries;
 }
 
-async function copyWorkspace(source: string, destination: string) {
-  const entries = await inventory(source);
+async function copyWorkspace(source: string, destination: string, managed = false) {
+  const entries = await inventory(source, managed);
   await mkdir(destination, { mode: 0o700 });
   for (const [name, hash] of entries) {
     const output = path.join(destination, name);
@@ -77,7 +86,7 @@ async function copyWorkspace(source: string, destination: string) {
     else await copyFile(path.join(source, name), output, constants.COPYFILE_EXCL);
   }
   for (const folder of [destination, source]) {
-    const actual = await inventory(folder);
+    const actual = await inventory(folder, managed);
     if (actual.size !== entries.size || [...entries].some(([name, hash]) => actual.get(name) !== hash))
       throw new Error("Workspace verification failed. Original files and settings are unchanged.");
   }
@@ -95,16 +104,46 @@ async function copyWorkspace(source: string, destination: string) {
         await unlink(file);
       }
     }
-    await rmdir(source);
+    if (!managed || !(await readdir(source)).length) await rmdir(source);
   };
 }
 
 // The caller holds the server lock until the config switch and cleanup finish.
-export async function changeWorkspace(profile: string, action: "use" | "move" | "reset", folder?: string) {
+export async function changeWorkspace(profile: string, action: "use" | "move" | "reset" | "select" | "relocate", folder?: string) {
   const destination = action === "reset" ? await defaultCampaignRoot(profile) : folder;
   if (!destination || !path.isAbsolute(destination)) throw new Error("Choose a campaign folder.");
   const saved = await current(profile);
   let cleanup;
+  if (action === "select" || action === "relocate") {
+    let workspaceRoot: string;
+    if (action === "select") {
+      workspaceRoot = await workspacePath(profile, destination);
+      if (saved && workspaceRoot === await realpath(saved.campaignRoot).catch(() => undefined))
+        throw new Error("Choose the workspace containing Campaigns, not the campaign collection itself.");
+      const campaigns = path.join(workspaceRoot, "Campaigns");
+      await mkdir(campaigns, { recursive: true, mode: 0o700 });
+      if ((await lstat(campaigns)).isSymbolicLink()) throw new Error("Cannot use a linked Campaigns folder.");
+    } else {
+      if (!saved) throw new Error("Select a workspace before moving it.");
+      const from = saved.workspaceRoot ?? saved.campaignRoot;
+      const source = await workspacePath(profile, from);
+      if ((await lstat(from)).isSymbolicLink()) throw new Error("Cannot move a linked workspace.");
+      workspaceRoot = path.join(await realpath(path.dirname(destination)), path.basename(destination));
+      if (contains(source, workspaceRoot) || contains(workspaceRoot, source) || contains(profile, workspaceRoot))
+        throw new Error("Choose a new folder outside the workspace and private profile.");
+      if (saved.workspaceRoot) cleanup = await copyWorkspace(source, workspaceRoot, true);
+      else {
+        await mkdir(workspaceRoot, { mode: 0o700 });
+        cleanup = await copyWorkspace(source, path.join(workspaceRoot, "Campaigns"));
+      }
+    }
+    if (saved) await save(profile, saved, { workspaceRoot, campaignRoot: undefined });
+    else await writeFile(configFile(profile), JSON.stringify({ workspaceRoot, targets: {} }, null, 2) + "\n",
+      { flag: "wx", mode: 0o600 });
+    try { await cleanup?.(); }
+    catch { throw new Error("Switched to the verified workspace. Inspect remaining files in the original location."); }
+    return workspaceInfo(profile);
+  }
   if (action === "move") {
     if (!saved) throw new Error("Set up a workspace before moving it.");
     const source = await workspacePath(profile, saved.campaignRoot);
@@ -122,7 +161,7 @@ export async function changeWorkspace(profile: string, action: "use" | "move" | 
     await setup(profile, selected);
     return workspaceInfo(profile);
   }
-  await save(profile, saved, { campaignRoot: selected });
+  await save(profile, saved, { campaignRoot: selected, workspaceRoot: undefined });
   try { await cleanup?.(); }
   catch { throw new Error("Switched to the verified copy. Inspect remaining files at " + saved.campaignRoot); }
   return workspaceInfo(profile);
@@ -131,7 +170,7 @@ export async function changeWorkspace(profile: string, action: "use" | "move" | 
 
 type Preferences = { origin?: string; http?: boolean };
 async function save(profile: string, saved: NonNullable<Awaited<ReturnType<typeof current>>>,
-  patch: Preferences & { campaignRoot?: string; storage?: unknown }, stillCurrent?: () => boolean) {
+  patch: Preferences & { campaignRoot?: string; workspaceRoot?: string; storage?: unknown }, stillCurrent?: () => boolean) {
   const config = configFile(profile);
   const temp = config + "." + randomUUID();
   const updated = { ...saved.config, ...patch };

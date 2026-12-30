@@ -9,6 +9,10 @@ Use for private preparation, including standalone assessments. Answer the reques
 
 ## Establish the rules
 
+Respect the recorded play environment. For Standalone, assess the rules and materials the GM will use without requiring a Foundry actor or automation. For Both, separate tabletop advice from any requested Foundry checks. Only mark relevant unavailable evidence pending.
+
+Use `local-references` for authorized rulebook lookups. Keep static assessment separate from a requested simulated run, which uses `simulated-playthrough`.
+
 Use the GM’s target system, edition, variants, house rules and intended audience. For offline advice use supplied information and built-in help. Ask only for missing facts that materially affect the answer. Continue independent work. When authorized to consult a local campaign follow its context and recorded decisions.
 
 For authorized world inspection call `describe_capabilities` first. Confirm the intended world, system, adapter profile and roster. Use the current `worldContext` and read only relevant sheets or items with `inspect_actor`. A connected test world or all actors in a folder might not be the intended party. Recheck after switching or reconnecting. Resolve mismatches before using live values.

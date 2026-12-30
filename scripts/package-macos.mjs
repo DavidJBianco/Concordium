@@ -87,6 +87,9 @@ export async function packageMac({ version, buildNumber, appResources, moduleZip
     run("plutil", "-insert", "LSMinimumSystemVersion", "-string", "15.0", join(contents, "Info.plist"));
     await installRuntime(stage, contents);
     await installServer(resources);
+    const reader = join(contents, "MacOS/document-reader");
+    run("swiftc", "-O", "-target", "arm64-apple-macosx15.0", "companion/document-reader.swift", "-o", reader);
+    run("codesign", "--force", "--sign", "-", "--timestamp=none", reader);
     run("swift", "scripts/macos-icons.swift", stage);
     run("iconutil", "-c", "icns", join(stage, "Concordium.iconset"), "-o", join(resources, "Concordium.icns"));
     const sources = (await readdir("companion/macos")).filter(f => f.endsWith(".swift")).sort();

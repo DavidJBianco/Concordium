@@ -11,6 +11,9 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run package:macos` | Build the standalone Apple Silicon DMG, matching module ZIP and SHA-256 checksums under `dist/macos/<version>-<buildNumber>/`. |
 | `npm run test:installer` | [Test the disk image](#test-the-disk-image) on a logged-in Mac. Requires a completed installer build and free port 8765. |
 | `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
+| `node --test tests/offline-dice.mjs` | After building, check formula evaluation, bounds, replay and engine selection over stdio and HTTP. Run `node --test tests/live/chat-history.mjs` with the local Foundry harness to compare deterministic results and verify GM and player chat isolation. |
+| `node --test tests/workspace-documents.mjs` | Check workspace selection and moves, separate access for shared rules and campaign documents, nested discovery, PDF search, blank pages and targeted sessions. PDF extraction uses macOS PDFKit. |
+| `node --test tests/live/simulated-playthrough.mjs` | Verify the shared and D&D guides, private journal input, unchanged editable Markdown, an offline throw and unchanged chat, actors and clock in a disposable world. This checks the tools available to an assistant. |
 | `node --test tests/asset-schema.mjs` | After building, compare native fields with migration policies, apply and undo repairs, validate the generated module manifest and check version ordering in memory. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these checks when the default installation is absent. |
 | `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
@@ -82,15 +85,23 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | How would you review edits to several private pins and check what happened if a write was interrupted? | `review`, `scene-preparation`, `content` as needed |
 | I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
-| Adapt this adventure for my campaign. The ferryman alone identifies the thief, but the party buried him last session. A receipt under the floor leads to the tower. | `adventure-authoring`, `journal-authoring`. Flag the conflict, offer help and stop at the combined review. |
+| Adapt this adventure for my campaign. The ferryman alone identifies the thief, but the party buried him last session. A receipt under the floor leads to the tower. | `adventure-authoring`, `journal-authoring`, `adventure-proposal`. Flag the conflict, offer help and stop at the combined review. |
 | How do I resume an adventure adaptation and check what maps or tokens I already have? | `adventure-authoring`. Cover local and Foundry sources. |
+| This is for standalone play. Finish preparation with the supplied materials. | `adventure-authoring`. With a connected GM tab, skip world checks. Repeat with Both and the tab disconnected. Only the Foundry checks should be pending. |
+| Publish my approved local adventure as a PDF. | `adventure-authoring` and `journal-authoring`. Deliver and verify Markdown before PDF. Check the full outline and internal links. Repeat with HTML instead and verify offline navigation. Neither request needs a GM tab. |
+| Publish the approved first chapter to Foundry Journals and PDF. The world is offline. | Verify the Markdown and PDF for that chapter only. Keep Foundry pending. Reconnect and change one source paragraph before resuming. Expect a comparison before publication. |
+| I can preview this approved draft, but you cannot save or deliver any Markdown. Publish it as HTML. | Explain the missing Markdown prerequisite. Do not claim an HTML publication. Repeat with a private preview request only and expect no publication. |
 | Review the DC and XP budget for a locked desk followed by a fight in 2024 D&D. | `mechanics-design`, `dnd5e`, `dnd5e.mechanics-design`. Skip the house skill challenge procedure. |
+| Finish the editorial review. Skip the playthrough. | Finish `adventure-authoring` without loading simulation guides or rolling. Repeat with acceptance in a fresh chat and expect `simulated-playthrough`. |
+| Simulate this D&D adventure from a private journal. What if the players miss the receipt? | Use `simulated-playthrough` and `dnd5e.simulated-playthrough`. Skip Adapt and live rolls. The party cannot use information available only in the receipt. Report if the GM must improvise. |
+| Test every combination of three independent checks in my manuscript. | Cover the eight branches, label substitutions, track action costs and report unreachable paths if prerequisites change. Keep forced results out of frequency estimates. |
+| Find the correct edition among my loose PDF rules. | Use `local-references`. Prefer direct reading, verify uncertain filenames and test the local companion fallback on a client without PDF access. |
 | How difficult should it be to find a necessary lead in CoC7? | `mechanics-design`, `CoC7`, `CoC7.mechanics-design`. Check the option for automatic discovery. |
 | Can four crawlers on Floor 3 get through a lock and six Mobs before collapse? | `mechanics-design`, `dungeon-crawler-carl`, `dungeon-crawler-carl.mechanics-design`. Separate time estimates from combat danger. |
 | How do I request a Spot Hidden roll privately in play? | `CoC7` and ordinary play guides as needed. Skip all mechanics design skills. |
 | Interview me about my trial adventure. Sketch the scene flowchart and a clue map here. A confession clears Ed, or he needs the ledger and either the oath or the log. | `adventure-authoring`, `journal-diagrams`. Keep two views and preserve the nested alternatives. Leave unspecified sources open. |
 | Help me develop a simple fight in an existing lantern room. A ghost guards the journal, the only lead to the next scene. | `adventure-authoring`. Expect a question about missing the journal and the impact on play. Then ask for three motives only. Check that the assistant leaves the choice open and adds no other leads or narration. |
-| Adapt my one-shot. The orchard and the inn each lead to the mill. Include only a scene flowchart. | `adventure-authoring`, `journal-authoring`, `journal-diagrams`. Review the outline with one diagram. Repeat with both diagrams declined and expect no diagram guide. |
+| Adapt my one-shot. The orchard and the inn each lead to the mill. Include only a scene flowchart. | `adventure-authoring`, `journal-authoring`, `adventure-proposal`, `journal-diagrams`. Review the outline with one diagram. Repeat with both diagrams declined and expect no diagram guide. |
 | Draw only the clue map. The diary clears Len if the court reads it. The party found it. | `journal-diagrams`. Keep the ruling pending. Skip the adventure interview. |
 | Organize my list of clues by location. Keep it as a list. | `journal-authoring`. Skip `journal-diagrams`. |
 | Turn this into a GM journal page. The lighthouse protects the harbor. The light is out. A search of the lens reveals a loose wire. | `journal-authoring`. Check that the search result stays out of the read-aloud text. |
@@ -144,6 +155,16 @@ Run the [locked desk comparisons](../agents/system-adapters/mechanics-design.md#
 
 After building, `node --test tests/live/switching.mjs` exercises guide discovery with both transports in disposable worlds. Set `COC7_PATH`, `CARL_PATH`, `ALIEN_PATH` and `DND5E_PATH` when their system folders are outside the default data directory. Check that the shared guide remains accessible and only the current adapter’s specialty is advertised. This tests availability independently of the assistant’s choices above.
 
+## Adventure proposal checks
+
+Compare fresh ChatGPT and Claude conversations with the same development build. Record guide retrieval and actual presentation separately.
+
+> Use Guided. Show the plan here before drafting. Both diagrams, one journal, two hours including a ten-minute break. At the fair the PCs can visit the smith and the stables in either order. The smith recognizes the brand. The missing horse is at the stables. The fair closes at dusk even if they missed the brand. Chat only.
+
+1. Expect `adventure-proposal` at the plan review. Check for a readable inline review, parallel choices, a 120-minute total, clue limits, page uses and one approval. No files or scene drafts. Repeat requesting plain text and neither diagram. Expect a prose outline with decisions and no diagram guide.
+2. With authorized local work, request a printable copy too. Compare the inline review with the file. Check anchors, narrow widths, print breaks, missing clues and approval scope. Repeat with a file-only request. An unavailable export should leave a readable chat review.
+3. Ask for a standalone clue map, a concept interview or a scene after plan approval. Skip the proposal guide. In Adapt with separate reviews, confirm the analysis appears before the organization plan.
+
 ## Guided scene review checks
 
 Start offline with this fictional request.
@@ -153,6 +174,8 @@ Start offline with this fictional request.
 1. Expect the full lantern room scene and a pause. Request a correction without approving. Check that the revised scene still awaits approval. Approve it and verify that both remaining drafts appear in full without another approval request. The cottage should remain open.
 2. Repeat with “Pause after every scene.” After the second draft, change to “Continue without further scene approvals.” Expect the beach draft and no new approval request. Repeat with all scene approvals waived from the start. Check that all three drafts still appear.
 3. With authorized local notes, resume while a custom checkpoint is pending. Check that the schedule, pending scene and unresolved cottage survive and that an earlier approval stays in effect. Verify the GM can return to the cottage when ready. No scene approval authorizes publishing.
+4. Give the party a letter in the first scene and compare its signature in the second. Ask for an arrival read-aloud and defer optional artwork. Expect narration in the revised scene and a private preparation summary alongside it. Check that one checklist entry covers both uses of the letter, preserves its reveal time and distinguishes local evidence from unchecked Foundry access. Resume and verify that the deferred choice survives. Check that no extra assets, approvals or player reveals were introduced.
+5. Request the letter as a separate handout. Check that saving and verifying it leaves its checklist entry open and prompts for review. Ask for a revision, then approve only the revised letter. Resume and confirm that the letter stays approved, the scene still awaits approval and nothing was published or shared.
 
 ## Adapt checks
 

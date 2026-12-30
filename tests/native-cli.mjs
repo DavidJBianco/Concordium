@@ -30,7 +30,11 @@ test("offline Adapt can resume across MCP clients with separate source, drafts, 
   const draft = await open("draft", "stdio");
   const original = { path: "adventures/bell/source/bell.md", text: "A stamped receipt lies under the boards." };
   const notes = { adventure: "bell", kind: "note", filename: "authoring.md" };
-  const progress = "Plan approved. Sample awaiting review.\n- [ ] Check the quay map in Foundry.";
+  const progress = [
+    "Plan approved. Sample awaiting review.",
+    "- [ ] Optional quay map. Local candidate in Tide. Foundry unchecked. GM deferred.",
+    "- [ ] Receipt. Reveal at the quay when found under the boards.",
+  ].join("\n");
   const page = { path: "adventures/bell/journals/quay.md", text: "## Key information\n\n" + original.text };
   const map = "adventures/tide/maps/quay/scene.json";
   await draft("write_campaign_text", { path: map, text: '{"name":"Quay"}' });
@@ -44,7 +48,7 @@ test("offline Adapt can resume across MCP clients with separate source, drafts, 
   assert.deepEqual((await resume("list_campaign_files", { query: "quay" })).files, [page.path, map]);
   const saved = await resume("read_campaign_text", { path: notePath });
   assert.equal(saved.text, progress);
-  const revision = progress.replace("awaiting review", "approved by GM");
+  const revision = progress.replace("awaiting review", "approved by GM") + " Compare the stamp at the mill.";
   await draft("write_campaign_text", { ...notes, text: revision, expectedText: progress });
   await resume("write_campaign_text", { ...notes, text: "Stale update", expectedText: saved.text }, true);
   for (const { path, text } of [original, page, { path: notePath, text: revision }])

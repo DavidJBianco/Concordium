@@ -19,11 +19,12 @@ struct Settings: Decodable {
     }
     let libraries: [Library]
     let campaignRoot, defaultRoot, profile, cli, build: String
+    let workspaceRoot: String?
     let http, configured: Bool
     let protocolNumber: Int
     let skills, features: [String]
     enum CodingKeys: String, CodingKey {
-        case campaignRoot, defaultRoot, profile, cli, build, http, configured, skills, features, libraries
+        case campaignRoot, workspaceRoot, defaultRoot, profile, cli, build, http, configured, skills, features, libraries
         case protocolNumber = "protocol"
     }
 }

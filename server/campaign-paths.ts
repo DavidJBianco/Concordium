@@ -76,7 +76,8 @@ const targetSchema = z.strictObject({
   campaign: z.string(), origin: z.url(), world: z.string().min(1)
 });
 const configSchema = z.strictObject({
-  campaignRoot: z.string().min(1),
+  campaignRoot: z.string().min(1).optional(),
+  workspaceRoot: z.string().min(1).optional(),
   origin: z.string().optional(),
   http: z.boolean().optional(),
   idleTimeout: z.string().optional(),
@@ -86,6 +87,10 @@ const configSchema = z.strictObject({
 type Target = z.infer<typeof targetSchema>;
 export function validateConfig(input: unknown) {
   const c = configSchema.parse(input);
+  if (c.workspaceRoot && !path.isAbsolute(c.workspaceRoot)) throw new Error("Use an absolute workspace path.");
+  const campaignRoot = c.workspaceRoot ? path.join(c.workspaceRoot, "Campaigns") : c.campaignRoot;
+  if (!campaignRoot || (c.campaignRoot && c.campaignRoot !== campaignRoot))
+    throw new Error("Choose a workspace or an existing campaign collection.");
   if (c.idleTimeout !== undefined) idleMilliseconds(c.idleTimeout);
   if (c.origin !== undefined) validateOrigin(c.origin);
   for (const campaign of Object.keys(c.storage)) segment(campaign);
@@ -97,5 +102,5 @@ export function validateConfig(input: unknown) {
     segment(t.campaign);
     targets[name] = t;
   }
-  return { ...c, targets };
+  return { ...c, campaignRoot, targets };
 }

@@ -3,6 +3,25 @@ import { test } from "node:test";
 import { dnd5e } from "./dnd5e.mjs";
 import { runWorld } from "./harness.mjs";
 
+test("private offline rolls match deterministic Foundry examples without touching either chat", { timeout: 90000 }, t =>
+  runWorld(t, dnd5e, async ({ gm, player, caps, call, client }) => {
+    assert.ok(caps.actions.includes("roll_dice"));
+    assert.ok(caps.adapter.skills.some(s => s.id === "dnd5e.simulated-playthrough"));
+    const chats = () => Promise.all([gm, player].map(page => page.evaluate(() => game.messages.map(m => m.id))));
+    const before = await chats();
+    for (const formula of ["{1,2,4,6}cs>=4", "{1,2,4,6}cf<3", "{1,2,4}kl2", "3d1dl1+2",
+      "2d1xo1", "2d1r1", "2d1 + 1/2", "{1d1+4,2d1}kh1"]) {
+      const native = await call("roll_dice", { formula });
+      const local = await call("roll_dice", { engine: "offline", formula });
+      assert.equal(local.rolls[0].total, native.rolls[0].total, formula);
+    }
+    const args = { name: "roll_dice", arguments: { engine: "offline", formula: "2d20kh1+5", seed: "watch" } };
+    const replay = await client.callTool(args);
+    assert.equal(replay.structuredContent.rolls[0].total, 12);
+    assert.match(await call("roll_dice", { engine: "offline", formula: "d20+" }, true), /No dice were rolled/);
+    assert.deepEqual(await chats(), before);
+  }));
+
 test("GM history reads saved posts and dice without exposing hidden rolls or changing the log", { timeout: 90000 }, t =>
   runWorld(t, dnd5e, async ({ gm, player, caps, call, client }) => {
     assert.ok(caps.actions.includes("read_chat_history"));

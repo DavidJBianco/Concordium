@@ -19,6 +19,7 @@ import { createServer } from "node:http";
 import { createServer as createSocketServer } from "node:net";
 import { once } from "node:events";
 import { ServerActivity } from "./activity.js";
+import { offlineRoll } from "./offline-dice.js";
 import { readControl, requestSchema } from "./local.js";
 import type { Bundle } from "./environment.js";
 import type { CampaignWorkspace } from "./campaign-files.js";
@@ -144,6 +145,14 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     .refine(ref=>(!ref.startsWith("https://") || bridge.storageState === "ready") && allowsImage(workspace.config.storage,ref,bridge.library),"Select a configured campaign image.");
   // Keep cached clients usable across world switches. Every invocation still
   // requires the capability issued to this transport and target.
+  function contextError(name: string, worldContext: unknown): CallToolResult | undefined {
+    try { bridge.checkContext(worldContext); }
+    catch (e) {
+      const system = name === "query_system" || name === "invoke_system" || installed.some(c => c.operations.some(op => op.tool === name));
+      return { isError: true, structuredContent: system ? operationFailure("not_started") : { status: "not_started" },
+        content: [{ type: "text", text: (e as Error).message }] };
+    }
+  }
   function live<S extends z.ZodObject = z.ZodObject>(
     name: string, options: { description: string; inputSchema?: S; annotations: Record<string, boolean> },
     execute: (input: z.output<S>, ctx: { mcpReq: { signal: AbortSignal } }) => Promise<CallToolResult>
@@ -154,13 +163,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     }) },
       async (args, ctx) => {
         const { worldContext, ...input } = args;
-        try { bridge.checkContext(worldContext); }
-        catch (e) {
-          const system = name === "query_system" || name === "invoke_system" || installed.some(c => c.operations.some(op => op.tool === name));
-          return { isError: true, structuredContent: system ? operationFailure("not_started") : { status: "not_started" },
-            content: [{ type: "text", text: (e as Error).message }] };
-        }
-        return execute(input as z.output<S>, ctx);
+        return contextError(name, worldContext) ?? execute(input as z.output<S>, ctx);
       });
     if (["set_condition", "set_initiative", "invoke_action"].includes(name)) trackerTools.set(name, tool);
     return tool;
@@ -351,10 +354,20 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     description: "Post plain text to an explicit public, GM or selected-user whisper audience. Set speakerUuid for in-character dialogue as a token or actor. The GM remains the author. Whispers can reach offline users. With chat_recovery use a fresh operationId for recoverable posts.",
     inputSchema: chatInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "post_chat", ...input }));
-  live("roll_dice", {
-    description: "Roll a Foundry dice formula immediately. Follow the combat guide for audience and hidden creatures. Supply an explicit audience for chat. Omission keeps the result in MCP.",
-    inputSchema: diceInput, annotations: { readOnlyHint: false }
-  }, input => runTool({ action: "roll_dice", ...input }));
+  server.registerTool("roll_dice", {
+    description: "Default foundry requires worldContext. Follow combat guidance for live rolls. Only an explicit audience posts to chat. Choose offline for private companion dice without Foundry. Supports arithmetic, kh/kl/dh/dl, r/rr, x/xo, pools and cs/cf with a target. Never switches engines.",
+    inputSchema: diceInput.safeExtend({
+      engine: z.enum(["foundry", "offline"]).optional(),
+      worldContext: z.string().optional().describe("Required for Foundry. Copy from describe_capabilities."),
+      seed: z.string().min(1).max(128).optional().describe("Offline only. Omit for a fresh seed or reuse the returned seed for replay."),
+      repeat: z.number().int().min(1).max(100).optional().describe("Offline only. Repeat the formula on one stream, up to 1,000 dice total.")
+    }).strict().refine(i => i.engine === "offline" ? !i.audience && !i.operationId : i.seed === undefined && i.repeat === undefined,
+      "Offline rolls cannot post or use operationId. Use engine offline for seed or repeat."),
+    annotations: { readOnlyHint: false, idempotentHint: false }
+  }, ({ engine, worldContext, seed, repeat, ...input }) => {
+    if (engine === "offline") return activity.track(async () => offlineRoll(input.formula, repeat, seed));
+    return contextError("roll_dice", worldContext) ?? runTool({ action: "roll_dice", ...input });
+  });
   live("search_campaign", {
     description: "Search world journal titles and body text for query words. Returns excerpts, linked scene pins, UUID references and optional player access.",
     inputSchema: searchInput, annotations: { readOnlyHint: true }

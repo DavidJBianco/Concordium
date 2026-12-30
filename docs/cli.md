@@ -93,11 +93,13 @@ From a development checkout, close clients that might reconnect, then run `node 
 
 | Goal | Command |
 |---|---|
-| Use an existing collection in place | `node dist/server/cli.js workspace use "$HOME/Documents/Concordium/Campaigns"` |
-| Move the current collection to a new folder | `node dist/server/cli.js workspace move "/Volumes/Games/Campaigns"` |
+| Select a workspace containing Campaigns and optional System Rules | `node dist/server/cli.js workspace select "$HOME/Documents/Concordium"` |
+| Move the managed folders into a new workspace | `node dist/server/cli.js workspace relocate "/Volumes/Games/Concordium"` |
+| Use a legacy campaign collection in place | `node dist/server/cli.js workspace use "/Volumes/Games/Campaigns"` |
+| Move just a legacy campaign collection | `node dist/server/cli.js workspace move "/Volumes/Games/Other Campaigns"` |
 | Switch back to the profile default | `node dist/server/cli.js workspace reset` |
 
-`use` and `reset` leave the original files in place. Each connected client can access the selected folder, so choose a directory dedicated to campaigns. If a drive becomes unavailable, reconnect it or use `workspace use` to switch to another collection.
+`select`, `use` and `reset` leave the original files in place. Select an existing workspace directory. The companion creates `Campaigns` there if missing. The development build saves `workspaceRoot` for explicit workspace selections and still reads `campaignRoot` for older configurations. Keep whichever key is already present when editing other settings. A custom legacy collection has no shared library until you choose a workspace. For a legacy collection, `relocate` moves only that collection into the new workspace’s `Campaigns` directory.
 
 See [campaign folder safeguards](usage.md#change-the-campaign-folder) before moving files. To use an existing collection from another profile, select its folder with `workspace use` and configure any storage credentials separately.
 
@@ -132,7 +134,7 @@ These subcommands take one JSON request over non-interactive standard input. Use
 
 ### Manual S3 configuration
 
-Run `node dist/server/cli.js setup` and add a top-level `storage` entry to the `config.json` at the printed path. Preserve `campaignRoot` and `targets`. Keep this file owner-only (0600) outside the workspace. For example, the following entry uses DigitalOcean Spaces.
+Run `node dist/server/cli.js setup` and add a top-level `storage` entry to the `config.json` at the printed path. Preserve the existing folder setting and `targets`. Keep this file owner-only (0600) outside the workspace. For example, the following entry uses DigitalOcean Spaces.
 
 ```json
 {

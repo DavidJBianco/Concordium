@@ -93,7 +93,8 @@ struct GeneralSettings: View {
                     AppearancePicker(selection: $model.appearance)
                 }
                 Divider()
-                SettingLabel("Campaign folder", "Connected AI apps can read and change campaigns here. Choosing a folder leaves your files in place.")
+                SettingLabel(info.workspaceRoot == nil ? "Campaign folder (legacy)" : "Workspace folder",
+                             "AI apps can edit Campaigns and read System Rules in a workspace. Choosing a workspace leaves your files in place.")
                 folder
             }.padding(12)
         }
@@ -125,35 +126,37 @@ struct GeneralSettings: View {
         }
     }
 
+    private var location: String { info.workspaceRoot ?? info.campaignRoot }
+
     private var folderName: String {
-        let url = URL(fileURLWithPath: info.campaignRoot)
+        let url = URL(fileURLWithPath: location)
         let userHome = ProcessInfo.processInfo.environment["HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.path
         let home = URL(fileURLWithPath: userHome).resolvingSymlinksInPath().path + "/"
         let path = url.resolvingSymlinksInPath().path
         if path.hasPrefix(home) {
             return path.dropFirst(home.count).components(separatedBy: "/").joined(separator: "  ›  ")
         }
-        return info.campaignRoot
+        return location
     }
 
     private var folder: some View {
         HStack(spacing: 8) {
             Image(systemName: "folder.fill").foregroundStyle(.cyan).font(.title3)
             Text(folderName)
-                .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(info.campaignRoot)
+                .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(location)
             Spacer(minLength: 4)
-            Button("Choose Folder…") { model.choose(move: false) }.disabled(!model.editable)
+            Button("Choose Workspace…") { model.choose(move: false) }.disabled(!model.editable)
             Menu {
                 Button("Show Folder Location") {
-                    NSWorkspace.shared.selectFile(info.campaignRoot, inFileViewerRootedAtPath: "")
+                    NSWorkspace.shared.selectFile(location, inFileViewerRootedAtPath: "")
                 }.disabled(!info.configured)
-                Button("Move Campaigns…") { model.choose(move: true) }.disabled(!model.editable || !info.configured)
+                Button("Move Workspace…") { model.choose(move: true) }.disabled(!model.editable || !info.configured)
                 Button("Use Default Folder") {
                     Task { await model.update(["workspace", "reset"], success: "Default folder selected.") }
                 }.disabled(!model.editable || info.campaignRoot == info.defaultRoot)
             } label: {
                 Image(systemName: "ellipsis.circle")
-            }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More campaign folder options")
+            }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More workspace options")
         }
     }
 }

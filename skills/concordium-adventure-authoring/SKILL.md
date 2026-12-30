@@ -1,11 +1,13 @@
 ---
 name: concordium-adventure-authoring
-description: Guide a GM through designing an adventure, adapt an existing manuscript, resume authoring or review campaign continuity and preparation.
+description: Design, adapt, review or prepare an adventure and publish Markdown first, optionally adding PDF, HTML or Foundry Journals.
 ---
 
 # Adventure Authoring
 
 Use **Guided** to develop an adventure with the GM, even from partial notes. Use **Adapt** to preserve and organize existing material. For page layout alone use `journal-authoring`, for a diagram alone use `journal-diagrams` and for direct edits or verbatim imports use `content`. For advice or a chat-only draft use supplied material and built-in help. Leave files and Foundry untouched.
+
+For a direct publication request, resume at **Preview, reconcile and publish** with the approved source. Skip the design interview and proposal. Use `journal-authoring` for the selected journal exports.
 
 ## Agree on scope
 
@@ -18,7 +20,18 @@ Identify the source, adventure, campaign and destination. Keep originals intact.
 - Preserve existing narration, dialogue and handouts with their audiences and reveal conditions. Omit missing player-facing text, including read-aloud blocks, even in Classic.
 - Ask before proposing or drafting substantive rewrites, new descriptions, clues, encounters or other creative fixes. An explicit request covers only its scope. Flag anything with potential narrative or mechanical consequences for GM review even when delegated. Automatic continuation never expands creative, write or sharing permissions.
 
+## Play environment and publication targets
+
+For Guided and Adapt, record two separate choices per adventure in `authoring.md` or the agreed private notes. Reuse them across skills and sessions. Infer from the GM’s instructions, ask only when a decision affects the work and update affected entries when a choice changes. Never infer intent from connection status.
+
+- **Play environment** determines preparation. Suggest **Foundry** by default. **Standalone** supports play without Foundry, including print or another tabletop. **Both** requires independent usability in each environment. **Undecided** allows common work to continue without assuming either setup. A one-shot independent of a campaign can still be played in Foundry.
+- **Publication targets** determine what to deliver. Every publication includes **Markdown first**. Add **PDF**, **HTML**, **Foundry Journals** or any combination the GM requests. Record preferences separately from approval for the current run. Choosing Both for play does not request publication.
+
+Track three milestones independently. **Authoring complete** means the manuscript was reviewed and approved. **Preparation complete** means required resources are ready in every chosen play environment. **Publication complete** means all targets requested for this revision were delivered and verified. Mark publication unrequested when none was chosen. Optional extras never block completion.
+
 ## Gather context and resume
+
+For authorized source PDFs and rulebook lookups, use `local-references`. Prefer the client's suitable reader and use the local companion as a fallback.
 
 Use relevant authorized campaign context by default. For a standalone adventure proceed with what exists. Ask about ambiguous targets. Record unchecked areas.
 
@@ -56,7 +69,9 @@ In Guided proactively suggest applicable checks, difficulties and encounter asse
 
 ## Plan and draft
 
-Load `journal-authoring` for presentation. Propose journals and their page outlines, references, links, audience separation and style. Default to Classic. Allow mixed groupings such as shared campaign references, several locations together and a separate finale. Present this plan together with the Guided structure or Adapt analysis for **one combined approval** by default. Wait before drafting.
+Load `journal-authoring` for presentation. Propose journals and their page outlines, references, links, audience separation and style. Default to Classic. Allow mixed groupings such as shared campaign references, several locations together and a separate finale.
+
+When presenting or revising the structure and journal proposal, load `adventure-proposal`. Show the review **in chat** whenever possible, with a complete Markdown fallback. Include the Guided structure or Adapt analysis and the journal plan for **one combined approval** by default. Respect separate reviews or waivers. Wait for the applicable approval before drafting. Skip the proposal guide for interviews, standalone diagrams, ordinary scene work and resuming an approved plan.
 
 **Guided.** Explain the scene review default with the plan and invite changes then or at any time.
 
@@ -70,7 +85,7 @@ Honor explicit opt-outs at the specified checkpoints. Still show the review mate
 
 ## Draft and review
 
-Default to local Markdown, one file per page under the adventure’s `journals/` unless the GM prefers another layout. Keep selected diagrams as separate editable HTML pages. Separate handouts. Use `write_campaign_text` with campaign-relative paths. Create new files without `expectedText`. For revisions pass the exact current text from `read_campaign_text` as `expectedText`. On conflict reread and preserve intervening edits. Retain drafts and notes after publication.
+Default to local Markdown, one file per page under the adventure’s `journals/` unless the GM prefers another layout. Keep selected diagrams as separate editable HTML pages. Separate handouts. Follow `journal-authoring` for the opening cast list, navigation and complete journal PDF. Use `write_campaign_text` with campaign-relative paths. Create new files without `expectedText`. For revisions pass the exact current text from `read_campaign_text` as `expectedText`. On conflict reread and preserve intervening edits. Retain drafts and notes after publication.
 
 Preserve section secrets and clues in every system. Keep fixed evidence with its trigger and flexible clues flexible. Show which conclusions depend on which leads. Never supply missing checks or solutions just to fill a template.
 
@@ -80,19 +95,40 @@ At each section or chapter boundary report progress, point to the full draft and
 - **Significant** — Flag material risks such as a sole witness who may die before sharing a lead. Keep drafting.
 - **Minor** — Include smaller inconsistencies in the same report.
 
-Review the assembled adventure afresh against the source, GM decisions and available campaign history. Trace timelines, NPC knowledge, clue paths, alternate choices and failure consequences across chapters. Check mechanical fidelity, intended mood and genre, diagram accuracy, navigation, audience boundaries and links. Respect deliberate exceptions. Present the full draft with a brief summary of remaining decisions and unchecked scope, followed by findings by severity. Offer a simulated playthrough during final review if that separate skill is available. Run it only on request.
+Review the assembled adventure afresh against the source, GM decisions and available campaign history. Trace timelines, NPC knowledge, clue paths, alternate choices and failure consequences across chapters. Check mechanical fidelity, intended mood and genre, diagram accuracy, navigation, audience boundaries and links. Respect deliberate exceptions. Present the full draft with a brief summary of remaining decisions and unchecked scope, followed by findings by severity. Offer a simulated playthrough during final review. Load `simulated-playthrough` only when the GM requests or accepts it. If declined, finish the editorial review without loading it.
 
 ## Preparation checklist
 
-Track needs as they emerge in `authoring.md`. For each record where needed, dependencies, evidence of availability, remaining setup, GM choice and verified outcome. Include relevant actors, items, tokens, maps, scenes, encounters, tables, art, handouts and audio.
+**Review preparation alongside the draft.** In Guided, after each scene or revision, show a short private **Scene preparation** note in chat. In Adapt do this at the section review. Identify what the GM needs to run it, optional enhancements and what is already usable. Say when no extra assets are needed. Consider maps, art, tokens, handouts, audio, actors, items, scenes, encounters and tables only where relevant. Keep this outside narration and the journal page. Continue independent drafting while asset decisions are pending.
 
-- Before proposing creation, check both applicable sources independently. Search authorized local folders including shared assets and earlier adventures. Check Foundry documents, embedded content, authorized compendiums and asset libraries. Use `storage` for library checks. Record relative paths and confirmed UUIDs. A name alone suggests a candidate. Mark unavailable sources unchecked and defer creation proposals until checked.
+Maintain one running checklist in `authoring.md` for authorized local work. Otherwise keep it in the agreed private medium. Update existing entries on revision, cross-reference shared assets across scenes and retire obsolete tasks without losing GM choices. Summarize changes in chat. Reconcile the complete list at final review.
+
+For each entry track the scenes and purpose, priority, audience and reveal trigger, dependencies, separate local and Foundry evidence, remaining setup, GM choice and verified outcome. Example — a signed note handed over in scene 1 and compared in scene 4 needs one entry. Record the signature as a dependency, when players receive it and whether the GM can actually show it.
+
+- Before proposing creation, check applicable sources independently. Search authorized local folders including shared assets and earlier adventures. For Foundry play or an explicitly requested Foundry source, check relevant documents, embedded content, authorized compendiums and asset libraries. Use `storage` for library checks. Record relative paths and confirmed UUIDs. A name alone suggests a candidate. Defer creation proposals only where a relevant check is missing.
+- Track status per environment. **Ready** means verified for use, **Available** means reusable with setup, **Needed** means confirmed missing and **Deferred** records a GM choice. Mark a relevant inaccessible source **Pending verification**. For Standalone omit Foundry setup or mark it **Not applicable**, even with a connected GM tab. A disconnected Foundry campaign still needs its world checks. For Both, a usable printable map can be Ready while the corresponding scene is Pending verification.
+- For Standalone check that the GM can run the adventure with the selected materials alone. Consider accessible rules or stat references, encounters, maps, player props and tracking aids as relevant. Do not require actors, tokens, UUIDs or live previews to finish standalone preparation.
 - Distinguish ready content from material available to reuse, upload or import. Local token art may still need assigning to a world actor. Let the GM choose tasks and timing independently of publication. Keep deferred items. Recheck on resumption and use specialized guides for selected work.
+- A requested read-aloud belongs in the current draft at its trigger. Listing a supporting artifact grants no permission to create, import or reveal it. Work on explicitly requested materials when ready, even before scene approval. Keep unresolved details open.
+- **Review new or revised supporting assets.** Show the result to the GM and ask for approval or changes. A verified file is still a draft. Leave its checklist entry open and mark the version awaiting approval until the GM accepts it or explicitly waives that review. Record the decision for that version and preserve it on resume. Keep asset approval separate from scene approval, Foundry setup and player sharing.
 
 ## Preview, reconcile and publish
 
-Use `content` and `review` for approved Foundry work. Offer private previews of selected pages during drafting, separate from published material. Check parent and page access before putting private material there. Never expose handouts without explicit audience and reveal instructions. Use `delivery` for sharing.
+| GM request | Deliver in order |
+| --- | --- |
+| Keep drafting | No publication |
+| Publish Markdown | Markdown |
+| Publish just the PDF | Markdown → PDF |
+| Publish HTML | Markdown → HTML |
+| Publish to Foundry | Markdown → Foundry Journals |
+| Publish Foundry Journals and PDF | Markdown → PDF + Foundry Journals |
+| Publish all formats | Markdown → PDF + HTML + Foundry Journals |
+
+Offer all approved content, selected pages or no publication. Establish the revision, scope, audience, destinations, dependencies and unresolved links for each selected target, including Markdown. Honor explicit publication instructions within their scope. Obtain any missing approval before publishing. Offer private previews separately. Drafts, proposal exports and previews do not grant publication or player access. Keep handouts separate. Use `delivery` for authorized Foundry sharing.
 
 When revisiting a preview or publication, compare editable sources section by section. Neither location nor timestamp wins. Show differences and let the GM keep either version or select changes from both. Defer disputed or unchecked passages. Recheck both copies before applying choices. If either changed, renew review of affected sections.
 
-Offer publication of all approved content, a subset or none. Show destinations, dependencies, unresolved links and access before approval. Verify saved source, links and privacy, then record references and outstanding work. Report uncertain writes as unknown and inspect before retrying. Leave unrelated preparation for the GM’s chosen time.
+- **Publish Markdown first**, even for a single requested format. Follow `journal-authoring` to deliver and verify the approved Markdown source for the selected scope. If it cannot be published or verified, explain the blocker and pause dependent outputs. Use that exact revision for all additional targets already authorized. Recheck the revision before each output and on resume. If it changed, reconcile before continuing and flag earlier outputs that need refreshing.
+- **PDF or HTML.** Use `journal-authoring` to render and verify each requested edition from the published Markdown. Local editions require no Foundry connection unless the selected source or a required asset exists only there. An intermediate file is not an additional publication.
+- **Foundry Journals.** For approved previews or publication use `content` and `review`. Confirm the destination with `describe_capabilities`. Check parent and page access before putting private material there. Verify saved editable source, links and privacy. Report uncertain writes as unknown and inspect before retrying.
+- **Mixed requests.** Complete independent targets even if one is unavailable. For “Foundry Journals and PDF” with Foundry offline and approved local material, deliver Markdown then PDF and leave just the journal publication pending. Record each target’s source revision, scope, destination path or UUID, verification and outstanding work. Resume only unfinished or changed targets. Keep prior editions until replacement is authorized. Leave unrelated preparation for the GM’s chosen time.

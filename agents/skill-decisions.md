@@ -183,15 +183,17 @@ Distinguish confirmed contradictions from possible risks and state what context 
 
 ### Publication and preparation checklist
 
-Maintain a private preparation checklist in the adventure’s [`authoring.md`](#adventure-authoring-notes) as needs emerge. Group entries by where they are needed in play. Track actors, items, scenes, maps, encounters, token placements, tables, handouts and media as relevant. Record dependencies, availability and the GM’s choices separately. Finding a map does not mean the scene is ready.
+Record the intended play environment per adventure independently of publication targets and connection status. Follow [Adventure Authoring](../skills/concordium-adventure-authoring/SKILL.md#play-environment-and-publication-targets) across Guided and Adapt. Standalone excludes world checks. For Both, evaluate each environment separately. Revisit applicability when the GM changes plans.
+
+Maintain a private preparation checklist in the adventure’s [`authoring.md`](#adventure-authoring-notes) as needs emerge. Summarize the [scene preparation review](../skills/concordium-adventure-authoring/SKILL.md#preparation-checklist) after each Guided draft or revision and each Adapt section. Distinguish essentials from optional enhancements. Reference all uses of a shared asset in one entry. Record dependencies, audience, reveal timing, availability and the GM’s choices separately. Finding a map does not mean the scene is ready.
 
 - **Check existing material before offering to create anything.** Search both the authorized local campaign directory and Foundry where applicable. Check each independently so preparation can continue offline or with a Foundry-only campaign.
   - **Local campaign.** Use `campaign_context` and `list_campaign_files` to locate relevant portraits, token art, maps, handouts, audio and exports. Follow the GM’s layout, including shared campaign folders and earlier adventures. Record campaign-relative paths.
   - **Foundry.** Confirm the intended world and system with `describe_capabilities`. Check relevant world documents and embedded content, authorized compendiums and asset libraries. Record verified UUIDs or file references.
-- **Track availability separately from setup.** Inspect candidates beyond their names and flag ambiguous matches. Mark unavailable sources as unchecked. A local token image may still need uploading and assigning to an existing actor. Offer to use the image and identify the remaining work. Propose creating an asset only after checking the relevant sources for reusable material.
+- **Track availability separately from setup.** Inspect candidates beyond their names and flag ambiguous matches. A relevant inaccessible source is pending verification. An excluded environment is not applicable. A local token image may still need uploading and assigning to an existing actor. Offer to use the image and identify the remaining work. Propose creating an asset only after checking the relevant sources for reusable material.
 - **Let the GM choose what to tackle and when.** Offer reuse, upload or import as appropriate. Leave deferred and skipped items in the checklist. When resuming, recheck availability before proposing new work. Use the relevant specialized skills for selected tasks and verify results before marking them complete.
 
-The GM may publish all approved journals, select a subset or defer publication. Unfinished preparation can remain on the checklist. Flag dependencies that affect selected pages, including unresolved links. Verify published content and access. Keep handouts private until the GM authorizes sharing with specific recipients.
+The GM may publish all approved journals, select a subset or defer publication. Every publication delivers verified Markdown first. Use that revision for each requested PDF, HTML or Foundry Journals edition. Follow [Journal Authoring](../skills/concordium-journal-authoring/SKILL.md#navigation-and-complete-journal-exports) for format checks. Track each result separately. Unfinished preparation can remain on the checklist. Flag dependencies that affect selected pages, including unresolved links. Verify published content and access. Keep handouts private until the GM authorizes sharing with specific recipients.
 
 ## Simulated Playthrough
 
@@ -200,6 +202,31 @@ Design a separate, selectively loaded skill for GMs across systems. Offer it dur
 Support direct requests about existing adventures, including supplied manuscripts and authorized Foundry journals. Skip adaptation, reformatting and publication. A GM can ask, “Can the party still find the wreckers if they miss the clue at the boathouse?”
 
 Trace plausible choices using only what the party could know at each step. Account for missed clues, failed checks and alternate routes. Report the path, where progress could stall and what remains untested. Keep findings private and separate hypothetical outcomes from [campaign canon](#campaign-canon). When run during authoring, include findings in the [editorial review](#editorial-review). A simulation alone authorizes no edits or live game actions.
+
+### Playthrough procedure
+
+1. Start with an analytical walkthrough. Identify obstacles, rule uncertainties and sequences worth testing. Continue with unaffected paths when a ruling is missing.
+2. Establish the system, edition, party and starting resources. Use authorized character data when available or state the assumptions behind a representative party. Foundry is optional unless the requested evidence lives there. Keep all changes to time, health, resources and NPC state private to the run.
+3. For a standard review, run three independent parties with varied playstyles. Give each player a distinct approach separate from their character’s capabilities. Prefer isolated player agents when supported. Give each only their own brief and discoveries. Otherwise track each player’s knowledge explicitly and disclose the limitation. Keep test objectives out of player briefs and reset knowledge between runs.
+4. Use adaptive detail. Resolve consequential actions, combat and time pressure step by step. Abstract routine activity. Reuse [Mechanics Design](../skills/concordium-mechanics-design/SKILL.md) and the relevant adapter guidance. Add system-specific simulation procedures where actual resolution and state tracking require them.
+5. Revisit missed paths. Direct an attempt with ordinary rolls, or force a specified outcome or degree of success at a named step. For a bounded sequence, test all requested combinations, including retries, costs and automatic outcomes. Preserve prerequisites. Record unreachable combinations and why. Keep forced outcomes separate from dice results and frequency estimates.
+6. Consolidate paths, pacing, resource use, what worked, findings by severity, rule confidence and remaining gaps. Distinguish natural play from directed tests. Label each consequential result as rolled, automatic, forced or adjudicated. Record consequential GM improvisations and test plausible alternatives when a disputed ruling changes the outcome.
+
+### Offline dice
+
+Extend `roll_dice` with an optional `engine`. Omission and `foundry` retain existing live context, audience and recovery behavior. Explicit `offline` uses the companion even with a connected world. Offline rolls are private, require no world context and reject chat audiences and posting IDs. Never switch engines on disconnect or error.
+
+Support common Foundry-style dice and arithmetic, keep/drop, rerolls, explosions, pools and success counting. Document supported syntax and bound expansion and rerolls. Generate randomness in code. Return individual dice and totals, support repeat rolls and allow a seed for replay. Keep forced test outcomes in the simulation procedure.
+
+Validate the whole expression before rolling. Distinguish malformed input, unsupported syntax and evaluation limits. Identify the engine, offending term and position when known, explain the problem and suggest a correction when unambiguous. Return no partial total. For example, `2d20kh1 +` should produce “Offline roll failed at the end of the formula. Expected a number, die or expression after ‘+’. No dice were rolled.” Report evaluation failures accurately if rolling already began.
+
+### Shared rules and document access
+
+The workspace setting selects a single folder, by default `~/Documents/Concordium/` on macOS. Derive `Campaigns/` and the optional read-only `System Rules/` from that root. Keep the current campaign and target boundaries. Move both managed folders together. Preserve unrelated files and keep settings and credentials in the profile. Recognize the default [campaign collection](../docs/usage.md#manage-campaign-files) in place. Keep custom campaign locations usable until the GM explicitly selects a workspace. Never infer permission to access an arbitrary parent directory.
+
+Share rules across campaigns without additional configuration. Accept loose PDFs and arbitrary subfolders. Search recursively by filename, then check metadata, title pages or contents to identify the system and edition. Ask only about material ambiguities. Honor campaign house rules and adventure rulings, and consult only relevant sections. Identify rule references and disclose missing or unreadable evidence.
+
+For authorized campaign documents and rules, prefer direct access or the AI client’s own suitable reader. Only when those cannot supply the needed content, use a read-only MCP document reader in the local companion. Support searching PDF text, retrieving selected pages and document metadata, and reporting pages that need OCR. Keep extraction local and return only requested material. Maintain separate access boundaries for the selected campaign and the shared library. Never broaden access to the parent folder or bypass a permission denial. No Foundry connection is needed.
 
 ## Content Management
 

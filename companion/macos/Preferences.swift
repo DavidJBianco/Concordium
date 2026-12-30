@@ -88,10 +88,12 @@ enum Notice {
             if reason.contains("accesskey") { return "Copy both parts of the limited key from your storage provider." }
             return "Couldn’t update storage. Check your details and try again."
         case "workspace":
+            if reason.contains("containing campaigns") { return "Select the folder that contains Campaigns." }
+            if reason.contains("switched to the verified") { return "The verified copy is selected. Check the old folder for remaining files." }
             if reason.contains("eexist") { return "That folder already exists. Choose a new name." }
             if reason.contains("cannot move") { return "Can’t move linked files. Choose a different folder." }
             if reason.contains("verification failed") { return "Couldn’t verify the copy. Your originals are unchanged." }
-            return "Can’t use that folder. Choose a separate folder for campaigns."
+            return "Can’t use that workspace. Choose a folder separate from the private profile."
         case "companion-server": return "Couldn’t start the server. See Help & Troubleshooting."
         case "stop": return "Couldn’t stop the server. Try again."
         case "status": return "Couldn’t check the server. Trying again…"

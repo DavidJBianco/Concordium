@@ -130,6 +130,7 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
     [system + ".mechanics-design"],
   );
   checkDesign(dnd, "dnd5e");
+  assert.ok(dnd.adapter.skills.some(s => s.id === "dnd5e.simulated-playthrough"));
   const skill = "dnd5e.skill-challenges";
   const challenge = dnd.adapter.skills.find(s => s.id === skill);
   assert.match(challenge.description, /skill challenge/i);
@@ -145,6 +146,7 @@ test("one companion follows D&D, CoC7 and D&D again without reusing authority", 
   });
   const keeper=await discover();
   checkDesign(keeper, "CoC7");
+  assert.ok(!keeper.adapter.skills.some(s => s.id === "dnd5e.simulated-playthrough"));
   assert.equal(keeper.adapter.guide,"CoC7");
   assert.ok(!keeper.adapter.skills.some(s => s.id === skill));
   assert.equal((await call("get_skill", { skill })).content[0].text, source);
@@ -212,7 +214,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const file = p => path.join(dir, p);
   t.after(() => rm(dir, {recursive:true, force:true}));
   for (const name of ["dist/server","dist/module","dist/shared","dist/systems","module","systems","skills",
-    "package.json","LICENSE","scripts/build.mjs","scripts/adapter-sources.mjs","scripts/release.mjs","scripts/release/policy.mjs","tests/helpers"])
+    "package.json","LICENSE","companion/document-reader.swift","scripts/build.mjs","scripts/adapter-sources.mjs","scripts/release.mjs","scripts/release/policy.mjs","tests/helpers"])
     await cp(name, file(name), {recursive:true});
   await symlink(path.resolve("node_modules"),file("node_modules"),"dir");
   for (const root of ["systems","dist/systems"])
@@ -231,7 +233,8 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const discover = async client => (await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
   const readSkill = (client, skill) => client.callTool({name:"get_skill",arguments:{skill}});
   const checkAuthoringGuides = async client => {
-    for (const id of ["adventure-authoring", "journal-authoring", "journal-diagrams", "mechanics-design",
+    for (const id of ["adventure-authoring", "adventure-proposal", "journal-authoring", "journal-diagrams", "mechanics-design",
+      "local-references", "simulated-playthrough", "dnd5e.simulated-playthrough",
       "dnd5e.mechanics-design", "CoC7.mechanics-design", "dungeon-crawler-carl.mechanics-design"]) {
       const guide = "skills/concordium-" + id + "/SKILL.md";
       const source = id.includes(".") ? "systems/" + id.replace(".", "/skills/") + "/SKILL.md" : guide;

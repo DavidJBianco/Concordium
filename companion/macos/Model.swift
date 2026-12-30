@@ -224,19 +224,19 @@ struct ConnectionStatus: Equatable {
         let panel: NSSavePanel
         if move {
             panel = NSSavePanel()
-            panel.nameFieldStringValue = "Campaigns"
-            panel.message = "Close open campaign files first. Concordium checks the copy before removing the originals."
-            panel.prompt = "Move Campaigns"
+            panel.nameFieldStringValue = "Concordium"
+            panel.message = "Close open files first. Concordium moves Campaigns and any shared System Rules, verifying the copies before removing the originals. Other folders stay in place."
+            panel.prompt = "Move Workspace"
         } else {
             let picker = NSOpenPanel()
             picker.canChooseDirectories = true
             picker.canChooseFiles = false
             picker.canCreateDirectories = true
-            picker.message = "Connected AI apps can read and change campaigns here. Your files stay where they are."
-            picker.prompt = "Choose Folder"
+            picker.message = "Choose the folder containing Campaigns and optional System Rules. Concordium creates Campaigns if missing. Your files stay where they are."
+            picker.prompt = "Choose Workspace"
             panel = picker
         }
         guard panel.runModal() == .OK, let path = panel.url?.path else { return }
-        Task { await update(["workspace", move ? "move" : "use", path], success: "Campaign folder updated.") }
+        Task { await update(["workspace", move ? "relocate" : "select", path], success: "Workspace updated.") }
     }
 }

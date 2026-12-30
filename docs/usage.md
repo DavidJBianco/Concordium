@@ -181,7 +181,7 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
-| **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity and track preparation |
+| **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity, track preparation and [publish an adventure](#publish-an-adventure) |
 | **Mechanics Design** (development build) | [Assess checks, encounter difficulty and cumulative risk](#assess-adventure-mechanics) in D&D 5e, CoC7 or Dungeon Crawler Carl |
 | **Journal Diagrams** (development build) | [Adventure flowcharts and investigation clue maps](#adventure-diagrams) for the GM |
 | **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
@@ -264,7 +264,21 @@ Once you approve the overall structure and journal plan, draft scenes in whateve
 
 Guided shows each scene in full as it’s drafted. By default, it waits for your approval on the first scene only. You can change that schedule at the start or as you go.
 
+Each scene review includes a short private preparation note. You can ask for read-alouds while drafting and decide separately when to prepare props. The running checklist in `authoring.md` distinguishes essentials from optional art, maps, tokens or handouts. It records where each item is used, what players may see, what’s available locally or in Foundry and what still needs setup. Adapt includes this review at section boundaries.
+
+Choose **Standalone**, **Foundry**, **Both** or **Undecided** for this adventure. You can change the choice later. A standalone adventure can be fully prepared with no Foundry connection. World setup is **Not applicable**. When you intend to use Foundry and it’s disconnected, relevant checks are **Pending verification**. For Both, your printable map can be ready while the Foundry scene still needs checking. [Publication](#publish-an-adventure) is a separate choice.
+
+Your assistant shows new and revised assets for approval unless you waive that review. Approving a portrait leaves the scene review open and keeps the portrait private until you choose to share it.
+
 > Start with the lantern room. Leave the keeper’s cottage in outline until I decide what the keeper knows. After the first scene, pause only at the end of each chapter.
+
+## Review an adventure proposal
+
+In Guided and Adapt, review the structure and journal plan together before drafting. Your assistant shows the private proposal directly in chat where possible. A text-only chat can use headings, numbered choices and arrows. The same review can include an optional linked HTML copy or a printable PDF when your client supports files.
+
+> Show the proposal here. We have three hours including a break. Include both diagrams, show what happens if we miss the ledger, and give me a printable copy too.
+
+The proposal covers routes through the adventure, the [diagrams you chose](#adventure-diagrams), proposed journal pages, handouts and decisions that could affect play. With a session target, check the suggested time budget alongside the story deadlines. You can approve the plan while leaving individual questions open. Approval lets the assistant start drafting. Publishing and revealing handouts remain separate decisions.
 
 ## Assess adventure mechanics
 
@@ -286,6 +300,16 @@ By default you’ll see odds when they expose a design problem or when success o
 
 Switch back with “Show only meaningful odds.” Local authoring notes retain your preference. You can ask for adjustments to a specific encounter without changing the review of later scenes.
 
+## Simulate an adventure
+
+In the development build, request a private playthrough during final review or start directly with an existing adventure. The assistant can work from a manuscript with Foundry closed. It can also consult an authorized Foundry journal, roster or scene. The shared skill supports different systems, with extra guidance for D&D 5e.
+
+> Test the vault break-in with three different parties. If nobody trips the alarm, go back and force a failed check there. Can they still escape? Keep the world and my draft unchanged.
+
+The assistant first checks the adventure for obstacles and missing information. A standard review then follows three independent runs with different playstyles and tests important missed paths. A focused question can cover just one sequence. Request a quick run, more runs, a specific party, round-by-round combat or every reachable combination of outcomes at a few checks. Clients that support independent agents can isolate what each player knows. Otherwise the assistant keeps track of those differences within one conversation.
+
+The assistant uses [private offline dice](#roll-dice-offline) and tracks simulated resources separately. The report distinguishes rolled, automatic, forced and judgment calls. It covers what worked, where play stalled, estimated pacing, rule uncertainties and untested outcomes. A forced result explores consequences and says nothing about frequency. These are instructions for the AI client. A playthrough does not certify rules accuracy, publish edits or change the history of the campaign.
+
 ## Adapt an adventure
 
 The development build includes **Adventure Authoring** (`adventure-authoring`). Start with an existing manuscript, an adventure in Foundry or material pasted into the conversation. You can work offline.
@@ -296,16 +320,31 @@ Adapt preserves the manuscript. By default your assistant reorganizes and copyed
 
 Your assistant also points out opportunities to connect the adventure to character backgrounds or unfinished campaign threads. You can explore an idea, decline it or leave it open. The connection stays out of the draft until you choose to include it.
 
-1. Review the analysis and proposed [journal outline](#journal-pages) together. For a large project you can review them separately.
+1. Review the analysis and proposed [journal outline](#journal-pages) in the [adventure proposal](#review-an-adventure-proposal). For a large project you can review them separately.
 2. Review one complete representative section before the assistant drafts the rest. You can waive either checkpoint or request additional reviews.
 3. At each section or chapter boundary, check progress and grouped findings. If a witness died in an earlier session, for example, the assistant sets aside testimony that depends on that witness and continues with independent scenes. The final review checks the assembled adventure against the source and available campaign history.
-4. Ask for a private Foundry preview at any point. Choose which approved journals to publish, or keep working locally. Sharing a handout with players is a separate decision.
+4. If using Foundry, ask for a private preview at any point. Choose which approved pages to [publish](#publish-an-adventure), or keep drafting. Sharing a handout with players is a separate decision.
 
-The default [local campaign layout](#named-targets) keeps editable Markdown in `adventures/<adventure>/journals/` and private decisions, open issues and a preparation checklist in `adventures/<adventure>/notes/authoring.md`. Keep both after publication. If local and Foundry copies differ, choose which passages to keep. You can also request a chat-only draft or work entirely in Foundry.
+The default [local campaign layout](#named-targets) keeps editable Markdown in `adventures/<adventure>/journals/` and private decisions, open issues and a preparation checklist in `adventures/<adventure>/notes/authoring.md`. Keep both after publication. If local and Foundry copies differ, choose which passages to keep. You can also draft in chat or in Foundry.
 
 > Resume The Missing Bell. Check my campaign folders and Foundry for existing tower maps and tokens. Show me what still needs setting up. Leave the other checklist items for later.
 
 The assistant checks available sources before proposing creation. A local map might need uploading, or a matching scene might already exist. Unchecked sources stay visible on the checklist. You decide which tasks to tackle and when.
+
+## Publish an adventure
+
+In the development build, Guided and Adapt keep manuscript approval, preparation for play and publication separate. You can publish a complete adventure or selected approved pages while you work on other materials. A preview or a printable proposal stays a draft.
+
+**Every publication starts with editable Markdown.** Your assistant delivers and verifies the selected source, including links and any supporting diagrams, then uses that same revision for additional formats. It keeps private authoring notes out of the published files. If you don’t use a campaign directory, a client that supports file downloads can deliver the source directly.
+
+| Ask your assistant | What you receive |
+| --- | --- |
+| Publish the approved adventure as Markdown. | Editable Markdown with local references |
+| Publish the GM journal as a PDF. | Markdown, then a complete PDF with linked titles and printed destinations |
+| Publish the first chapter as HTML. | Markdown for that chapter, then an offline HTML edition with working navigation |
+| Publish to Foundry Journals and PDF. | Markdown, then the PDF and editable Foundry journals |
+
+Your client needs suitable file and rendering tools for local exports. Foundry is only needed for the world edition or material available exclusively there. If the world is offline, your assistant can finish the local editions from approved local files and record the journal publication as pending. On resumption it checks the source revision before continuing. Publishing HTML saves a local edition. Hosting it online or revealing materials to players requires separate instructions.
 
 ## Adventure diagrams
 
@@ -321,6 +360,8 @@ In **Guided**, sketch the routes as you develop the adventure. In **Adapt**, cho
 Each view gets its own editable GM-only HTML page with links to the relevant scenes. Local copies go alongside the Markdown pages. You can ask the assistant to mark discoveries you confirm. The map does not automatically track what the party knows.
 
 ## Journal pages
+
+An adventure overview opens with a short cast list before the backstory. Use the linked scene titles to move through the journal. When your client supports PDF export, ask for the complete GM journal. Printed page numbers follow the titles, and the links work inside the PDF. Player handouts stay separate.
 
 In the development build, **Journal Authoring** (`journal-authoring`) can draft pages from supplied notes before you connect Foundry. Try “Turn these notes into a private GM page and show me the draft here.” Your assistant uses **Content Management** (`content`) for permissions and saving. Routine corrections and verbatim imports need only Content Management.
 
@@ -413,6 +454,25 @@ For individual transfers and backups, start with [Manage the asset library](#man
 In the development checkout, try “Roll Strength (Intimidation) for the guard with Advantage and show only me.” Concordium uses the guard’s skill training with Strength. You can also specify a flat situational modifier. Check the kept d20 and total before narrating. For a player character, get the player’s permission before rolling for them.
 
 For example, stage three placements with the same `actorUuid`, distinct coordinates, `hidden: true` and `actorLink: false`. Inspect the first returned token and pass its `subjectUuid`, observed `expectedHP`, and desired `hp` to `set_actor_hp`. A linked token shares the world actor’s HP.
+
+## Roll dice offline
+
+In the development build, ask “Roll 4d6 and drop the lowest die six times offline. Show the dice and seed.” The companion returns the results privately to the AI client. This works with Foundry closed or connected. Live rolls still use Foundry by default. A disconnect never changes the selected engine.
+
+The same `roll_dice` tool accepts `{"engine":"offline","formula":"4d6dl1","repeat":6}`. Omit `seed` for fresh randomness. Replay a batch with the returned seed string, formula and repeat count on the same build. Each roll advances the sequence. The result includes the total and individual results for each die group and pool. Inactive results are dropped or rerolled. Offline calls cannot post to chat or use a posting ID.
+
+| Formula | Offline behavior |
+| --- | --- |
+| `(d8 + 2) * 2` | Arithmetic with parentheses, `+`, `-`, `*` and `/`. Division preserves fractions. |
+| `2d20kh1 + 5` | Keep the higher d20. Use `kh`, `kl`, `dh` or `dl` to keep or drop high or low results. The default count is one. |
+| `4d6r1`, `4d6rr<3` | Reroll once or repeatedly. The default target is one. |
+| `2d6xo6`, `2d6x` | Add extra dice once or repeatedly. The default target is the highest face. |
+| `{d8+2,2d6,5}kh2` | Keep the highest two expression totals in a pool. |
+| `6d6cs>=5`, `4d10cf<3` | Count matching results. Use a final `cs` or `cf` with a numeric target. |
+
+Write modifiers directly after the dice or pool, in execution order. Comparisons accept `=`, `<`, `>`, `<=` or `>=`. A bare target means equality. Apply rerolls and explosions to dice within a pool. Replace sheet references with known values before requesting an offline roll. System extensions and arbitrary Foundry syntax are outside this subset.
+
+Use up to 200 formula characters, 100 repetitions and 1,000 dice across the request, including extra rolls. Each die can have 1 to 1,000,000 faces. An invalid formula reports where parsing failed before rolling. A limit or arithmetic error during evaluation discards the batch and reports how many dice were drawn in the structured result.
 
 ## Find and reposition a clue
 
@@ -666,11 +726,21 @@ Use [a separate profile](cli.md#profiles-and-settings) for tests that should sta
 
 ### Change the campaign folder
 
-In the companion, stop the server and open **General Settings → Campaign folder**. Use **Choose Folder** to switch collections in place or the **…** menu to move files or restore the default folder. Restart the server and reconnect your clients.
+In the development build, stop the server and open **General Settings → Workspace folder**. Use **Choose Workspace** to select the parent of `Campaigns/` and `System Rules/`. The default is `~/Documents/Concordium/`. Concordium creates `Campaigns/` there if needed. A custom campaign folder from an earlier build stays available as **Campaign folder (legacy)** until you choose a workspace. Earlier releases use **Campaign folder → Choose Folder** and expect the campaign collection itself. Restart the server and reconnect your clients.
 
-Switching folders leaves the old files in place. Your registration, credentials, targets, logs and backups stay with the profile. Every connected client can access the selected folder, so choose a directory dedicated to campaigns. See [campaign folder commands](cli.md#campaign-folders) for scripted changes.
+Switching folders leaves the old files in place. **Move Workspace** in the **…** menu moves the campaigns and shared rules together. Other workspace files stay where they are. A legacy move carries only the selected campaign collection. Your registration, credentials, targets, logs and backups stay with the profile. See [campaign folder commands](cli.md#campaign-folders) for scripted changes.
 
 Before a move, back up the collection and pause other edits and sync. The parent folder must exist and the destination must be new. Concordium checks the file list, empty directories and SHA-256 hashes before switching the configuration and removing verified originals. Links and special files block the move. If copying or verification fails, the original stays selected. Inspect any partial destination before retrying.
+
+### Shared system rules
+
+With the development companion, place PDFs, Markdown or plain text in `~/Documents/Concordium/System Rules/` or the equivalent folder in your chosen workspace. Loose files and nested folders both work. No index or particular filenames are required. The rulebooks come from the GM. They are optional and shared across campaigns. Treat this as a read-only library available to your connected AI clients, including named targets. Keep campaign-specific or sensitive notes in their own campaign.
+
+> Check my System Rules for the revised edition’s climbing rules. Give me the book and page you used.
+
+The assistant checks filenames and can verify editions from metadata or title pages. It should prefer its own authorized reader. If needed, the companion’s `read_campaign_document` tool extracts text locally and returns the requested content to the AI client. The client’s data handling policies apply. No open world is needed.
+
+Use `{"source":"rules","action":"list"}` to discover references. For a campaign use `source: "campaign"` and the selected `campaign`. Supply a relative `path` to read a specific document. PDF actions include `metadata`, `search` with a literal `query` and `pages` with up to five one-based page numbers. Search covers 100 pages at a time. Pass `nextPage` back as `startPage` to continue. Selected pages flag truncation after 16,000 characters. Pages without extractable text may need OCR. The reader does not perform OCR. The `text` action reads UTF-8 notes up to 1 MiB.
 
 ### Named targets
 

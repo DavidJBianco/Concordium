@@ -16,6 +16,8 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   settings                             Show companion preferences and checkout details
   configure [--origin URL] [--http | --no-http]
   workspace show                       Print current and default campaign folders
+  workspace select PATH                Use a workspace with Campaigns and optional System Rules
+  workspace relocate PATH              Move both managed folders to a new workspace
   workspace use PATH                   Switch to an existing folder without moving files
   workspace move PATH                  Move the collection to a new folder after verification
   workspace reset                      Select the default folder without moving files
@@ -118,7 +120,7 @@ async function main() {
     const { workspaceInfo, changeWorkspace } = await import("./workspace-admin.js");
     if (action === "show" && args.length === 1)
       return console.log(JSON.stringify(await workspaceInfo(profile), null, 2));
-    if (action !== "use" && action !== "move" && action !== "reset") throw new Error(usage);
+    if (action !== "use" && action !== "move" && action !== "reset" && action !== "select" && action !== "relocate") throw new Error(usage);
     if (action === "reset" ? args.length !== 1 : args.length !== 2 || !folder) throw new Error(usage);
     const destination = folder && path.resolve(folder);
     const lock = await claimEndpoint(await localEndpoint());

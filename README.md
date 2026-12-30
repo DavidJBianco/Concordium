@@ -8,7 +8,9 @@
 
 Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world.
 
-In the development build you can [develop an idea](docs/usage.md#develop-an-adventure) or [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign. Use [Journal Authoring](docs/usage.md#journal-pages) to organize scenes, NPCs, secrets and clues. Add an [adventure flowchart or clue map](docs/usage.md#adventure-diagrams) for quick reference during play. Your assistant loads these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
+In the development build you can [develop an idea](docs/usage.md#develop-an-adventure) or [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign. Review the [adventure proposal](docs/usage.md#review-an-adventure-proposal) in chat before drafting. A private checklist tracks the materials each scene needs. Use [Journal Authoring](docs/usage.md#journal-pages) to organize scenes, NPCs, secrets and clues. Add an [adventure flowchart or clue map](docs/usage.md#adventure-diagrams) for quick reference during play. Your assistant loads these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
+
+Prepare for standalone play, Foundry or both. When you [publish an adventure](docs/usage.md#publish-an-adventure), your assistant delivers editable Markdown first. You can also request PDF, HTML and Foundry Journals in any combination. Local editions depend on your AI client’s file and export tools.
 
 > The party is about to reach the watchtower. Check whether both players can control their characters and see the courtyard. Is the prisoner visible through the closed door? Report what you can verify. Leave the scene unchanged.
 
@@ -20,7 +22,10 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 | --- | --- |
 | [Assess difficulty](docs/usage.md#assess-adventure-mechanics) (development build) | “Review these checks for our party. Flag any clues we’re likely to miss and assess how dangerous the final fight will be if we can’t rest.” |
 | Prepare clues | “Make a player handout from the letter. Keep my notes about the author in a separate GM-only entry. Show me the plan first.” |
+| [Prepare a GM journal](docs/usage.md#journal-pages) (development build) | “Start with the cast and link the scenes by title. If you can export a PDF, include the whole journal with clickable page references.” |
 | Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
+| [Roll offline](docs/usage.md#roll-dice-offline) (development build) | “Roll 2d20kh1 + 5 three times offline. Show the individual dice and save the seed in your reply.” |
+| [Simulate an adventure](docs/usage.md#simulate-an-adventure) (development build) | “Test how the party can reach the vault if they miss the first clue. Use my [shared rules](docs/usage.md#shared-system-rules) and keep the results private.” |
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
 | Resume play (development build) | “Check [saved chat and rolls](docs/usage.md#read-chat-history) after the interruption. Find the original cards and tell me privately what still needs a decision. Don’t post or roll again.” |
 | Manage a campaign | “Check which scenes still reference the old map folder. List the proposed repairs before changing any links.” |

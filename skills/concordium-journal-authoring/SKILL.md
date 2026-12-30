@@ -1,6 +1,6 @@
 ---
 name: concordium-journal-authoring
-description: Draft, organize or restyle Foundry journals, read-aloud text, NPC references and clue lists.
+description: Draft, organize, restyle or export journals with Markdown source, PDF, HTML and Foundry editions, read-aloud text, NPCs and clues.
 ---
 
 # Journal Authoring
@@ -17,11 +17,29 @@ Organize overviews and references by topic. For lore or session notes, group rel
 
 ## Propose the journal outline
 
+Make **Dramatis personae** the first section of the GM overview when the adventure has a cast. Before the history, list names and roles in a few lines. Group minor characters by function. Link to **Key NPCs** for detail.
+
 For a GM overview of scene connections offer an adventure flowchart. For tracing evidence to conclusions offer a clue map. Respect prior choices. Load `journal-diagrams` when drafting or revising either diagram. A prose outline or list of clues alone needs no diagram guide.
 
 Recommend a grouping during authoring. Explain the tradeoff between fewer windows and easier navigation or side-by-side reference. Let the GM keep, split or regroup any subset before import. A short adventure usually fits in one entry. For multiple adventures or phases, offer a campaign journal with shared context and links to adventure, phase or major location journals. Group related locations even when others stand alone. Separate material with different audiences.
 
 Offer a private **Key NPCs** page when the cast warrants it. Put recurring figures at campaign level and local ones with their adventure or phase. Use a heading per name, roleplaying cues, motives, secrets, what they know versus what they will share and links to relevant scenes. Repeat immediate reactions in the scene. Avoid duplicating biographies.
+
+## Navigation and complete journal exports
+
+For adventure publication follow `adventure-authoring` for scope, approval and target status. Reuse the play environment and publication choices. Apply the steps below only to requested publications. A chat draft, review copy or routine journal edit does not start publication.
+
+**Markdown is always the first publication target.** Deliver editable UTF-8 Markdown for the approved pages in reading order, with descriptive filenames, headings and portable relative links. Include a linked contents page for a collection. Keep referenced illustrations and editable HTML diagrams alongside the source with relative paths. Keep private working notes and unselected content out. Separate GM and player files. Preserve the manuscript and working drafts. If the agreed destination already holds the exact approved files, verify and record them as the published edition without duplicating them. Otherwise produce a distinct copy. Reopen and compare with the approved scope, check local links and assets and provide the GM the Markdown location before making dependent editions. With no campaign folder, use an authorized client file or downloadable bundle.
+
+Build every additional target directly from that verified edition. Preserve the chosen scope and all reveal boundaries. Keep target-specific link transformations out of the source. Use available client export tools for generated files. Never send binary data through `write_campaign_text`. If a renderer is unavailable, report the affected format as outstanding and finish the others.
+
+Use descriptive titles for cross-references throughout the journal, including diagrams. In HTML and Foundry link the title directly. Omit page numbers when links work. Verify local destinations and use verified page UUIDs in Foundry. Keep a readable title if a link is pending.
+
+**HTML.** Produce a complete, locally viewable edition with a linked contents list, stable section anchors, legible headings, read-alouds and diagrams. Escape supplied text. Embed authorized assets or bundle them with relative paths. Avoid scripts and remote dependencies. Open the delivered copy offline, follow navigation and cross-links, and check images and wrapping at narrow and wide widths. Never deploy a website or expose private material through a public link merely because HTML was selected.
+
+For a GM journal PDF include the full journal by default, from the opening reference pages through every playable scene and the aftermath. Keep player handouts separate. Identify any requested excerpt as such. Give each printed page a visible number. Use internal PDF links with the title first and the actual printed destination in parentheses, e.g. **The Return (p16)**. A journal page can span several sheets. Resolve numbers after layout and recheck after changes. Open the exported PDF, compare its contents to the journal outline and verify that links land on the named pages without relying on local files.
+
+**Foundry Journals.** Use the approved world and access plan. Preserve native editable Markdown for text and editable HTML for selected diagrams. Resolve local references to verified destinations in this edition. Reopen the saved pages to check source, navigation, assets and access. Publication alone never reveals a handout.
 
 ## Present scenes in play order
 

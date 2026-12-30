@@ -7,6 +7,7 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
+import { execFileSync } from "node:child_process";
 
 
 const ids = (await readdir("systems", { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name).sort();
@@ -112,6 +113,10 @@ async function moduleZip(file, installed) {
   await pipeline(zip.outputStream, createWriteStream(file));
 }
 
+if (process.platform === "darwin") {
+  await mkdir("dist/helpers", { recursive: true });
+  execFileSync("swiftc", ["companion/document-reader.swift", "-o", "dist/helpers/document-reader"], { stdio: "inherit" });
+}
 if (process.argv.includes("--companion")) await appResources(new URL("../Concordium.app/Contents/", moduleDir), false);
 if (process.argv.includes("--package")) await moduleZip(new URL("../concordium.zip", moduleDir), false);
 if (process.argv.includes("--macos")) {

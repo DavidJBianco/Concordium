@@ -102,6 +102,77 @@ test("D&D design lookup keeps all levels and the two encounter scales distinct",
   assert.deepEqual(fifth.legacy.map(x => x * 4), [1000, 2000, 3000, 4400]);
 });
 
+test("GM journals distinguish linked titles from printed destinations", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guides = new Map(skills.map(s => [s.id, s.text]));
+  const journal = guides.get("journal-authoring");
+  assert.match(journal, /Dramatis personae.*first section.*names and roles/);
+  assert.match(journal, /HTML and Foundry.*Omit page numbers/);
+  assert.match(journal, /full journal.*every playable scene.*internal PDF links.*The Return \(p16\)/);
+  assert.match(journal, /verify that links land on the named pages/);
+  for (const id of ["journal-diagrams", "adventure-authoring", "adventure-proposal"]) {
+    assert.match(guides.get(id), /`journal-authoring`[^.]*\b(?:journal (?:PDF|exports)|print references)/);
+  }
+});
+
+test("adventure publication examples always start with Markdown and add only requested targets", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guide = id => skills.find(s => s.id === id).text;
+  const publication = guide("adventure-authoring").split("## Preview, reconcile and publish")[1];
+  const examples = Object.fromEntries(publication.split("\n")
+    .filter(line => /^\| (Keep|Publish) /.test(line))
+    .map(line => line.split("|").slice(1, 3).map(s => s.trim())));
+  assert.deepEqual(examples, {
+    "Keep drafting": "No publication",
+    "Publish Markdown": "Markdown",
+    "Publish just the PDF": "Markdown → PDF",
+    "Publish HTML": "Markdown → HTML",
+    "Publish to Foundry": "Markdown → Foundry Journals",
+    "Publish Foundry Journals and PDF": "Markdown → PDF + Foundry Journals",
+    "Publish all formats": "Markdown → PDF + HTML + Foundry Journals",
+  });
+  assert.match(publication, /cannot be published or verified.*pause dependent outputs/);
+  assert.match(publication, /Foundry offline.*Markdown then PDF.*journal publication pending/);
+  const journal = guide("journal-authoring");
+  assert.match(journal, /Markdown is always the first publication target.*Reopen and compare/);
+  assert.match(journal, /HTML\.\*\*.*Open the delivered copy offline/);
+});
+
+test("standalone preparation skips unrelated world checks even with a connected tab", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guide = id => skills.find(s => s.id === id).text;
+  assert.match(guide("adventure-authoring"), /Standalone.*Not applicable.*connected GM tab/);
+  assert.match(guide("adventure-authoring"), /For Both,.*Ready.*scene is Pending verification/);
+  for (const id of ["mechanics-design", "simulated-playthrough"]) {
+    assert.match(guide(id), /Standalone.*without.*Foundry/);
+  }
+});
+
+test("the proposal works in chat without the optional printable copy", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guide = skills.find(s => s.id === "adventure-proposal").text;
+  const chat = guide.split("## Example in chat")[1].split("## Optional printable companion")[0];
+  const html = guide.split("```html\n")[1].split("\n```")[0];
+  assert.doesNotMatch(chat, /<\/?\w+|!\[|\]\(/);
+  for (const version of [chat, html]) {
+    assert.match(version, /Adventure flow[\s\S]+Clue map[\s\S]+Journal and decisions/i);
+    assert.match(version, /ferryman[\s\S]+OR[\s\S]+register[\s\S]+AND[\s\S]+stamp/);
+    assert.match(version, /Approve this structure and journal plan together\?/);
+    const intervals = [...version.matchAll(/(\d+)–(\d+) min/g)].map(m => m.slice(1).map(Number));
+    assert.deepEqual(intervals, [[0,10], [10,60], [60,85], [85,90]]);
+  }
+  assert.doesNotMatch(html, /<script|https?:|\bsrc=|@import|url\(/i);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  const links = [...html.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(new Set(links), new Set(ids));
+  assert.equal((html.match(/<section /g) ?? []).length, 3);
+});
+
 test("primary guides point to bundled specialties without repeating their detailed steps", async () => {
   const { loadBundle } = await import("../dist/server/environment.js");
   const { skills } = await loadBundle();
@@ -110,7 +181,11 @@ test("primary guides point to bundled specialties without repeating their detail
   // by a client requires the fresh-conversation checks in desktop-checks.
   const routes = [
     ["combat", "mechanics-design", "Meaningful only"],
+    ["adventure-authoring", "simulated-playthrough", "three fresh runs"],
+    ["mechanics-design", "local-references", "nextPage"],
+    ["dnd5e", "dnd5e.simulated-playthrough", "round ledger"],
     ["adventure-authoring", "mechanics-design", "Meaningful only"],
+    ["adventure-authoring", "adventure-proposal", "inline display in chat"],
     ["dnd5e", "dnd5e.mechanics-design", "2014 Easy / Medium / Hard / Deadly"],
     ["CoC7", "CoC7.mechanics-design", "shared units digit"],
     ["dungeon-crawler-carl", "dungeon-crawler-carl.mechanics-design", "Table 49"],
