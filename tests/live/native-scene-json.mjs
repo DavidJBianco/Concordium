@@ -26,7 +26,7 @@ function plan(images) {
     walls.push({ levels: [upper], c: [800, 0, 800, 800], move: 20, sight: 20, light: 20, sound: 20 });
     regions.push({
       _id: "alignedStairs001", name: "Stairs", levels: ids, color: "#ffc35a", visibility: 2, highlightMode: "coverage",
-      shapes: [{ type: "rectangle", x: 302, y: 202, width: 96, height: 96 }],
+      shapes: [{ type: "rectangle", x: 349, y: 249, width: 2, height: 2 }],
       elevation: { bottom: 0, top: 20, topInclusive: false },
       behaviors: [], // Author the behavior through MCP before export.
     });
@@ -248,9 +248,10 @@ async function checkTravel({ gm, player }, scene, id) {
   await position(100, 200, lower);
   await stairs("Up", "no");
   await position(300, 200, lower);
-  for (const [direction, start, end] of [["Up", lower, upper], ["Down", upper, lower]]) {
-    await drag(player, id, 150, 250);
-    await position(100, 200, start);
+  // Return on a diagonal. Merely checking the destination floor misses off-grid landings.
+  for (const [direction, start, end, x, y] of [["Up", lower, upper, 100, 200], ["Down", upper, lower, 200, 300]]) {
+    await drag(player, id, x + 50, y + 50);
+    await position(x, y, start);
     await stairs(direction, "yes");
     await position(300, 200, end);
   }

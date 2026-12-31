@@ -74,11 +74,13 @@ This example uses a shared landing and staged images. Replace the paths and buil
     "_id": "alignedStairs001", "name": "Stairs", "visibility": 2, "highlightMode": "coverage",
     "levels": ["groundFloor00001", "upperFloor000002"],
     "elevation": {"bottom": 0, "top": 20, "topInclusive": false},
-    "shapes": [{"type": "rectangle", "x": 302, "y": 202, "width": 96, "height": 96}],
+    "shapes": [{"type": "rectangle", "x": 349, "y": 249, "width": 2, "height": 2}],
     "behaviors": [{"type": "changeLevel", "system": {"movementActions": ["walk"]}}]
   }]
 }
 ```
+
+Here a snapped, one-square token enters the trigger at the center of the stair square (350, 250). Coverage highlights the whole square. Test a diagonal approach as well as a straight one. Use a different footprint when the intended travel includes unsnapped movement or larger tokens.
 
 ### Legacy export example
 
