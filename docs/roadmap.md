@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief.** Prioritize GM preparation before resuming [adapter workflows](#adapter-priorities). Continue reviewing Alpha 1 feedback and verify hosted release preparation at the next version bump. Work on `dev`. Merging a qualified stable release PR authorizes publication. Prereleases and advisories require explicit approval.
+**Next up — [qualify Alpha 2](releases.md#run-the-workflows) from `dev`.** Review feedback before choosing a beta date. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
 
 ## Adventure authoring and journal preparation
 
@@ -8,7 +8,7 @@
 
 [Journal Authoring](../skills/concordium-journal-authoring/SKILL.md) is a shared skill for drafting, organizing and restyling pages. [Classic](usage.md#journal-pages) is the default for new and adapted scenes. Content Management retains ordinary edits, permissions and write safeguards.
 
-[Adventure Authoring](../skills/concordium-adventure-authoring/SKILL.md) supports [Adapt](usage.md#adapt-an-adventure) and [Guided scene development](usage.md#develop-an-adventure) in the development build. The [design decisions](../agents/skill-decisions.md#adventure-authoring) cover approvals, creative control, campaign continuity, editorial review and the preparation checklist.
+[Adventure Authoring](../skills/concordium-adventure-authoring/SKILL.md) supports [Adapt](usage.md#adapt-an-adventure) and [Guided scene development](usage.md#develop-an-adventure) in Alpha 2. The [design decisions](../agents/skill-decisions.md#adventure-authoring) cover approvals, creative control, campaign continuity, editorial review and the preparation checklist.
 
 The GM tried Adapt in an existing campaign and was satisfied with the workflow. Keep separate reviews, resuming after a chapter and publishing a subset in the [Adapt checks](desktop-checks.md#adapt-checks).
 
@@ -38,7 +38,7 @@ The Guided trial added opening cast lists, named scene links and complete GM jou
   - [Describe each scene for the GM](../agents/skill-decisions.md#guided-scenes-and-locations), reuse location details and keep read-aloud optional. Verify scoped creative help with the [lantern room interview](desktop-checks.md#guide-selection-check).
   - Capture the [underlying situation](../agents/skill-decisions.md#guided-underlying-situation) before play, at the opening and without PC intervention. Allow a stable situation.
   - Explore [player involvement](../agents/skill-decisions.md#player-involvement-and-campaign-connections). As in Adapt, point out optional campaign connections and leave the decision to pursue them with the GM.
-- [ ] **Design Quick** for drafting from a brief. Define what the GM delegates and when to pause for decisions.
+- [ ] **Revise and republish an adventure.** Compare the editable manuscript and map sources, last publication and current Foundry documents. Show the GM what changed, resolve conflicting edits together and identify affected editions and assets. Test a second publication with local and live edits, preserving unrelated changes and each table’s play state.
 - [x] **Extend `roll_dice` with [offline evaluation](usage.md#roll-dice-offline).** Foundry remains the default. Both transports passed offline, replay, routing and rejection checks. Eight deterministic examples matched Foundry 14.371 in a disposable D&D world. GM and player histories stayed unchanged. The companion supports a common formula subset and rejects unsupported syntax.
 - [x] **Select a [Concordium workspace](usage.md#change-the-campaign-folder).** Derive `Campaigns/` and optional `System Rules/` from one setting. Verified moves of both folders, preservation of unrelated files and legacy custom campaign boundaries with temporary profiles.
 - [x] **Support [shared rules and document access](usage.md#shared-system-rules).** The client can use its own reader or the companion’s local PDFKit fallback. Both transports exercised loose and nested references, missing rules, PDF search, selected pages, textless page warnings and named target restrictions. OCR is outside the reader. Check the helper again in the next packaged installation.
@@ -65,7 +65,8 @@ The [security policy](../SECURITY.md) covers GitHub-only reporting, response tar
 
 [Concordium 0.8.0-alpha.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1) is the first public prerelease. The [publication workflow](https://github.com/DavidJBianco/Concordium/actions/runs/52031332165) passed. All four anonymous downloads matched the approved files. The stable update path and upgrades from a public release remain untested. See the [release procedure](releases.md#verification) and the deferred desktop checks below.
 
-- [ ] **Verify hosted preparation** and its `prepared-source` check on the next version bump. Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
+- [ ] **Qualify Alpha 2.** Verify hosted preparation, its `prepared-source` check, the upgrade from Alpha 1 and the packaged app against local Foundry. Review the exact files and notes before publication.
+- [ ] **Start beta when ready.** Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
 ## System adapters
@@ -234,7 +235,7 @@ Use the [guide selection check](desktop-checks.md#guide-selection-check) in a fr
   - Verified two aligned native levels in a private copy with GM and player drags, floor-specific visibility, glass, door, railing and switchable lighting. For bidirectional teleports give each direction a separate trigger and landing. Set the destination region’s bottom and inclusive top to the floor elevation. A taller destination can leave a token above the floor. Check the actual token elevation and the controlling client’s view on return. On duplicated scenes, verify that each destination resolves inside the copy. Links can still point to the original.
   - Default to `changeLevel` for aligned stairs. The [native JSON tests](../tests/live/native-scene-json.mjs) exercise single-floor and two-floor imports, export and reimport in one world, MCP stair creation, player confirmation and decline, elevation and automatic teleport traps. The prompt names the floor. Keep `teleportToken` for forced, offset, private and cross-scene travel.
   - Foundry 14.371 loaded all eight reduced images, 31 stair behaviors and 12 lights from a Dungeon Alchemist v14 fixture. All nine omitted walls had invalid `move: 10`. Changing only movement in a test copy restored all 69 walls. The fixture’s 14.359 version triggered an upper-bound migration for all 31 stairs. Preserve source versions and validate movement separately from sight. Retain the legacy tool for older exports.
-  - [Native Scene JSON](usage.md#import-foundry-scene-json) now has offline review and private Foundry import in the development build. Checked both MCP transports, stale reviews, invalid movement decisions, unsupported content, repeat imports after edits, referenced art and embedded images. The legacy translator remains available. Next verify shared storage workflows and cross-world transfer of re-exported artwork. The current tool accepts a map subset and requires world storage for embedded media.
+  - [Native Scene JSON](usage.md#import-foundry-scene-json) now has offline review and private Foundry import in Alpha 2. Checked both MCP transports, stale reviews, invalid movement decisions, unsupported content, repeat imports after edits, referenced art and embedded images. The legacy translator remains available. Next verify shared storage workflows and cross-world transfer of re-exported artwork. The current tool accepts a map subset and requires world storage for embedded media.
   - A fresh full-resolution Dungeon Alchemist v14 export reproduced the invalid movement values around pillars. In a separate copy, blocking movement restored all segments and representative collision checks passed. Verified all seven backgrounds byte-for-byte, GM views including roof art, light and stair counts and same-world reimport. Rechecked all levels, walls, lights, stairs, staged art and representative pillar collision through the new MCP workflow. Player travel was tested separately on a generated two-floor map.
   - Verified straight and diagonal stair approaches for a snapped one-square token. A wide trigger could leave the token off-grid. A small centered trigger with a full-square coverage marker preserved the landing and the mover's view. Check larger tokens and unsnapped movement separately.
   - Tested group movement and verified that level transfers preserved initiative and the active turn in combat.
@@ -244,7 +245,7 @@ Use the [guide selection check](desktop-checks.md#guide-selection-check) in a fr
 - [ ] **Possible later work.** Enhance existing static maps with proposed walls, openings and lights. Review an overlay with the GM before applying any inferred geometry.
 - [ ] Preview proposed pins, grid alignment and supported map data before writing. Allow adjustments and exclusions without displacing existing elements.
 - [ ] Verify [scene names, image-only handouts and lasting access](../agents/skill-gaps.md#maps-media-and-handouts) from player clients, including after an offline player returns.
-- [ ] Support reviewed scene audio links and verify that changing music preserves ambience.
+- [ ] Link scenes to GM-supplied audio and playlists. Make autoplay opt-in and verify that changing music preserves ambience.
 
 ### Operate combat and movement
 

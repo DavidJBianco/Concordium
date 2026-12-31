@@ -8,7 +8,7 @@
 
 Concordium lets a game master prepare and run a Foundry VTT game from a conversation with an AI assistant. Ask it to turn your notes into editable journals, check what each player can see, or help resolve a turn using the rules of your world.
 
-In the development build you can [develop an idea](docs/usage.md#develop-an-adventure) or [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign. Review the [adventure proposal](docs/usage.md#review-an-adventure-proposal) in chat before drafting. A private checklist tracks the materials each scene needs. Use [Journal Authoring](docs/usage.md#journal-pages) to organize scenes, NPCs, secrets and clues. Add an [adventure flowchart or clue map](docs/usage.md#adventure-diagrams) to follow scene connections or see what the party can accomplish with partial evidence. Your assistant loads these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
+With Alpha 2 you can [develop an idea](docs/usage.md#develop-an-adventure) or [adapt an existing adventure](docs/usage.md#adapt-an-adventure) for your campaign. Review the [adventure proposal](docs/usage.md#review-an-adventure-proposal) in chat before drafting. A private checklist tracks the materials each scene needs. Use [Journal Authoring](docs/usage.md#journal-pages) to organize scenes, NPCs, secrets and clues. Add an [adventure flowchart or clue map](docs/usage.md#adventure-diagrams) to follow scene connections or see what the party can accomplish with partial evidence. Your assistant loads these [specialized procedures](docs/usage.md#built-in-foundry-guides) as needed.
 
 Prepare for standalone play, Foundry or both. When you [publish an adventure](docs/usage.md#publish-an-adventure), your assistant delivers editable Markdown first. You can also request PDF, HTML, a live Foundry edition or a [personal Foundry module ZIP](docs/usage.md#package-a-personal-foundry-module). Build the ZIP offline and import it into a fresh world for each table. Open the adventure’s [local README](docs/usage.md#find-your-files) for links to complete editions and play materials. A full PDF can include a separate print companion for handouts, portraits and maps.
 
@@ -22,17 +22,17 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 
 | At the table | Try asking |
 | --- | --- |
-| [Assess difficulty](docs/usage.md#assess-adventure-mechanics) (development build) | “Review these checks for our party. Flag any clues we’re likely to miss and assess how dangerous the final fight will be if we can’t rest.” |
+| [Assess difficulty](docs/usage.md#assess-adventure-mechanics) (Alpha 2) | “Review these checks for our party. Flag any clues we’re likely to miss and assess how dangerous the final fight will be if we can’t rest.” |
 | Prepare clues | “Make a player handout from the letter. Keep my notes about the author in a separate GM-only entry. Show me the plan first.” |
-| [Prepare a GM journal](docs/usage.md#journal-pages) (development build) | “Start with the cast and link the scenes by title. If you can export a PDF, include the whole journal with clickable page references.” |
+| [Prepare a GM journal](docs/usage.md#journal-pages) (Alpha 2) | “Start with the cast and link the scenes by title. If you can export a PDF, include the whole journal with clickable page references.” |
 | Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
-| [Roll offline](docs/usage.md#roll-dice-offline) (development build) | “Roll 2d20kh1 + 5 three times offline. Show the individual dice and save the seed in your reply.” |
-| [Prepare artwork and tokens](docs/usage.md#prepare-assets) (development build) | “Find the guard’s portrait and show me the match before using it. Then make a framed token for my review.” |
-| [Design or import a battlemap](docs/usage.md#design-or-import-a-battlemap) (development build) | “Plan a two-story mill with a concealed passage. Show me the floor plan before painting it. I want a printable map and a private Foundry scene.” |
-| [Import Foundry V14 Scene JSON](docs/usage.md#import-foundry-scene-json) (development build) | “Check my Dungeon Alchemist export for missing artwork and invalid walls. Show me any repairs before importing it privately.” |
-| [Simulate an adventure](docs/usage.md#simulate-an-adventure) (development build) | “Test how the party can reach the vault if they miss the first clue. Use my [shared rules](docs/usage.md#shared-system-rules) and keep the results private.” |
+| [Roll offline](docs/usage.md#roll-dice-offline) (Alpha 2) | “Roll 2d20kh1 + 5 three times offline. Show the individual dice and save the seed in your reply.” |
+| [Prepare artwork and tokens](docs/usage.md#prepare-assets) (Alpha 2) | “Find the guard’s portrait and show me the match before using it. Then make a framed token for my review.” |
+| [Design or import a battlemap](docs/usage.md#design-or-import-a-battlemap) (Alpha 2) | “Plan a two-story mill with a concealed passage. Show me the floor plan before painting it. I want a printable map and a private Foundry scene.” |
+| [Import Foundry V14 Scene JSON](docs/usage.md#import-foundry-scene-json) (Alpha 2) | “Check my Dungeon Alchemist export for missing artwork and invalid walls. Show me any repairs before importing it privately.” |
+| [Simulate an adventure](docs/usage.md#simulate-an-adventure) (Alpha 2) | “Test how the party can reach the vault if they miss the first clue. Use my [shared rules](docs/usage.md#shared-system-rules) and keep the results private.” |
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
-| Resume play (development build) | “Check [saved chat and rolls](docs/usage.md#read-chat-history) after the interruption. Find the original cards and tell me privately what still needs a decision. Don’t post or roll again.” |
+| Resume play (Alpha 2) | “Check [saved chat and rolls](docs/usage.md#read-chat-history) after the interruption. Find the original cards and tell me privately what still needs a decision. Don’t post or roll again.” |
 | Manage a campaign | “Check which scenes still reference the old map folder. List the proposed repairs before changing any links.” |
 
 ## How it works
@@ -43,13 +43,13 @@ The module handles common tasks like editing journals and setting up scenes. For
 
 Concordium includes adapters for the following game systems.
 
-- [D&D 5e](docs/usage.md#stage-a-playable-encounter). The development checkout adds [skill challenge design and play](docs/usage.md#dd-5e-skill-challenges), alternate abilities for skill checks and reminders for death saves and concentration.
-- [Call of Cthulhu 7th Edition](docs/usage.md#call-of-cthulhu-7th-edition) (*Experimental*). The development checkout adds characteristic checks, combat card review and chase tracking.
-- [Dungeon Crawler Carl](docs/usage.md#dungeon-crawler-carl) (*Experimental*). The development checkout adds damage previews, vehicle calculations and reward disclosure checks.
+- [D&D 5e](docs/usage.md#stage-a-playable-encounter). Alpha 2 adds [skill challenge design and play](docs/usage.md#dd-5e-skill-challenges), alternate abilities for skill checks and reminders for death saves and concentration.
+- [Call of Cthulhu 7th Edition](docs/usage.md#call-of-cthulhu-7th-edition) (*Experimental*). Alpha 2 adds characteristic checks, combat card review and chase tracking.
+- [Dungeon Crawler Carl](docs/usage.md#dungeon-crawler-carl) (*Experimental*). Alpha 2 adds damage previews, vehicle calculations and reward disclosure checks.
 
 ## Quickstart
 
-> **Release status** — [Concordium 0.8.0-alpha.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1) is available for testing. Start with a backed-up test world.
+> **Release status** — Choose a matched companion and module from [GitHub Releases](https://github.com/DavidJBianco/Concordium/releases). Features marked Alpha 2 require `0.8.0-alpha.2` or later. Start with a backed-up test world.
 
 You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 

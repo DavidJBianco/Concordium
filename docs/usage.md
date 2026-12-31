@@ -121,7 +121,7 @@ System replies separate `delivery`, `execution.status` and `result`. A confirmed
 
 ### Call of Cthulhu 7th Edition
 
-The [CoC7 guide](../systems/CoC7/guide.md) describes the development checkout tested on Foundry 14.371 with CoC7 9.2 and 8.18. The Alpha 1 download predates the characteristic, chase and preflight tools. Check `describe_capabilities` before requesting them. Other stable 8.x and 9.x versions keep sheet inspection, with native check tools withheld. Check the reported era, individual Pulp options, initiative, opposed tie rule and standby settings. Rediscover capabilities after a settings change.
+The [CoC7 guide](../systems/CoC7/guide.md) describes Alpha 2 tested on Foundry 14.371 with CoC7 9.2 and 8.18. The Alpha 1 download predates the characteristic, chase and preflight tools. Check `describe_capabilities` before requesting them. Other stable 8.x and 9.x versions keep sheet inspection, with native check tools withheld. Check the reported era, individual Pulp options, initiative, opposed tie rule and standby settings. Rediscover capabilities after a settings change.
 
 Before granting a reading, teaching a spell or posting opposed POW, use `inspect_coc7_preflight` if available. A hold means stop. Review any matching spells on the reader’s sheet before granting another copy. The Keeper should check recipients before using native controls. On 9.2 a tome gain or opposed POW card can be public even with GM rolls selected. Defer secret awards and share only approved excerpts.
 
@@ -181,13 +181,13 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
-| **Foundry Adventure Publication** (development build) | [Build and verify a personal module ZIP](#package-a-personal-foundry-module) from local campaign files |
-| **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity, track preparation and [publish an adventure](#publish-an-adventure) |
-| **Asset Preparation** (development build) | [Select or revise art, prepare tokens, track dependencies and generate credits](#prepare-assets) |
-| **Battlemap Design** (development build) | [Create a tactical map or prepare a supplied image or export for play](#design-or-import-a-battlemap) |
-| **Mechanics Design** (development build) | [Assess checks, encounter difficulty and cumulative risk](#assess-adventure-mechanics) in D&D 5e, CoC7 or Dungeon Crawler Carl |
-| **Journal Diagrams** (development build) | [Adventure flowcharts and investigation clue maps](#adventure-diagrams) for the GM |
-| **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
+| **Foundry Adventure Publication** (Alpha 2) | [Build and verify a personal module ZIP](#package-a-personal-foundry-module) from local campaign files |
+| **Adventure Authoring** (Alpha 2) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity, track preparation and [publish an adventure](#publish-an-adventure) |
+| **Asset Preparation** (Alpha 2) | [Select or revise art, prepare tokens, track dependencies and generate credits](#prepare-assets) |
+| **Battlemap Design** (Alpha 2) | [Create a tactical map or prepare a supplied image or export for play](#design-or-import-a-battlemap) |
+| **Mechanics Design** (Alpha 2) | [Assess checks, encounter difficulty and cumulative risk](#assess-adventure-mechanics) in D&D 5e, CoC7 or Dungeon Crawler Carl |
+| **Journal Diagrams** (Alpha 2) | [Adventure flowcharts and investigation clue maps](#adventure-diagrams) for the GM |
+| **Journal Authoring** (Alpha 2) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
 | **Character management** | Creating actors, granting items, setting ownership and changing portraits or token art |
 | **Scene preparation** | Map imports, cloning, grids, pins and checks before players enter |
 | **Maps, Media & Handouts** | Media staging, handouts, player access, scene activation and audio |
@@ -203,7 +203,7 @@ Your AI app can use several guides together. The example above uses Setup and Co
 
 The guides explain what the tools support and when a step needs the GM in Foundry. For example, the combat guide distinguishes a request for a player to roll from an instruction to roll on their behalf. Native prompts depend on the active adapter and the particular check.
 
-In a development build, the assistant can load shared procedures on demand from built-in help. An adapter can also include [optional skills](system-adapters/create-a-skill.md) for particular GM requests. Ask “Which extra procedures are available for this world?” Your AI app can check `adapter.skills` in `describe_capabilities`. An empty list leaves the main guide available for a supported system. You can still ask for offline advice about a different game.
+In Alpha 2, the assistant can load shared procedures on demand from built-in help. An adapter can also include [optional skills](system-adapters/create-a-skill.md) for particular GM requests. Ask “Which extra procedures are available for this world?” Your AI app can check `adapter.skills` in `describe_capabilities`. An empty list leaves the main guide available for a supported system. You can still ask for offline advice about a different game.
 
 For example, a D&D attack uses the regular guide. A character build, directed spell area, Hold Person follow-up or skill challenge can each load a separate procedure. A Keeper can ask for a chase, tome study or investigator development. A Carl GM can ask for a vehicle pursuit or a floor checkpoint. These procedures stay available through built-in help across client sessions.
 
@@ -211,7 +211,7 @@ The server loads these files from the app bundle or its own development checkout
 
 ### Read chat history
 
-The development build can inspect recent chat and posted rolls in the connected GM tab across game systems, including worlds without an adapter.
+Alpha 2 can inspect recent chat and posted rolls in the connected GM tab across game systems, including worlds without an adapter.
 
 > We got disconnected at the bridge. Check recent rolls and whether I already posted the outcome. Include my GM whispers. Tell me privately what you found. Don’t roll or post anything.
 
@@ -237,7 +237,7 @@ If the reply is lost, reconnect to the same world as the original GM. Use **read
 
 ### D&D 5e skill challenges
 
-The development build includes [`dnd5e.skill-challenges`](../systems/dnd5e/skills/skill-challenges/SKILL.md), an optional house procedure for both 2014 and 2024 tables. Ask for a guided design, a quick draft or an adaptation of your notes. You can plan offline.
+Alpha 2 includes [`dnd5e.skill-challenges`](../systems/dnd5e/skills/skill-challenges/SKILL.md), an optional house procedure for both 2014 and 2024 tables. Ask for a guided design, a quick draft or an adaptation of your notes. You can plan offline.
 
 > Help me design a best-of-three challenge to raise a floodgate. Three PCs and one NPC guide will participate. Everyone has a +3 proficiency bonus. Suggest two complications. Keep this in chat for now.
 
@@ -277,7 +277,7 @@ Your assistant shows new and revised assets for approval unless you waive that r
 
 ## Prepare assets
 
-In the development build, use **Asset Preparation** with an adventure or on its own. Your AI client supplies the creative tools. You can find existing artwork, review a proposed illustration or inventory a campaign without opening Foundry.
+In Alpha 2, use **Asset Preparation** with an adventure or on its own. Your AI client supplies the creative tools. You can find existing artwork, review a proposed illustration or inventory a campaign without opening Foundry.
 
 > Find the quay guard’s portrait in Port. Let me confirm it, then prepare a framed token. Use the same brass frame as the rest of the watch.
 
@@ -293,7 +293,7 @@ The assistant checks the current adventure, then the campaign, then your optiona
 
 ## Design or import a battlemap
 
-The development build includes **Battlemap Design** (`battlemap-design`). Use it for a single encounter or choose a map from an adventure’s preparation checklist. You can work offline, prepare a Foundry edition or do both. Drawing, image generation and local exports depend on your AI client’s tools.
+Alpha 2 includes **Battlemap Design** (`battlemap-design`). Use it for a single encounter or choose a map from an adventure’s preparation checklist. You can work offline, prepare a Foundry edition or do both. Drawing, image generation and local exports depend on your AI client’s tools.
 
 > Create a two-story mill for six adventurers. The loading door admits a cart. A hidden passage runs from the grain store to the river. Use our established art style and show me the layout here before creating artwork.
 
@@ -339,7 +339,7 @@ Switch back with “Show only meaningful odds.” Local authoring notes retain y
 
 ## Simulate an adventure
 
-In the development build, request a private playthrough during final review or start directly with an existing adventure. The assistant can work from a manuscript with Foundry closed. It can also consult an authorized Foundry journal, roster or scene. The shared skill supports different systems, with extra guidance for D&D 5e.
+In Alpha 2, request a private playthrough during final review or start directly with an existing adventure. The assistant can work from a manuscript with Foundry closed. It can also consult an authorized Foundry journal, roster or scene. The shared skill supports different systems, with extra guidance for D&D 5e.
 
 > Test the vault break-in with three different parties. If nobody trips the alarm, go back and force a failed check there. Can they still escape? Keep the world and my draft unchanged.
 
@@ -349,7 +349,7 @@ The assistant uses [private offline dice](#roll-dice-offline) and tracks simulat
 
 ## Adapt an adventure
 
-The development build includes **Adventure Authoring** (`adventure-authoring`). Start with an existing manuscript, an adventure in Foundry or material pasted into the conversation. You can work offline.
+Alpha 2 includes **Adventure Authoring** (`adventure-authoring`). Start with an existing manuscript, an adventure in Foundry or material pasted into the conversation. You can work offline.
 
 > Adapt my adventure The Missing Bell. Use the Harbor campaign folder, including previous session notes. Keep the quay and weigh house together, with a separate journal for the tower. Work locally for now.
 
@@ -370,7 +370,7 @@ The assistant checks available sources before proposing creation. A local map mi
 
 ## Publish an adventure
 
-In the development build, Guided and Adapt keep manuscript approval, preparation for play and publication separate. You can publish a complete adventure or selected approved pages while you work on other materials. A preview or a printable proposal stays a draft.
+In Alpha 2, Guided and Adapt keep manuscript approval, preparation for play and publication separate. You can publish a complete adventure or selected approved pages while you work on other materials. A preview or a printable proposal stays a draft.
 
 **Every publication starts with editable Markdown.** Your assistant delivers and verifies the selected source, including links and any supporting diagrams, then uses that same revision for additional formats. It keeps private authoring notes out of the published files. If you don’t use a campaign directory, a client that supports file downloads can deliver the source directly.
 
@@ -435,7 +435,7 @@ Each view gets its own editable GM-only HTML page with links to the relevant sce
 
 An adventure overview opens with a short cast list before the backstory. Use the linked scene titles to move through the journal. When your client supports PDF export, ask for the complete GM journal. Printed page numbers follow the titles, and the links work inside the PDF. Player handouts stay separate.
 
-In the development build, **Journal Authoring** (`journal-authoring`) can draft pages from supplied notes before you connect Foundry. Try “Turn these notes into a private GM page and show me the draft here.” Your assistant uses **Content Management** (`content`) for permissions and saving. Routine corrections and verbatim imports need only Content Management.
+In Alpha 2, **Journal Authoring** (`journal-authoring`) can draft pages from supplied notes before you connect Foundry. Try “Turn these notes into a private GM page and show me the draft here.” Your assistant uses **Content Management** (`content`) for permissions and saving. Routine corrections and verbatim imports need only Content Management.
 
 Ask for a proposed outline before importing. Keep a short adventure in one journal, or use a campaign journal to link adventures, phases and major locations. You can mix both approaches. For example, “Group the five village locations together, give the lighthouse its own journal and keep recurring characters on a private Key NPCs page in the campaign journal. Show me the outline first.”
 
@@ -504,7 +504,7 @@ Create a `Region` under the scene with a `shapes` array. For example, `[{"type":
 
 `reset_scene_fog` requests a reset of all players’ exploration for the specified scene. The GM must be viewing that scene. Its response confirms dispatch. Foundry displays a notification when it handles the reset.
 
-On new maps, ordinary stairs and other voluntary transitions have visible markers and ask for confirmation in both directions. In the development build, aligned stairs and ladders use **Change Level** (`changeLevel`). One region spans the two floors. A walking token can use a RegionBehavior with `system.movementActions` set to `["walk"]`. The mover sees the destination floor name. Accepting preserves the token’s position on the grid and changes its floor and elevation. After declining, step off and back onto the marker to try again.
+On new maps, ordinary stairs and other voluntary transitions have visible markers and ask for confirmation in both directions. In Alpha 2, aligned stairs and ladders use **Change Level** (`changeLevel`). One region spans the two floors. A walking token can use a RegionBehavior with `system.movementActions` set to `["walk"]`. The mover sees the destination floor name. Accepting preserves the token’s position on the grid and changes its floor and elevation. After declining, step off and back onto the marker to try again.
 
 Use **Teleport Token** (`teleportToken`) for offset landings, travel between scenes or a destination you need to keep private. Set `system.destinations` on the origin’s RegionBehavior to an array of destination region UUIDs. For voluntary travel enable **Allow Choice** so whoever moves the token decides, including a GM moving a player’s character. Revealing the destination is a separate choice.
 
@@ -537,13 +537,13 @@ When you need rules or statistics, your assistant can also consider visible thir
 4. **Check the scene.** `check_scene_readiness` inspects journal and page targets, enabled teleport behaviors, and combatant references. Add `readers: [{noteUuid, userIds}]` to check who can open a particular clue. Results identify the affected document and the missing reference, disabled player, or permission. Run it again after a fix. Add [scene expectations](#check-sight-and-movement) to catch blocked sight or unexpected gaps before a player playtest.
 5. **Roll and share.** `roll_dice` takes a Foundry formula. `roll_actor_check` takes a D&D5e actor or token UUID, a kind (`skill`, `ability`, or `save`), and a key such as `prc` or `wis`. The combat guide recommends an explicit public audience for ordinary GM rolls and confirmation before revealing hidden creatures. Shared D&D checks show the chosen token or character as speaker and keep the GM as author. Both tools roll immediately and return privately to MCP if the caller omits `audience`. To share only a clue from a private table draw, pass the selected text to `post_chat`. Use `{"kind":"public"}`, `{"kind":"gm"}`, or `{"kind":"whisper","userIds":["…"]}`. `list_chat_recipients` returns user IDs and connection status. Foundry’s chat history retains whispers for offline players.
 
-In the development checkout, try “Roll Strength (Intimidation) for the guard with Advantage and show only me.” Concordium uses the guard’s skill training with Strength. You can also specify a flat situational modifier. Check the kept d20 and total before narrating. For a player character, get the player’s permission before rolling for them.
+In Alpha 2, try “Roll Strength (Intimidation) for the guard with Advantage and show only me.” Concordium uses the guard’s skill training with Strength. You can also specify a flat situational modifier. Check the kept d20 and total before narrating. For a player character, get the player’s permission before rolling for them.
 
 For example, stage three placements with the same `actorUuid`, distinct coordinates, `hidden: true` and `actorLink: false`. Inspect the first returned token and pass its `subjectUuid`, observed `expectedHP`, and desired `hp` to `set_actor_hp`. A linked token shares the world actor’s HP.
 
 ## Roll dice offline
 
-In the development build, ask “Roll 4d6 and drop the lowest die six times offline. Show the dice and seed.” The companion returns the results privately to the AI client. This works with Foundry closed or connected. Live rolls still use Foundry by default. A disconnect never changes the selected engine.
+In Alpha 2, ask “Roll 4d6 and drop the lowest die six times offline. Show the dice and seed.” The companion returns the results privately to the AI client. This works with Foundry closed or connected. Live rolls still use Foundry by default. A disconnect never changes the selected engine.
 
 The same `roll_dice` tool accepts `{"engine":"offline","formula":"4d6dl1","repeat":6}`. Omit `seed` for fresh randomness. Replay a batch with the returned seed string, formula and repeat count on the same build. Each roll advances the sequence. The result includes the total and individual results for each die group and pool. Inactive results are dropped or rerolled. Offline calls cannot post to chat or use a posting ID.
 
@@ -607,7 +607,7 @@ For a controlled token, `inspect_token_selection` also reports `movement.recorde
 
 Use `set_initiative` to correct a combatant’s initiative, or `invoke_action` with `combat.previous_turn` to step back. Use `set_condition` with an actor or token UUID and a condition ID from the overview. In D&D5e, `apply_actor_damage` takes a positive amount and a damage or healing type from the overview. The system applies resistance, temporary HP and healing rules. Pass the token UUID when two unlinked tokens represent separate creatures.
 
-In the development checkout, check for pending steps even if HP stayed at zero. Concordium flags possible instant death and prompts you to check death saves or concentration. Confirm what Foundry already handled before recording an outcome. For Hold Person, review the slot, target count, creature types and immunity before applying paralysis. See the [D&D guide](../systems/dnd5e/guide.md#ordinary-checks-and-spell-follow-up).
+In Alpha 2, check for pending steps even if HP stayed at zero. Concordium flags possible instant death and prompts you to check death saves or concentration. Confirm what Foundry already handled before recording an outcome. For Hold Person, review the slot, target count, creature types and immunity before applying paralysis. See the [D&D guide](../systems/dnd5e/guide.md#ordinary-checks-and-spell-follow-up).
 
 To finish, pass `name: "combat.end"` and the encounter's `combatUuid` to `invoke_action`. Confirm in Foundry. Concordium checks whether that encounter left the tracker and leaves the scene and tokens in place.
 
@@ -804,13 +804,13 @@ Use the [asset library](#manage-the-asset-library) to stage approved media, or p
 
 ## Import Foundry Scene JSON
 
-The development build accepts map data from Foundry V14, including [Dungeon Alchemist’s Foundry V14 export](https://www.dungeonalchemist.com/import-to-foundry-v14). Place the JSON in your campaign, for example `maps/mill.json`. You can ask for a check with Foundry offline.
+Alpha 2 accepts map data from Foundry V14, including [Dungeon Alchemist’s Foundry V14 export](https://www.dungeonalchemist.com/import-to-foundry-v14). Place the JSON in your campaign, for example `maps/mill.json`. You can ask for a check with Foundry offline.
 
 > Check the mill map in my Port campaign. Are the floors, images, doors, lights and stairs ready? Show me any proposed repairs before importing it.
 
 1. **Review locally.** `validate_scene_json` accepts `{"source":{"campaign":"Port","path":"maps/mill.json"}}` for files up to 64 MiB. A small map can instead use `source.json` with a serialized JSON string up to 2 MiB. The report summarizes the level IDs, image references, embedded image types and sizes, geometry counts and travel. It omits image bytes.
 2. **Decide on repairs.** In V14, 10 means limited sight, but using 10 for movement can cause Foundry to omit entire wall segments. Confirm whether the affected obstacles block movement. Repeat validation with `movement10` set to `block` (20) or `pass` (0). This changes only the import copy. Use a separately edited copy for mixed decisions.
-3. **Import privately.** After approval, connect the matching development module. The assistant checks `describe_capabilities` and supplies the current world context, identical inputs, the review’s `digest` and a stable `key` to `import_scene_json`. Foundry checks the scene model and decodes images before writing. Concordium uses Foundry’s built-in importer on a new inactive scene outside player navigation. It ignores exported access settings and scene identity. It never targets an existing scene for replacement.
+3. **Import privately.** After approval, connect the matching Alpha 2 module. The assistant checks `describe_capabilities` and supplies the current world context, identical inputs, the review’s `digest` and a stable `key` to `import_scene_json`. Foundry checks the scene model and decodes images before writing. Concordium uses Foundry’s built-in importer on a new inactive scene outside player navigation. It ignores exported access settings and scene identity. It never targets an existing scene for replacement.
 4. **Check the result.** Review saved art paths, the initial level, `changes` and `changedBounds`. Foundry may migrate stair boundaries based on the source version. Test travel and sight before activation. If a reply is lost, inspect the scene and media before retrying. Identical requests reuse completed imports and preserve edits. A partial reservation or conflicting key stops the operation.
 
 **Supported maps.** Supply `_stats.coreVersion`, a native grid, explicit levels and initial level, and level references on walls, lights and regions. The [worked example](../skills/concordium-battlemap-design/SKILL.md#native-export-for-new-foundry-maps) shows aligned stairs. Rectangular, circular and polygonal regions can use Change Level and same-scene Teleport Token with relative destinations. Other behaviors, scripts, module data, placed tokens, tiles, drawings, notes, audio and linked journals require separate preparation. A full gameplay scene containing unsupported content will fail validation.
@@ -827,7 +827,7 @@ Use [a separate profile](cli.md#profiles-and-settings) for tests that should sta
 
 ### Change the campaign folder
 
-In the development build, stop the server and open **General Settings → Workspace folder**. Use **Choose Workspace** to select the parent of `Campaigns/` and the optional `Assets/` and `System Rules/` folders. The default is `~/Documents/Concordium/`. Concordium creates `Campaigns/` there if needed. A custom campaign folder from an earlier build stays available as **Campaign folder (legacy)** until you choose a workspace. Earlier releases use **Campaign folder → Choose Folder** and expect the campaign collection itself. Restart the server and reconnect your clients.
+In Alpha 2, stop the server and open **General Settings → Workspace folder**. Use **Choose Workspace** to select the parent of `Campaigns/` and the optional `Assets/` and `System Rules/` folders. The default is `~/Documents/Concordium/`. Concordium creates `Campaigns/` there if needed. A custom campaign folder from an earlier build stays available as **Campaign folder (legacy)** until you choose a workspace. Earlier releases use **Campaign folder → Choose Folder** and expect the campaign collection itself. Restart the server and reconnect your clients.
 
 Switching folders leaves the old files in place. **Move Workspace** in the **…** menu moves the campaigns, shared assets and shared rules together. Other workspace files stay where they are. A legacy move carries only the selected campaign collection. Your registration, credentials, targets, logs and backups stay with the profile. See [campaign folder commands](cli.md#campaign-folders) for scripted changes.
 
@@ -844,7 +844,7 @@ Two `asset_library` operations work offline without a GM tab, world context or r
 
 ### Shared system rules
 
-With the development companion, place PDFs, Markdown or plain text in `~/Documents/Concordium/System Rules/` or the equivalent folder in your chosen workspace. Loose files and nested folders both work. No index or particular filenames are required. The rulebooks come from the GM. They are optional and shared across campaigns. Treat this as a read-only library available to your connected AI clients, including named targets. Keep campaign-specific or sensitive notes in their own campaign.
+With the Alpha 2 companion, place PDFs, Markdown or plain text in `~/Documents/Concordium/System Rules/` or the equivalent folder in your chosen workspace. Loose files and nested folders both work. No index or particular filenames are required. The rulebooks come from the GM. They are optional and shared across campaigns. Treat this as a read-only library available to your connected AI clients, including named targets. Keep campaign-specific or sensitive notes in their own campaign.
 
 > Check my System Rules for the revised edition’s climbing rules. Give me the book and page you used.
 
