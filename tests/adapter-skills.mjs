@@ -229,6 +229,58 @@ test("adventure publication examples always start with Markdown and add only req
   assert.match(journal, /HTML\.\*\*.*Open the delivered copy offline/);
 });
 
+test("adventure guides separate playable editions, source material and recoverable drafts", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guide = id => skills.find(s => s.id === id).text;
+  const adventure = guide("adventure-authoring");
+  assert.match(adventure, /root for `README.md`.*<title>\.md.*<title>\.pdf.*<title>\.html.*verified ZIP.*alone produces no ZIP/);
+  assert.match(adventure, /one-paragraph maximum overview.*bulleted roadmap.*key character folders/);
+  assert.match(adventure, /separate copy.*inventory paths.*intervening edits.*recoverable original/);
+  assert.match(adventure, /retain, archive or delete.*explicit GM approval.*unfinished targets/);
+  assert.match(guide("journal-authoring"), /journals\/.*complete approved reading edition.*page text.*notes\/drafts\/.*Reconcile changes/);
+  assert.match(guide("asset-preparation"), /stable names.*notes\/sources\/.*notes\/drafts\/.*verify hashes.*Foundry references unchanged/);
+  assert.match(guide("battlemap-design"), /maps\/observatory\/dome\/.*notes\/drafts\/.*notes\/publication\/.*installed paths/);
+});
+
+test("title, independent optional credits and separately printable assets survive publication", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const adventure = skills.find(s => s.id === "adventure-authoring").text;
+  const journal = skills.find(s => s.id === "journal-authoring").text;
+  assert.match(adventure, /required adventure title.*independently optional.*author byline.*copyright notice.*Never infer/);
+  assert.match(adventure, /full adventure PDF.*separate print companion.*opts out/);
+  assert.match(journal, /title.*Foundry.*Collapse missing lines.*retain required attributions/);
+  assert.match(journal, /Print Companion\.pdf.*handouts, portraits, scene art and printable maps/);
+  assert.match(journal, /linked print index.*independently printable.*outside the artwork.*GM pages.*calibration ruler.*seams/);
+});
+
+test("publication layouts are overridable and print companions group table materials", async () => {
+  const { skills } = await (await import("../dist/server/environment.js")).loadBundle();
+  const text = skills.find(s => s.id === "journal-authoring").text;
+  const layouts = text.split("**Default credit layouts.**")[1].split("Use descriptive titles")[0];
+  assert.match(layouts, /override any format independently.*quiet footer.*Fall back to the first-page heading/);
+  for (const [format, style] of Object.entries({
+    "PDF guide": "illustrated title page", HTML: "illustrated opening",
+    Markdown: "first-page heading", Foundry: "first-page heading",
+    "Print companion": "abbreviated first-page heading"
+  })) assert.ok(layouts.includes(`**${format}** — ${style}`));
+  const print = text.split("**Print companion.**")[1];
+  assert.match(print, /noncombatants, monsters.*portrait immediately before its sheet.*identical creatures.*distinct variants/);
+  assert.match(print, /Omit token cutouts unless requested.*tracker only when it helps/);
+  assert.match(print, /single-sheet maps together, immediately followed by their tiled sets.*printable margins.*agreed scale.*without repetitive assembly instructions/);
+});
+
+test("preparation suggests optional game references without requiring another connection", async () => {
+  const { skills } = await (await import("../dist/server/environment.js")).loadBundle();
+  for (const id of ["adventure-authoring", "mechanics-design", "character-management", "journal-authoring"]) {
+    const line = skills.find(s => s.id === id).text.split("\n").find(line => line.includes("another MCP server"));
+    assert.match(line, /consider .*Foundry.*compendiums/i);
+    assert.match(line, /no fixed order|No particular source|No exhaustive search|No additional connection/);
+    assert.match(line, /private|generic/i);
+  }
+});
+
 test("Foundry adventure publication reconciles playable documents and files before completion", async () => {
   const { loadBundle } = await import("../dist/server/environment.js");
   const { skills } = await loadBundle();

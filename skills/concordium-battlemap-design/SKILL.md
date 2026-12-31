@@ -46,6 +46,8 @@ Show the player image and a private alignment proof side by side when possible. 
 
 ## Prepare the playable map
 
+Name new adventure folders by location and, when helpful, floor, such as `maps/observatory/dome/`. Avoid generic names like `maps/levels/`. Keep playable layers and their relative references intact. Put temporary proofs in `notes/drafts/`, rebuild inputs in `notes/sources/`, test reports in `notes/reviews/` and private world IDs in `notes/publication/`. Keep files needed by an editable map together. Check local dependencies separately from installed paths.
+
 Keep the approved player image, editable plan or untouched import, GM key, private placements, reveal assets and optional export together under the existing map folder. Use separate player and GM outputs. Track stable IDs, relative paths, versions, source dependencies and audience in the asset inventory. Record setup details and outstanding choices in the authoring notes. Respect standalone work without a campaign directory.
 
 - **Standalone.** Supply the chosen clean digital or printable map at the agreed scale, a GM key and any required reveal pieces or instructions. Include scale and alignment references for print, verify print size when possible and explain manual doors, lights, transitions and traps. Check playable routes and the saved files locally. No Foundry checks are required.

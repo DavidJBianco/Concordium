@@ -389,6 +389,18 @@ Publication keeps new content private. Specify any starting token placements, pl
 
 Your client needs suitable file and rendering tools for local exports. Foundry is only needed for the world edition or material available exclusively there. If the world is offline, your assistant can finish the local editions from approved local files and record the remaining Foundry work as pending. On resumption it checks the source revision before continuing. Publishing HTML saves a local edition. Hosting it online or revealing materials to players requires separate instructions.
 
+### Find your files
+
+Every edition carries the adventure title. You can supply a byline, a copyright notice, both or neither. Required credits for other people’s material are separate. By default the PDF guide gets an illustrated title page and HTML gets an illustrated opening when approved art is available. Markdown and Foundry use a first-page heading. The print companion uses a compact heading on its index. You can change any format independently, including moving optional credits to a quiet footer.
+
+When there are printable materials, a full adventure PDF also comes with a separate print companion by default. Its index groups handouts, illustrations, characters, maps and table references. Each available portrait precedes its character or monster sheet. Identical creatures share a stat block. Single-sheet maps precede the larger tiled sets. Check the printed scale before using miniatures. Trackers appear when useful and token cutouts are opt-in. Keep the full packet private if it contains GM pages. Ask for just the guide to skip the companion.
+
+Open `README.md` in the adventure folder for a short overview and links to the editions, main characters, maps, handouts and preparation notes. The complete Markdown edition sits at the top level with any requested PDF and HTML editions. A separately published Foundry package belongs here too. Publishing into a world does not create a downloadable package.
+
+Edit individual pages and diagrams in `journals/`. Look for playable materials in `characters/`, `art/`, `handouts/`, `maps/`, `audio/` and `foundry/` as applicable. Maps use location and floor names. Keep the directory together so relative links work.
+
+Private `notes/` holds authoring decisions, the asset inventory, original materials, reviews, publication records and drafts. After publication you can keep drafts, archive them or approve deletion of specific unneeded files. When reorganizing an existing adventure, the assistant checks references in a staged copy and preserves the original. This leaves your installed world alone.
+
 ## Adventure diagrams
 
 In **Guided**, sketch the routes as you develop the adventure. In **Adapt**, choose diagrams as part of the journal outline. You can also request a diagram for existing scenes on its own. Choose either view, both or neither.
@@ -492,6 +504,8 @@ Call `use_roll_table` with the table UUID and operation `normalize` to rebuild a
 ## Use assets and compendium content
 
 For individual transfers and backups, start with [Manage the asset library](#manage-the-asset-library). The following low-level tools still work with Foundry directly.
+
+When you need rules or statistics, your assistant can also consider visible third-party compendiums or a rules lookup offered by another MCP server connected to your AI client. Neither is required. You can name a preferred source or edition. A lookup does not authorize an import, art selection or redistribution.
 
 - `browse_assets` lists a Foundry `public` or `data` directory with pagination. Use its returned paths directly in document fields.
 - `create_asset_folder` with an empty directory creates `campaign-assets-<world-id>` under the data source. Create child directories with paths relative to that root. `upload_asset` accepts base64 image, audio, or video data up to 16 MiB. It returns the stored path with a unique filename. Larger existing files can still be selected through browsing.

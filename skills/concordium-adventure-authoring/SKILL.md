@@ -40,6 +40,15 @@ Use relevant authorized campaign context by default. For a standalone adventure 
 - Give priority to GM instructions and corrections, then events established in play, then established lore and character histories. Separate facts from beliefs, rumors and plans. Unplayed adventures have equal standing. Cite conflicting passages and explain dependencies on both sides. Leave the choice to the GM.
 - Keep private notes at `adventures/<adventure>/notes/authoring.md` by default. For Foundry-only work offer a GM-only notes journal. Track sources, permissions, approval checkpoints, progress, open findings and dependencies, decisions and rationale, deliberate departures, campaign implications and the preparation checklist. Update at decisions and section boundaries. Mark superseded decisions. On resuming compare the notes with current sources and drafts, honor valid approvals and resume pending work. Keep creative permissions scoped to this adventure unless explicitly extended.
 
+## Local adventure layout
+
+Use the GM’s existing conventions. For a new adventure create folders only as needed. On an authorized reorganization, inventory the original tree first.
+
+- Keep the root for `README.md` and complete editions named for the adventure. Publish `<title>.md` alongside requested `<title>.pdf` and `<title>.html`. If a Foundry adventure package is separately published, download or copy the verified ZIP to the root too. A live Foundry publication alone produces no ZIP. Give partial editions a distinct scope and preserve the full edition.
+- Write a GM-facing README with a one-paragraph maximum overview, then a short bulleted roadmap of relative links. Lead with the editions present. Link major resources, including individual key character folders, named maps, handouts and the preparation checklist. Keep the file inventory in the notes. Refresh links after changes. Keep the README private.
+- Keep editable pages and diagrams in `journals/`, player props in `handouts/`, each character’s materials in `characters/<name>/`, illustrations in `art/`, playable maps in `maps/<location>/`, supplied sound in `audio/` and reusable Foundry data in `foundry/`.
+- Under `notes/` keep decisions and inventory, reusable masters and prompts in `sources/`, reviews and playtests in `reviews/`, private installation records in `publication/` and temporary previews, rejected alternatives, superseded drafts and intermediate renders in `drafts/`. Keep drafts through authoring. Never infer approval or disposability from a filename.
+
 ## Optional campaign connections
 
 Proactively point out meaningful overlaps with PC goals, relationships or unfinished campaign threads. At the next private review, name the relevant sources, explain the opportunity briefly and ask whether to explore it. For example, “The opening involves a missing merchant. Aldric’s background mentions an estranged brother in that trade. Would you like to explore a personal connection?”
@@ -64,6 +73,8 @@ Capture a brief GM description of what happens and why it matters using the GM�
 Check where the scene takes place. Reuse existing locations and use `journal-authoring` when creating or expanding one. Separate lasting features from temporary conditions. A scene can span several places and a place can host several scenes. Include player narration only where supplied or requested, at the moment it applies.
 
 ## Mechanical advice
+
+When game information would help, consider relevant Foundry documents and visible compendiums, local references or a rules tool exposed by the client through another MCP server. These are options in no fixed order. Respect the GM’s system, edition, approved sources and access choices. Query by rule or creature name without sending private campaign material to outside services.
 
 In Guided proactively suggest applicable checks, difficulties and encounter assessments. Load `mechanics-design` when evaluating mechanics, including at final review across connected scenes. In Adapt preserve existing mechanics and flag concerns separately. Skip this for prose work alone. Keep proposed rules out of settled text until the GM chooses them. Creative permissions and scene approvals are independent.
 
@@ -117,6 +128,10 @@ For each entry track the scenes and purpose, priority, audience and reveal trigg
 
 ## Preview, reconcile and publish
 
+Record the required adventure title and two independently optional fields in the private publication notes, the author byline and the copyright notice. Reuse the GM’s exact approved wording across Markdown, PDF, HTML, the print companion and Foundry. Omit absent fields entirely, including from file metadata. Never infer a name, rights holder, year or notice from a profile, login or file. Preserve required third-party credits separately. Recheck on revision.
+
+Use the `journal-authoring` layout defaults without an extra approval step. Let the GM override each format independently and record those choices for later editions. Changing presentation does not change authorship or authorize new artwork.
+
 | GM request | Deliver in order |
 | --- | --- |
 | Keep drafting | No publication |
@@ -135,9 +150,15 @@ For editions using assets or third-party material, use `asset-preparation` to re
 When revisiting a preview or publication, compare editable sources section by section. Neither location nor timestamp wins. Show differences and let the GM keep either version or select changes from both. Defer disputed or unchecked passages. Recheck both copies before applying choices. If either changed, renew review of affected sections.
 
 - **Publish Markdown first**, even for a single requested format. Follow `journal-authoring` to deliver and verify the approved Markdown source for the selected scope. If it cannot be published or verified, explain the blocker and pause dependent outputs. Use that exact revision for all additional targets already authorized. Recheck the revision before each output and on resume. If it changed, reconcile before continuing and flag earlier outputs that need refreshing.
-- **PDF or HTML.** Use `journal-authoring` to render and verify each requested edition from the published Markdown. Local editions require no Foundry connection unless the selected source or a required asset exists only there. An intermediate file is not an additional publication.
+- **PDF or HTML.** Use `journal-authoring` to render and verify each requested edition from the published Markdown. For a full adventure PDF, include a separate print companion beside it when printable supporting materials exist, unless the GM opts out. Link both in the README. Local editions require no Foundry connection unless the selected source or a required asset exists only there. An intermediate file is not an additional publication.
 - **Foundry.** For an adventure use the full procedure below. For an explicit journals-only export or private journal preview, perform only the journal checks and resolve included assets and links. For approved previews or publication use `content` and `review`. Confirm the destination with `describe_capabilities`. Check parent and page access before putting private material there. Verify saved editable source, links and privacy. Report uncertain writes as unknown and inspect before retrying.
 - **Mixed requests.** Complete independent targets even if one is unavailable. For “Foundry Journals and PDF” with Foundry offline and approved local material, deliver Markdown then PDF and leave just the journal publication pending. For a full adventure keep the outstanding world setup pending too. Record each target’s source revision, scope, destination path or UUID, verification and outstanding work. Resume only unfinished or changed targets. Keep prior editions until replacement is authorized. Leave unrelated preparation for the GM’s chosen time.
+
+### Finish local publication
+
+After final publication or an authorized cleanup, distinguish current files, dependencies, history and disposable drafts. Reconcile differences first. Preserve GM files, original sources, approvals, credits, version history and private notes. Stage moves in a separate copy, update relative links and inventory paths, and verify editable sources, diagrams, file hashes and local navigation before switching. Recheck for intervening edits. Keep a recoverable original. Never change live Foundry paths or the world during local cleanup.
+
+Offer to retain, archive or delete unneeded drafts with a summary of scope and size. Delete only with explicit GM approval. Skip unresolved dependencies and retain any working material required for unfinished targets. Reopen editions and verify links after cleanup. On repeat publication update the same layout without accumulating extra exports.
 
 ### Publish a Foundry adventure
 

@@ -43,6 +43,8 @@ Show each new or revised result and ask for approval or changes unless review wa
 
 Respect existing names and layout. Prefer descriptive lowercase hyphenated filenames, stable approved names and a `source/` folder for originals. Keep editable masters. For Foundry use suitable WebP derivatives for art, transparent tokens and map backgrounds, retaining map data alongside them. Prefer lossless PNG for fine text and PDF for print. Preserve compatible supplied audio. Only prepare derivatives the GM needs.
 
+For adventures keep approved deliverables under stable names in `art/`, `characters/<name>/`, `handouts/`, `maps/<location>/` or `audio/`. Keep reusable masters and prompts in `notes/sources/`, comparisons and previews in `notes/drafts/`. Preserve dependent file sets together. Store versions in the inventory. After an authorized move verify hashes and repair local paths, including history and derivatives. Retain installed Foundry references unchanged.
+
 Maintain a private `notes/assets.json` in each relevant scope. Use stable IDs within a scope and campaign-relative file paths. Qualify cross-scope dependencies with `campaign:` or `adventures/<name>:` and pin source versions. Reference campaign records instead of copying them into every adventure. Example adventure inventory:
 
 ```json
@@ -68,7 +70,7 @@ Maintain a private `notes/assets.json` in each relevant scope. Use stable IDs wi
 ```
 
 - Track actual source paths, version-specific approval or waiver, audience, dependencies and uses including verified Foundry references. Use a source digest where available. Record how and when each version was approved or superseded. Keep proposed uses distinct from installed ones. Check for duplicates and unresolved references when inventorying. Link checklist entries by ID. A found file starts as a candidate.
-- Before replacing an approved version, show the impact on derivatives, documents and placements. Keep the current version in use while reviewing its successor. Archive the previous approved file and its record in history before replacement. Mark affected uses for review. Update only authorized dependents and verify them individually. Keep requested alternatives. Retire rejected working drafts after approval, preserving originals and GM files.
+- Before replacing an approved version, show the impact on derivatives, documents and placements. Keep the current version in use while reviewing its successor. Archive the previous approved file and its record in history before replacement. Mark affected uses for review. Update only authorized dependents and verify them individually. Keep requested alternatives. Retain rejected drafts through authoring. Offer cleanup after final publication and require explicit approval for deletion.
 - Record decisions and open items in the appropriate notes at each handoff. Use `read_campaign_text` and `write_campaign_text` for UTF-8 notes, inventory and credits. Create without expectedText. For edits supply the exact prior `expectedText`. Preserve unrelated records and manual edits. On conflict reread and reconcile. Reopen, parse JSON and verify links and saved results. Never send binary files through text tools.
 
 ## Provenance and credits
