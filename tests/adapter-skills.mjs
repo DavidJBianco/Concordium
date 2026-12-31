@@ -143,6 +143,28 @@ test("asset preparation separates selection, version approval and distribution",
   assert.ok(token.sources.every(source => source.id.startsWith("campaign:") && source.version > 0));
 });
 
+test("scene preparation confirms voluntary travel, protects secret routes and keeps traps automatic", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { text } = (await loadBundle()).skills.find(s => s.id === "scene-preparation");
+  const markers = text.split("## Mark level transitions")[1].split("\n## ")[0];
+  assert.match(markers, /Ordinary stairs.*Visible.*Yes, in each direction/);
+  assert.match(markers, /Secret passage before discovery.*Hidden.*No prompt.*disabled/);
+  assert.match(markers, /Revealed walkable passage.*Walk normally, no teleport prompt/);
+  assert.match(markers, /Discovered secret transition.*Visible once public.*Yes/);
+  assert.match(markers, /Default to a walkable secret passage.*closed secret doors.*separate maps, different levels or otherwise disconnected areas/);
+  assert.match(markers, /private discovery.*closed and secret.*shortcut disabled.*whisper/);
+  assert.match(markers, /non-global Note.*dedicated player-safe JournalEntry.*default None.*Limited only.*Never use an unlinked pin/);
+  assert.match(markers, /reveal tile.*centered anchor.*top-left offset/);
+  assert.match(markers, /automatic trap.*dragging across.*neither client gets a prompt/);
+  assert.match(markers, /Teleport trap.*forced movement.*Hidden.*No, apply automatically/);
+  assert.match(markers, /arrival-only landings unmarked/);
+  assert.match(markers, /visibility: 2.*highlightMode: "coverage".*gridless/);
+  assert.match(markers, /Preserve geometry, destinations, automatic travel or confirmation settings/);
+  assert.match(markers, /system\.choice: true.*user moving the token.*system\.revealed/);
+  assert.match(markers, /cloned scene.*original scene.*relative references/);
+  assert.match(markers, /player client.*both approaches.*normal token view/);
+});
+
 test("Foundry adventures organize journals and prepare social NPCs as well as combatants", async () => {
   const { loadBundle } = await import("../dist/server/environment.js");
   const { skills } = await loadBundle();

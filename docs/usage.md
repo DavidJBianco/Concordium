@@ -456,6 +456,12 @@ Create a `Region` under the scene with a `shapes` array. For example, `[{"type":
 
 `reset_scene_fog` requests a reset of all players’ exploration for the specified scene. The GM must be viewing that scene. Its response confirms dispatch. Foundry displays a notification when it handles the reset.
 
+On new maps, ordinary stairs and other voluntary transitions have visible markers and ask for confirmation in both directions. With **Allow Choice**, whoever moves the token decides whether to travel, including a GM moving a player’s character. After declining, step off and back onto the marker to try again. Revealing the destination is a separate choice.
+
+Secret passages default to walkable corridors with concealed doors. Use confirmed teleport transitions for separate maps, levels or disconnected areas. Teleport traps and other forced movement trigger automatically without a marker or prompt. Arrival-only squares stay unmarked. For existing maps, specify which transitions to change.
+
+If one character spots a panel, you can whisper the clue to that player and mark the entrance privately. A [map note](https://foundryvtt.com/article/map-notes/) linked to a dedicated journal entry with Limited access for that player shows them the pin and label. They may need to select **Journal Notes** or turn on **Toggle Notes Display**. Keep the [secret door](https://foundryvtt.com/article/walls/) closed until someone opens it. Opening it affects the shared map, even if only one player knows where it is.
+
 ## Prepare and draw a weighted roll table
 
 Create a `RollTable` and add `TableResult` children using its UUID. A text result takes a name, a description and a positive integer weight. A document result uses `type` set to `document` and a `documentUuid`. When you omit a result’s `range`, the bridge appends a range of the requested weight after the last occupied number.
