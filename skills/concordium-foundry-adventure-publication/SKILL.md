@@ -47,11 +47,14 @@ Create or update `notes/publication/foundry.json` using `write_campaign_text` an
 
 ## Readiness and approval
 
+For editable maps, point `documents.scenes` directly at the approved scene files under `maps/` instead of maintaining a second inline copy. Resolve discrepancies with `battlemap-design` before packaging. Check that a clean rebuild reproduces the approved routes and that the new pack uses the current map sources. Keep world-specific imports in private records under `notes/publication/`. Do not create a second root-level `foundry/` directory.
+
 Call `publish_foundry_adventure` with `campaign`, the single `adventure` folder name and `operation: "review"`. No world connection is required. Review is read-only. Inspect the approved source files and the tool result together. Offline checks cannot establish completeness, licensing, every custom reference or system-specific validity.
 
 - Block on missing essentials, invalid documents, broken links or disputed required material. Continue independent preparation and group findings. Never remove requirements to get a passing build.
 - Present the title, edition, inventory, exclusions, dependencies, rights, changes, unresolved issues, installation instructions and test plan. Explain why each warning matters. Allow the GM to accept warnings or resolve them. Native play testing is optional. Distinguish untested from failed.
 - Start at 1.0.0. Recommend a patch for corrections, minor for additions, major for incompatible changes. Repeat review with `version` for a GM override. Preserve identity across updates. Obtain approval of the exact inventory, version and warnings before building. Respect explicit standing instructions.
+- Only for an explicitly requested same-version personal rebuild, set `rebuildCurrent: true` and the exact current `version` on review and build. The manifest, Adventure and media must match the previous edition. Record the new ZIP hash and test results separately. Changed content requires a new version.
 - Call the same tool with `operation: "build"`, identical selection and version, returned `reviewDigest`, `approved: true` and `acceptWarnings: true` only for accepted warnings. Changed inputs require a fresh review. Inspect uncertain results before retrying. Keep the last good edition until validation succeeds.
 
 ## Deliver and optionally test

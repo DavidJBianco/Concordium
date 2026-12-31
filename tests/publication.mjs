@@ -121,6 +121,41 @@ test("only approved sources enter the ZIP, stable IDs, safe republish and histor
   assert.equal(await get(out + "manual.txt"), "preserve");
 });
 
+test("a personal rebuild can move the map source without changing the published stairs", async (t) => {
+  const { plan, review, build, get, put } = await setup(t);
+  const levels = ["{{id:base}}", "{{id:loft}}"];
+  const scene = {
+    name: "Mill", width: 800, height: 800, initialLevel: levels[0],
+    levels: levels.map((_id, i) => ({ _id, name: i ? "Loft" : "Ground" })),
+    regions: [{ name: "Stair", levels, behaviors: [{ type: "changeLevel", system: { movementActions: ["walk"] } }] }],
+  };
+  const same = { version: "1.0.0", rebuildCurrent: true };
+  await assert.rejects(review(same), /current personal version/);
+  await plan({ documents: { scenes: [scene] } });
+  await build(await review());
+  const source = "maps/mill/scene.json";
+  await put(source, JSON.stringify(scene));
+  await plan({ documents: { scenes: [source] } });
+  const index = (await get("README.md")).replace("[Foundry adventure module]", "[Personal module v1.0.0]");
+  await put("README.md", index);
+  await assert.rejects(review({ version: same.version }), /newer/);
+  await assert.rejects(review({ rebuildCurrent: true }), /explicitly/);
+  const r = await review(same);
+  assert(r.changed.includes(source));
+  await build(r, same);
+  assert.equal(await get("README.md"), index);
+  const doc = JSON.parse(await get("dist/foundry/documents/adventure.json"));
+  assert.equal(doc.scenes[0].regions[0].behaviors[0].type, "changeLevel");
+  assert.match(await get("notes/publication/CHANGELOG.md"), /1.0.0 · Rebuild/);
+  assert.equal(JSON.parse(await get("notes/publication/foundry-history.json")).length, 2);
+  await put("art/quay.png", "different map");
+  await assert.rejects(review(same), /content changed/);
+  await put("art/quay.png", pixel);
+  await put(source, JSON.stringify({ ...scene, regions: [] }));
+  await assert.rejects(review(same), /content changed/);
+  assert.equal((await review()).suggested, "2.0.0");
+});
+
 test("warn and require acceptance for free and premium references, exclude core and system", async (t) => {
   const { review, build, put, get, plan } = await setup(t);
   await plan({ requires: ["private-module"] });

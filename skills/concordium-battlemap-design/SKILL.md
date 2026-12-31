@@ -108,6 +108,12 @@ Use legacy 0 for no restriction and 1 for normal blocking. Here sense controls b
 
 ### 3. Playable map review
 
+**Correct the editable source first.** For each map identify the authoritative plan and any inputs it reads. Link them from the adventure README. For a new Foundry map prefer an editable scene file under `maps/<location>/` with relative asset paths. Preserve original imports and installation records separately. Keep generated editions under `dist/foundry/`. Never depend on a temporary builder, an installed scene or a generated export as the only record of a correction.
+
+When testing reveals a problem, reconcile the plan, the approved decision and the live map. Carry the agreed fix into the plan and any generation rule that would undo it. Record the actual connection type, floors, bounds, trigger shapes, visibility, confirmation and destination IDs. For example, when replacing paired stair teleports with a shared `changeLevel` region, retire only the obsolete triggers and their exclusive landings. Preserve cross-scene `teleportToken` routes and traps. Keep live IDs separate from portable IDs and preserve unrelated edits.
+
+Rebuild from the saved inputs without using the previous output. Compare the rebuilt geometry, placements and behavior with the decision. Retest affected routes in both directions, including canceling a prompt. For an authorized live repair follow `scene-preparation`, verify after reload and record the result. Update the GM key, references and handoff notes. Track any outstanding installation or republication separately. A successful test in a disposable world alone does not finish a source repair.
+
 Check the chosen edition against the approved plan. Walk from each entry to key areas. Try closed, open and concealed routes, light and sight through glass, cover, starts, transitions and trap behavior. For Foundry compare saved level, wall, light and token settings, check representative GM and player views when available and distinguish prediction from observed behavior. Never activate a live scene to test it without authorization.
 
 Present the final player view and GM key, checked routes, limitations and unresolved items. Ask the GM to accept or revise this playable version. Approval alone does not authorize installation, publication or player reveal. Honor any separately authorized destinations.

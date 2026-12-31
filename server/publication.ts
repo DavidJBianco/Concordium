@@ -16,6 +16,7 @@ export const publicationRequest = z.strictObject({
   adventure: z.string().describe("Folder name under adventures/"),
   operation: z.enum(["review", "build"]),
   version: version.optional(),
+  rebuildCurrent: z.boolean().optional().describe("Rebuild the explicitly selected current personal version with identical published content."),
   reviewDigest: z.string().optional(),
   approved: z.boolean().optional(),
   acceptWarnings: z.boolean().optional(),
@@ -92,7 +93,15 @@ async function review(root: string, input: Request) {
         ? [major, minor + 1, 0].join(".")
         : [major, minor, patch + 1].join(".");
   const release = version.parse(input.version ?? suggested);
-  if (last && release.localeCompare(last.version, "en", { numeric: true }) <= 0)
+  if (input.rebuildCurrent) {
+    if (!last || input.version !== last.version)
+      throw Error("A rebuild must explicitly select the current personal version.");
+    const sameMedia = assets.size === Object.keys(last.files).filter(k => k.startsWith("assets/")).length
+      && [...assets.keys()].every(k => sources[k] === last.files["assets/" + k]);
+    if (!sameMedia || sha(serialize(prepared.adventure)) !== last.files["documents/adventure.json"]
+      || sha(serialize(moduleManifest(prepared, release))) !== last.files["module.json"])
+      throw Error("Published content changed. Review a newer version instead.");
+  } else if (last && release.localeCompare(last.version, "en", { numeric: true }) <= 0)
     throw Error("Choose a version newer than " + last.version);
   if (removed.length) warnings.push("Removed or renamed IDs can leave earlier documents in an existing world.");
   const zip = id + ".zip";
@@ -103,6 +112,7 @@ async function review(root: string, input: Request) {
     version: release,
     suggested,
     previous: last?.version,
+    rebuildCurrent: !!input.rebuildCurrent,
     path: "adventures/" + input.adventure + "/" + directory + "/" + zip,
     inventory,
     assets: [...assets.keys()],
@@ -179,6 +189,32 @@ async function archive(stage: string, out: string, current: Review) {
   return files;
 }
 
+function moduleManifest(prepared: Awaited<ReturnType<typeof prepareAdventure>>, release: string) {
+  const { plan, id, dependencies, adventure } = prepared;
+  return {
+    id,
+    title: plan.title,
+    version: release,
+    description: adventure.description,
+    authors: plan.author ? [{ name: plan.author }] : [],
+    compatibility: { minimum: "14", maximum: "14" },
+    relationships: {
+      systems: [{ id: plan.system, type: "system" }],
+      requires: dependencies.map((id) => ({ id, type: "module" })),
+    },
+    packs: [
+      {
+        name: "adventure",
+        label: plan.title,
+        path: pack,
+        type: "Adventure",
+        system: plan.system,
+        ownership: { PLAYER: "NONE", TRUSTED: "NONE", ASSISTANT: "NONE", GAMEMASTER: "OWNER" },
+      },
+    ],
+  };
+}
+
 async function assemble(stage: string, current: Review) {
   const {
     summary: s,
@@ -193,28 +229,7 @@ async function assemble(stage: string, current: Review) {
     await copyFile(file, dest);
     if ((await digest(dest)) !== current.prepared.sources[name]) throw Error("Changed asset " + name);
   }
-  const manifest = {
-    id: s.id,
-    title: s.title,
-    version: s.version,
-    description: adventure.description,
-    authors: plan.author ? [{ name: plan.author }] : [],
-    compatibility: { minimum: "14", maximum: "14" },
-    relationships: {
-      systems: [{ id: s.system, type: "system" }],
-      requires: s.dependencies.map((id) => ({ id, type: "module" })),
-    },
-    packs: [
-      {
-        name: "adventure",
-        label: s.title,
-        path: pack,
-        type: "Adventure",
-        system: s.system,
-        ownership: { PLAYER: "NONE", TRUSTED: "NONE", ASSISTANT: "NONE", GAMEMASTER: "OWNER" },
-      },
-    ],
-  };
+  const manifest = moduleManifest(current.prepared, s.version);
   await writeFile(path.join(out, "module.json"), serialize(manifest));
   await writeFile(path.join(docs, "adventure.json"), serialize(adventure));
   await writeFile(
@@ -255,13 +270,15 @@ async function publish(root: string, input: Request, current: Review) {
       sources: prepared.sources,
       documentIds: prepared.refs,
     };
-    const link = "[Foundry adventure module](dist/foundry/" + current.zip + ")";
+    const destination = "](dist/foundry/" + current.zip + ")";
+    const link = "[Foundry adventure module" + destination;
     const description =
       s.changes || (!entries.length ? "Initial personal edition." : "Rebuilt from the reviewed sources.");
     const nextLog =
       (log || "# Publication changelog\n").trimEnd() +
       "\n\n## " +
       s.version +
+      (s.rebuildCurrent ? " · Rebuild" : "") +
       " · " +
       date.slice(0, 10) +
       "\n\n" +
@@ -283,7 +300,7 @@ async function publish(root: string, input: Request, current: Review) {
       [historyName]: serialize([...entries, record]),
       [changeName]: nextLog,
     };
-    if (!readme.includes(link))
+    if (!readme.includes(destination))
       filesToUpdate["README.md"] = (readme || "# " + s.title + "\n").trimEnd() + "\n\n- " + link + "\n";
     const replacements = [{ dest: output, newFile: path.join(stage, "edition"), present }];
     for (const [name, content] of Object.entries(filesToUpdate)) {

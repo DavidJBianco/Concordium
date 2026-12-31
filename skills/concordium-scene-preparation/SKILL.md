@@ -32,6 +32,8 @@ Use `battlemap-design` when creating a tactical map or preparing an unreviewed i
 
 ## Mark level transitions
 
+For a permanent map correction follow the playable map review in `battlemap-design`. Save the change in the editable plan, rebuild and compare the selected scene and levels. Inspect inbound routes before retiring triggers or landings. Create the replacement behavior separately when its type changes. Preserve unrelated routes and placements. Verify the saved scene after reload. For a deliberately world-only change, record that exception.
+
 Set these defaults for new transitions unless the GM specifies otherwise. Decide by how travel works in the adventure, even when several routes use the same Foundry behavior.
 
 | Transition | Player marker | Confirmation by the mover |

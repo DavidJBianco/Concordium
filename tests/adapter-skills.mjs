@@ -161,6 +161,9 @@ test("battlemap design separates creation, import, edition checks and GM reviews
   assert.match(text, /Foundry.*inactive.*pending/);
   assert.match(text, /Approval alone does not authorize installation, publication or player reveal/);
   assert.match(text, /original key and identical inputs.*placements.*show differences/);
+  assert.match(text, /Correct the editable source first[\s\S]*shared .*changeLevel.*exclusive landings.*cross-scene/);
+  assert.match(text, /Rebuild from the saved inputs without using the previous output.*verify after reload/);
+  assert.match(skills.find(s => s.id === "foundry-adventure-publication").text, /documents.scenes.*directly.*maps\/.*clean rebuild/);
   for (const id of ["combat", "journal-diagrams", "mechanics-design"]) {
     assert.ok(!skills.find(s => s.id === id).text.includes("`battlemap-design`"));
   }
@@ -171,6 +174,7 @@ test("scene preparation confirms voluntary travel, protects secret routes and ke
   const { text } = (await loadBundle()).skills.find(s => s.id === "scene-preparation");
   assert.match(text, /validate_scene_json[\s\S]*move: 10[\s\S]*movement10[\s\S]*import_scene_json.*digest.*stable key/);
   const markers = text.split("## Mark level transitions")[1].split("\n## ")[0];
+  assert.match(markers, /battlemap-design.*editable plan.*inbound routes.*after reload/);
   assert.match(markers, /Ordinary stairs.*Visible.*Yes, in each direction/);
   assert.match(markers, /Secret passage before discovery.*Hidden.*No prompt.*disabled/);
   assert.match(markers, /Revealed walkable passage.*Walk normally, no teleport prompt/);

@@ -402,6 +402,8 @@ Ask “Package this adventure as a Foundry module for my next table. Show me wha
 
 **Use a fresh world for each table.** Importing an update into an existing world can overwrite documents with matching IDs. Back up the world and review collisions first. For hosted games, installation may require server administrator assistance.
 
+Keep editable scene plans with their maps. The publication selection can reference these files directly. After reorganizing sources you can explicitly request a rebuild of the same personal version if the manifest, Adventure and media are unchanged. Each build gets its own history entry. Use a new version for changes to published content.
+
 An offline check cannot confirm what a player sees or how the installed system calculates a roll. Ask separately for an installation test in a disposable world. Record the ZIP hash, versions and checks performed. The Companion does not administer servers or publish files online. Personal packages can contain private material or references that others cannot use.
 
 ### Find your files
