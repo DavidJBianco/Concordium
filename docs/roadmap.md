@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — [qualify Alpha 2](releases.md#run-the-workflows) from `dev`.** Review feedback before choosing a beta date. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
+**Next up — review [Alpha 2](#release-preparation) feedback.** Keep working on `dev` until the GM is ready for beta. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
 
 ## Adventure authoring and journal preparation
 
@@ -41,7 +41,7 @@ The Guided trial added opening cast lists, named scene links and complete GM jou
 - [ ] **Revise and republish an adventure.** Compare the editable manuscript and map sources, last publication and current Foundry documents. Show the GM what changed, resolve conflicting edits together and identify affected editions and assets. Test a second publication with local and live edits, preserving unrelated changes and each table’s play state.
 - [x] **Extend `roll_dice` with [offline evaluation](usage.md#roll-dice-offline).** Foundry remains the default. Both transports passed offline, replay, routing and rejection checks. Eight deterministic examples matched Foundry 14.371 in a disposable D&D world. GM and player histories stayed unchanged. The companion supports a common formula subset and rejects unsupported syntax.
 - [x] **Select a [Concordium workspace](usage.md#change-the-campaign-folder).** Derive `Campaigns/` and optional `System Rules/` from one setting. Verified moves of both folders, preservation of unrelated files and legacy custom campaign boundaries with temporary profiles.
-- [x] **Support [shared rules and document access](usage.md#shared-system-rules).** The client can use its own reader or the companion’s local PDFKit fallback. Both transports exercised loose and nested references, missing rules, PDF search, selected pages, textless page warnings and named target restrictions. OCR is outside the reader. Check the helper again in the next packaged installation.
+- [x] **Support [shared rules and document access](usage.md#shared-system-rules).** The client can use its own reader or the companion’s local PDFKit fallback. Both transports exercised loose and nested references, missing rules, PDF search, selected pages, textless page warnings and named target restrictions. Confirmed PDF search and page reads through both transports with the packaged Alpha 2 helper. OCR is outside the reader.
 - [x] **Implement [Simulated Playthrough](usage.md#simulate-an-adventure) and the D&D 5e specialty.** Both transports exposed the guides. A focused offline check covered a three-step sequence with all eight forced combinations, automatic success and replayed dice. A disposable Foundry journal check verified private access, editable Markdown and unchanged game state.
 - [ ] **Trial the [playthrough procedure](../agents/skill-decisions.md#playthrough-procedure) with fresh clients.** An offline Guided trial covered three complete runs, a focused retest with separate player contexts, handout interpretation and dice replay. Verify acceptance and refusal of the final review offer and automatic reader selection across clients. Compare offline and Foundry-assisted outcomes before extending the specialty to CoC7 and Carl.
 
@@ -63,9 +63,11 @@ The [security policy](../SECURITY.md) covers GitHub-only reporting, response tar
 
 ## Release preparation
 
-[Concordium 0.8.0-alpha.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1) is the first public prerelease. The [publication workflow](https://github.com/DavidJBianco/Concordium/actions/runs/52031332165) passed. All four anonymous downloads matched the approved files. The stable update path and upgrades from a public release remain untested. See the [release procedure](releases.md#verification) and the deferred desktop checks below.
+[Concordium 0.8.0-alpha.2](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.2) is the current public prerelease. [Hosted preparation](https://github.com/DavidJBianco/Concordium/actions/runs/53020763689), including `prepared-source`, [qualification](https://github.com/DavidJBianco/Concordium/actions/runs/53020810083) and [publication](https://github.com/DavidJBianco/Concordium/actions/runs/53022627779) passed. All four anonymous downloads matched the approved files.
 
-- [ ] **Qualify Alpha 2.** Verify hosted preparation, its `prepared-source` check, the upgrade from Alpha 1 and the packaged app against local Foundry. Review the exact files and notes before publication.
+- [x] **Verify the upgrade from [Alpha 1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1).** Hosted and local installer checks passed. Tested the packaged companion and extracted module with GM and player clients in Foundry 14.371. Verified offline adventure builds and fresh-world imports in D&D 5e and CoC7.
+- [ ] **Complete remaining [installation checks](releases.md#verification).** Check first launch on a clean Mac and exercise installation through Foundry Setup by URL. The stable update path remains untested.
+- [ ] **Refresh the default branch’s download guidance.** The README on `main` still describes Alpha 1 as upcoming. Use a reviewed documentation PR to point readers to the releases page.
 - [ ] **Start beta when ready.** Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
