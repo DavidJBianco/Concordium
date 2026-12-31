@@ -17,7 +17,7 @@ Match selected files to their intended library paths, scenes or documents. Follo
 
 For portraits, prototype art and placed token changes, use `character-management`. For handouts, check the audience before creating any page.
 
-For map imports, cloning, alignment, pins and scene readiness checks load `scene-preparation`. Preparation never authorizes player activation.
+For tactical map design or preparing supplied maps for play use `battlemap-design`. Skip for staging or showing an approved image. For Foundry installation, cloning, alignment, pins and scene readiness checks load `scene-preparation`. Preparation never authorizes player activation.
 
 ## Deliver to the intended audience
 

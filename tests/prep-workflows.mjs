@@ -16,6 +16,36 @@ const mapInput = {
     lights: [{ x: 44, y: 95, dim: 20, bright: 10, tintColor: "#ffaa33", tintAlpha: 0.4 }] }
 };
 
+test("the offline Battlemap Design example fits the import schema and the approved plan", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const guide = (await loadBundle()).skills.find(s => s.id === "battlemap-design");
+  const example = JSON.parse(guide.text.split('### Legacy export example')[1].match(/```json\n([\s\S]+?)\n```/)[1]);
+  const request = { key: "counting-hall", background: "maps/hall.webp", map: example };
+  const { map } = dungeonMapInput.parse(request);
+  assert.deepEqual([map.width / map.grid, map.height / map.grid], [12, 8]);
+  // The partition must reach both map edges without gaps, even at openings.
+  let end = 0;
+  for (const { c: [x1, y1, x2, y2], move, sense, door, ds } of map.walls) {
+    assert.deepEqual([x1, x2, y1], [6 * map.grid, 6 * map.grid, end]);
+    assert.ok(y2 > y1 && y2 % map.grid === 0);
+    assert.equal(move, 1);
+    for (let y = y1; y < y2; y += map.grid) {
+      assert.equal(sense, y === 5 * map.grid ? 0 : 1);
+      assert.equal(door, y === 2 * map.grid ? 1 : 0);
+      if (door) assert.equal(ds, 0);
+    }
+    end = y2;
+  }
+  assert.equal(end, map.height);
+  assert.equal(map.lights.length, 1);
+  const [lamp] = map.lights;
+  assert.equal(lamp.y / map.grid, 5.5);
+  assert.ok(lamp.x < 6 * map.grid && lamp.x + lamp.bright / map.gridDistance * map.grid > 6 * map.grid);
+  for (const extra of [{ levels: [] }, { grid: { size: 100 } }, { padding: 0.1 }, { traps: [] }]) {
+    assert.equal(dungeonMapInput.safeParse({ ...request, map: { ...example, ...extra } }).success, false);
+  }
+});
+
 test("map import recovers a lost creation reply without overwriting subsequent edits", async () => {
   const scenes = [];
   globalThis.game = { scenes: { contents: scenes } };

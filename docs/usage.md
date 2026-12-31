@@ -183,6 +183,7 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
 | **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity, track preparation and [publish an adventure](#publish-an-adventure) |
 | **Asset Preparation** (development build) | [Select or revise art, prepare tokens, track dependencies and generate credits](#prepare-assets) |
+| **Battlemap Design** (development build) | [Create a tactical map or prepare a supplied image or export for play](#design-or-import-a-battlemap) |
 | **Mechanics Design** (development build) | [Assess checks, encounter difficulty and cumulative risk](#assess-adventure-mechanics) in D&D 5e, CoC7 or Dungeon Crawler Carl |
 | **Journal Diagrams** (development build) | [Adventure flowcharts and investigation clue maps](#adventure-diagrams) for the GM |
 | **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
@@ -288,6 +289,24 @@ The assistant checks the current adventure, then the campaign, then your optiona
 - **Credits.** Ask for a `CREDITS.md` from the inventory. The assistant preserves acknowledgments, records known sources and raises missing permissions when relevant. A private PDF and a public download have different audiences. Tell it if you intend to distribute the adventure to your group, publicly or commercially. Distributed editions default to a general disclosure of AI assistance where applicable. Review rights and credits before distribution.
 
 > Inventory the campaign art. Show me possible duplicates and which assets still need attribution. Leave all artwork in place.
+
+## Design or import a battlemap
+
+The development build includes **Battlemap Design** (`battlemap-design`). Use it for a single encounter or choose a map from an adventure’s preparation checklist. You can work offline, prepare a Foundry edition or do both. Drawing, image generation and local exports depend on your AI client’s tools.
+
+> Create a two-story mill for six adventurers. The loading door admits a cart. A hidden passage runs from the grain store to the river. Use our established art style and show me the layout here before creating artwork.
+
+**Create** starts with a scaled plan. The default reviews let you change the layout before investing in artwork, then check how the finished map plays.
+
+1. **Floor plan.** Check the entry, routes, openings, cover, lighting, floor connections and starting positions. Ask to see the route with the secret passage closed and open.
+2. **Artwork.** Compare the clean player image with a private copy showing where the walls, openings and reveals line up. The assistant keeps undiscovered passages out of the player background.
+3. **Playable map.** Review the player view, GM key, tested routes and remaining limitations for each requested edition. You can delegate reviews or ask for just the plan. Authorizing a private Foundry test lets you inspect it before acceptance. You decide when to share it.
+
+> Import my existing mill map for tabletop play. The grid is printed on it. Each square represents five feet. Check alignment at both ends and keep the original untouched.
+
+**Import** checks the selected image and any supplied map data. An image alone can serve as a scaled background. It supplies no interactive walls or lights. For an existing map, you can review the scale and artwork together. The assistant flags incompatible data and asks before omitting features.
+
+For new Foundry maps, prefer [native Scene JSON](#import-foundry-scene-json) for single floors and [multiple levels and transitions](#light-a-multi-level-scene). Keep the original and editable plan for future revisions. The [legacy Dungeon Alchemist import](#stage-art-handouts-and-maps) remains available for older single-floor exports.
 
 ## Review an adventure proposal
 
@@ -452,13 +471,15 @@ After a D&D Hold Person cast, ask “Check the original card and show who still 
 
 Create a scene and use its UUID to list its default level or create additional `Level` documents. Set the elevation bounds on a level with `elevation.bottom` and `elevation.top`. Use a level ID in a token’s `level` or in a light or region’s `levels` array. Scene fields include darkness, global illumination, weather, fog mode, and explored and unexplored colors. `describe_capabilities` reports the world’s fog and vision modes. `describe_document_type` for `Token` lists the detection modes registered by the game system and modules. Change one range with a dotted field such as `detectionModes.feelTremor.range`.
 
-Create a `Region` under the scene with a `shapes` array. For example, `[{"type":"cone","x":1100,"y":1200,"radius":300,"angle":60,"rotation":90}]` defines a cone in canvas pixels. Set `highlightMode` to `coverage` and `displayMeasurements` to `true` for a measured area. Updating `shapes` replaces the array. To link two regions, create a `RegionBehavior` under the origin region with `type` set to `teleportToken` and `system.destinations` set to an array of destination region UUIDs.
+Create a `Region` under the scene with a `shapes` array. For example, `[{"type":"cone","x":1100,"y":1200,"radius":300,"angle":60,"rotation":90}]` defines a cone in canvas pixels. Set `highlightMode` to `coverage` and `displayMeasurements` to `true` for a measured area. Updating `shapes` replaces the array.
 
 `reset_scene_fog` requests a reset of all players’ exploration for the specified scene. The GM must be viewing that scene. Its response confirms dispatch. Foundry displays a notification when it handles the reset.
 
-On new maps, ordinary stairs and other voluntary transitions have visible markers and ask for confirmation in both directions. With **Allow Choice**, whoever moves the token decides whether to travel, including a GM moving a player’s character. After declining, step off and back onto the marker to try again. Revealing the destination is a separate choice.
+On new maps, ordinary stairs and other voluntary transitions have visible markers and ask for confirmation in both directions. In the development build, aligned stairs and ladders use **Change Level** (`changeLevel`). One region spans the two floors. A walking token can use a RegionBehavior with `system.movementActions` set to `["walk"]`. The mover sees the destination floor name. Accepting preserves the token’s position on the grid and changes its floor and elevation. After declining, step off and back onto the marker to try again.
 
-Secret passages default to walkable corridors with concealed doors. Use confirmed teleport transitions for separate maps, levels or disconnected areas. Teleport traps and other forced movement trigger automatically without a marker or prompt. Arrival-only squares stay unmarked. For existing maps, specify which transitions to change.
+Use **Teleport Token** (`teleportToken`) for offset landings, travel between scenes or a destination you need to keep private. Set `system.destinations` on the origin’s RegionBehavior to an array of destination region UUIDs. For voluntary travel enable **Allow Choice** so whoever moves the token decides, including a GM moving a player’s character. Revealing the destination is a separate choice.
+
+Secret passages default to walkable corridors with concealed doors. Teleport traps and other forced movement trigger automatically without a marker or prompt. Arrival-only squares stay unmarked. For existing maps, specify which transitions to change.
 
 If one character spots a panel, you can whisper the clue to that player and mark the entrance privately. A [map note](https://foundryvtt.com/article/map-notes/) linked to a dedicated journal entry with Limited access for that player shows them the pin and label. They may need to select **Journal Notes** or turn on **Toggle Notes Display**. Keep the [secret door](https://foundryvtt.com/article/walls/) closed until someone opens it. Opening it affects the shared map, even if only one player knows where it is.
 
@@ -748,7 +769,22 @@ Use the [asset library](#manage-the-asset-library) to stage approved media, or p
 
 - Use `create_image_page` with `journalUuid`, `title`, `src`, and `caption` to make a native image page. Check the parent journal's audience first. Read back `src` and `image.caption` with `read_document`. The [delivery guide](#built-in-foundry-guides) covers temporary reveals, persistent references, and private messages.
 - Preview an actor update to `prototypeToken.texture.src` for future tokens or a token update to `texture.src` for that placement. Set the actor's portrait separately with `img`.
-- Pass `import_dungeon_alchemist_map` a stable `key`, the staged `background` path and the export object as `map`. It supports the single-level, square-grid legacy Foundry export with numeric grid size, zero padding, wall segments, doors, and point lights. It creates an inactive scene with one level in one write. Inspect the resulting scene and use its UUID and level ID for a map preview. Repeating the original arguments returns the existing scene and preserves later GM edits. A different export under the same key reports a conflict. Use the native importer for other export formats.
+- Pass `import_dungeon_alchemist_map` a stable `key`, the staged `background` path and the export object as `map`. It supports the single-level, square-grid legacy Foundry export with numeric grid size, zero padding, wall segments, doors, and point lights. It creates an inactive scene with one level in one write. Inspect the resulting scene and use its UUID and level ID for a map preview. Repeating the original arguments returns the existing scene and preserves later GM edits. A different export under the same key reports a conflict. For newer maps see [native Scene JSON](#import-foundry-scene-json).
+
+## Import Foundry Scene JSON
+
+The development build accepts map data from Foundry V14, including [Dungeon Alchemist’s Foundry V14 export](https://www.dungeonalchemist.com/import-to-foundry-v14). Place the JSON in your campaign, for example `maps/mill.json`. You can ask for a check with Foundry offline.
+
+> Check the mill map in my Port campaign. Are the floors, images, doors, lights and stairs ready? Show me any proposed repairs before importing it.
+
+1. **Review locally.** `validate_scene_json` accepts `{"source":{"campaign":"Port","path":"maps/mill.json"}}` for files up to 64 MiB. A small map can instead use `source.json` with a serialized JSON string up to 2 MiB. The report summarizes the level IDs, image references, embedded image types and sizes, geometry counts and travel. It omits image bytes.
+2. **Decide on repairs.** In V14, 10 means limited sight, but using 10 for movement can cause Foundry to omit entire wall segments. Confirm whether the affected obstacles block movement. Repeat validation with `movement10` set to `block` (20) or `pass` (0). This changes only the import copy. Use a separately edited copy for mixed decisions.
+3. **Import privately.** After approval, connect the matching development module. The assistant checks `describe_capabilities` and supplies the current world context, identical inputs, the review’s `digest` and a stable `key` to `import_scene_json`. Foundry checks the scene model and decodes images before writing. Concordium uses Foundry’s built-in importer on a new inactive scene outside player navigation. It ignores exported access settings and scene identity. It never targets an existing scene for replacement.
+4. **Check the result.** Review saved art paths, the initial level, `changes` and `changedBounds`. Foundry may migrate stair boundaries based on the source version. Test travel and sight before activation. If a reply is lost, inspect the scene and media before retrying. Identical requests reuse completed imports and preserve edits. A partial reservation or conflicting key stops the operation.
+
+**Supported maps.** Supply `_stats.coreVersion`, a native grid, explicit levels and initial level, and level references on walls, lights and regions. The [worked example](../skills/concordium-battlemap-design/SKILL.md#native-export-for-new-foundry-maps) shows aligned stairs. Rectangular, circular and polygonal regions can use Change Level and same-scene Teleport Token with relative destinations. Other behaviors, scripts, module data, placed tokens, tiles, drawings, notes, audio and linked journals require separate preparation. A full gameplay scene containing unsupported content will fail validation.
+
+**Artwork.** Backgrounds and foregrounds can contain PNG, JPEG or WebP data URLs with Foundry world storage. Shared-bucket worlds cannot import embedded images through this tool. Relative Foundry image paths must already resolve in the target world. Keep the original portable file. A later Foundry export may reference stored files, so bring that artwork when moving worlds.
 
 ## Manage campaign files
 

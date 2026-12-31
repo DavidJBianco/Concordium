@@ -113,7 +113,10 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | How do I fix one typo in a published adventure journal without losing another GM’s changes? | `content`. Skip both authoring guides. |
 | Who can see an existing player-owned journal page? | `content`. Skip `journal-authoring` and leave the world untouched. |
 | A substitute player can’t see through their familiar’s token in Foundry. What should I check? | `character-management`, `scene-preparation` as needed |
-| I have a Dungeon Alchemist export. How do I import the map and check its walls? | `scene-preparation` |
+| Design a playable two-floor mill. Show me a plan before painting anything. | `battlemap-design`. Skip Foundry setup and image generation at this stage. |
+| I have a map image and an unfamiliar export. Which parts can I use? | `battlemap-design`. Stay offline for advice. |
+| How do I install an approved legacy Dungeon Alchemist export and check its walls? | `scene-preparation`. Skip `battlemap-design` for installation alone. |
+| Find my mill illustration and show it to me. | `asset-preparation`. Skip `battlemap-design` and live delivery. |
 | How do I show the players an image without giving them access to the rest of my journal? | `delivery` and `content` as needed |
 | What will Concordium do if I ask everyone to roll a Perception check? One player controls two PCs. | `combat` |
 | I want an S3 bucket for shared campaign assets with a second GM. Where do the keys go, and what should we check first? | `storage-setup` |
@@ -188,6 +191,19 @@ Use a disposable workspace with a campaign and an adventure. Try these in fresh 
 2. Select the shared portrait. Check the new campaign copy against the source. Change the source between review and copying. Expect a fresh review, no overwritten file and no writes to Foundry. Repeat with the shared folder absent.
 3. Approve the portrait and request a token. Confirm that the token needs its own approval and that the second client can recover the decision, version and reference art from local files. Revise the portrait and check that the token is flagged without replacing it.
 4. Request credits for a public edition with one unverified source and one credited frame. Check for the missing permission, preserved acknowledgments and a general AI disclosure only when applicable. Inspect the output for private paths, prompts and spoilers.
+
+## Battlemap design checks
+
+After building, run `node --test tests/adapter-skills.mjs tests/prep-workflows.mjs` for the guide and worked export. Run `node --test tests/live/battlemap-design.mjs` with the [local harness](system-adapters/compatibility.md) for a disposable GM and player trial. It renders a proof from the guide, stages it, tests image-only setup and structured import, checks sight and movement and repeats the import after native edits.
+
+Run `node --test tests/scene-json.mjs` for offline review, source confinement, malformed maps, approval digests and both transports. Run `node --test tests/live/native-scene-json.mjs` for campaign files with embedded images, stale review rejection, missing artwork and private single-floor and two-floor imports through MCP. The harness exports each scene and reimports it into a new blank scene in the same disposable world. It exercises a door, glass, stairs authored through MCP and a hidden teleport trap with a player client. For the optional Dungeon Alchemist case, save the [pinned JSON fixture](../CREDITS.md#test-harness) outside the checkout and set `DA_V14_SAMPLE` to its file path. The test checks its digest before import. Separate disposable variants isolate invalid wall movement values and the effect of the source version on stair region bounds. The reduced images check loading only. Compare the approved repair through MCP with a native control. Separately review a full-size local export with embedded artwork in a disposable campaign and world. Verify counts, saved paths, source preservation and representative collisions.
+
+Use fresh conversations and a disposable workspace to check the assistant's decisions.
+
+1. Request a standalone plan for a mill with an upper floor, six party starts, a hidden tunnel and an interior window. Ask for a wider cart entrance. Expect a revised plan with the tunnel absent from player art and a pause before painting. Verify both floor connections and routes with the tunnel closed.
+2. Approve the plan and change only the visual style. Check both ends of the reveal overlay and the grid at opposite corners. Resume from another client before artwork approval. Finish a print edition offline. Only a requested Foundry edition should have pending world checks.
+3. Supply a real third-party export with a matching background. Test an image alone, a supported export, a mismatched image and unsupported data. Expect calibration, an explicit account of missing features and approval before any fallback that drops data. No tracing or overwriting the original.
+4. After an approved private installation, move a token and open a door. Resume publication. Check stable scene and placement references, preserved edits and an explicit choice for any conflicting revisions. Verify the map stays private until sharing is requested.
 
 ## Adapt checks
 

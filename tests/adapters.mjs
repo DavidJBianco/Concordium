@@ -233,7 +233,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
   const discover = async client => (await client.callTool({name:"describe_capabilities",arguments:{}})).structuredContent;
   const readSkill = (client, skill) => client.callTool({name:"get_skill",arguments:{skill}});
   const checkAuthoringGuides = async client => {
-    for (const id of ["adventure-authoring", "adventure-proposal", "asset-preparation", "journal-authoring", "journal-diagrams", "mechanics-design",
+    for (const id of ["adventure-authoring", "adventure-proposal", "asset-preparation", "battlemap-design", "journal-authoring", "journal-diagrams", "mechanics-design",
       "local-references", "simulated-playthrough", "dnd5e.simulated-playthrough",
       "dnd5e.mechanics-design", "CoC7.mechanics-design", "dungeon-crawler-carl.mechanics-design"]) {
       const guide = "skills/concordium-" + id + "/SKILL.md";

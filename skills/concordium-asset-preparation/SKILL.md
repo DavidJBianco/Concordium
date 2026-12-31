@@ -5,7 +5,7 @@ description: Find, select, create or revise art, portraits, tokens and props. Ma
 
 # Asset Preparation
 
-Use independently for a single asset or a campaign inventory, or from a preparation checklist. For advice use supplied information only. Skip for assigning known art, showing a handout, staging an approved file, importing a supplied map or playing audio. Those tasks use `character-management`, `delivery` or `scene-preparation` as applicable. An inventory request authorizes no artwork, asset replacement or player reveal.
+Use independently for a single asset or a campaign inventory, or from a preparation checklist. For advice use supplied information only. Skip for assigning known art, showing a handout, staging an approved file, installing a prepared map or playing audio. Those tasks use `character-management`, `delivery` or `scene-preparation` as applicable. An inventory request authorizes no artwork, asset replacement or player reveal.
 
 ## Resume and agree on scope
 
@@ -32,7 +32,7 @@ Once authorized, draft familiar portraits, illustrations and framed tokens direc
 | Portrait or item | 1024 × 1024, recognizable subject, room for cropping or clear silhouette |
 | Location illustration or backdrop | 1920 × 1080 or larger, compose for the target display |
 | Token | 512 × 512, framed circular portrait, transparent exterior, consistent frame |
-| Map | Choose dimensions from geography, scale and grid. Keep tactical artwork, geometry and private placements separate. |
+| Map | Use `battlemap-design` for tactical layouts and preparing supplied maps for play. Skip for an asset search or scenic backdrop alone. |
 | Handout | Fit the document and intended print or display size. Check legibility and reveal timing. |
 
 For framed tokens prefer a repeatable crop, mask, frame and resize of approved art. Choose the focal point visually, including horns, wings or a faceless subject. Offer bespoke, top-down or other styles when appropriate. Preview at full and tabletop size. Preserve the portrait. Approve the token separately before assignment. For now use GM-supplied audio and keep playlist setup and playback in `delivery`.

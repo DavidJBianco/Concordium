@@ -39,4 +39,4 @@ Headings and quotes confer no privacy. Inspect effective ownership on both the j
 
 - Inspect an existing actor by unique world `name` or `subjectUuid` using `inspect_actor`. For a specific placed creature use the Token UUID. Request `detail` of `system`, `effects` or `item` with its owned `itemUuid` as needed. Follow `nextOffset` for large results and protect private notes. Read `combat` for activities, targeting and rolls.
 - For creation, inventory grants, portraits, prototype or placed art, ownership and pregens load `character-management`. Keep new PCs private. Never propagate prototype changes to customized tokens without review.
-- For maps, linked pins or coordinated vision checks load `scene-preparation`. Verify the exact scene, level, token and player before sharing.
+- For tactical map creation and import planning load `battlemap-design`. For prepared maps, linked pins or coordinated vision checks load `scene-preparation`. Verify the exact scene, level, token and player before sharing.

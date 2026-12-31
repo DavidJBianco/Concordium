@@ -11,6 +11,8 @@ import { cli, guideSummary, treeId } from "./environment.js";
 import {registerAssetTools, allowsImage} from "./asset-tools.js";
 import {z} from "zod";
 import { registerCampaignTools, campaignInstructions } from "./campaign-tools.js";
+import { reviewScene } from "./scene-json.js";
+import { sceneReviewInput, sceneImportInput } from "../shared/scene-json.js";
 import { imagePageInput, dungeonMapInput } from "../shared/prep.js";
 import { searchInput, mapInput, previewInput, usePreviewInput, overviewInput, initiativeInput, conditionInput, sceneCueInput, audioInput } from "../shared/campaign.js";
 import { cloneInput, canvasInput, selectionInput } from "../shared/play.js";
@@ -102,7 +104,7 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
     const outcome = error instanceof DeliveryError ? error.outcome : "unknown";
     const failure = command.action === "system_operation"
       ? operationFailure(outcome, command.readOnly)
-      : error instanceof DeliveryError ? { status: outcome } : undefined;
+      : error instanceof DeliveryError || command.action === "import_scene_json" ? { status: outcome } : undefined;
     return { isError: true, ...(failure && { structuredContent: failure }),
       content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Foundry request failed." }] };
   }
@@ -223,6 +225,44 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     description: "Append a native image handout with a caption. The page inherits the journal audience.",
     inputSchema: imagePageInput.extend({src:imageSource}), annotations: { readOnlyHint: false, idempotentHint: false }
   }, input => runTool({ action: "create_image_page", ...input }));
+  function reviewFailure(error: unknown): CallToolResult {
+    return { isError: true, structuredContent: { status: "not_started" },
+      content: [{ type: "text", text: error instanceof Error ? error.message : "Cannot validate this Scene JSON." }] };
+  }
+  server.registerTool("validate_scene_json", {
+    description: "Review a native Foundry V14 map, including embedded artwork. Offline. Inspect warnings and confirm any wall repairs. Returns a digest for import when ready.",
+    inputSchema: sceneReviewInput, annotations: { readOnlyHint: true, openWorldHint: false }
+  }, input => activity.track(async (): Promise<CallToolResult> => {
+    try {
+      const { report } = await reviewScene(workspace, input, targetContext.getStore()?.campaign);
+      return { structuredContent: report, content: [{ type: "text", text: JSON.stringify(report) }] };
+    } catch (error) { return reviewFailure(error); }
+  }));
+  live("import_scene_json", {
+    description: "Import the reviewed V14 map privately into a new scene. Supply the same source and movement decision as validate_scene_json, its digest and a stable key. Inspect uncertain results before retrying.",
+    inputSchema: sceneImportInput, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }
+  }, (input, ctx) => activity.track(async () => {
+    const session = bridge.session;
+    try {
+      const target = targetContext.getStore();
+      bridge.require("scene_json");
+      const { map, report } = await reviewScene(workspace, input, target?.campaign);
+      if (!report.ready || report.digest !== input.digest) throw new Error("Map or repair decision changed. Run validate_scene_json and review again.");
+      if ("campaign" in input.source) {
+        const { campaign } = input.source;
+        const targets = Object.values(workspace.config.targets).filter(t => t.campaign === campaign);
+        if (targets.length) {
+          const caps = await bridge.run({ action: "describe_capabilities" }, session);
+          if (!("data" in caps) || !targets.some(t => t.world === caps.data.world && t.origin === (target?.origin ?? bridge.defaultOrigin)))
+            throw new Error("Connect the configured campaign world.");
+        }
+      }
+      if (bridge.library?.provider === "s3" && report.floors.some(l => l.images.some(i => "bytes" in i)))
+        throw new Error("Embedded artwork requires Foundry world storage. This world uses a shared bucket.");
+      if (session !== bridge.session || ctx.mcpReq.signal.aborted) throw new Error("Import cancelled or world changed. Review the destination.");
+      return runTool({ action: "import_scene_json", key: input.key, digest: input.digest, map });
+    } catch (error) { return reviewFailure(error); }
+  }));
   live("import_dungeon_alchemist_map", {
     description: "Import a legacy zero-padding Dungeon Alchemist Foundry JSON export and a staged image as one scene. Reuse the same key and arguments after inspecting an interrupted import.",
     inputSchema: dungeonMapInput.extend({background:imageSource}), annotations: { readOnlyHint: false, idempotentHint: true }

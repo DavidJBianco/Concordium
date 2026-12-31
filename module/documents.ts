@@ -64,6 +64,10 @@ declare const game: {
 interface Scope { optionalParent?: DocumentType; parent?: DocumentType; write: string[]; read?: string[]; readOnly?: boolean; updateOnly?: boolean }
 const lightFields = ["dim", "bright", "color", "alpha", "angle", "attenuation", "luminosity", "saturation", "contrast",
   "shadows", "animation.type", "animation.speed", "animation.intensity", "animation.reverse", "darkness.min", "darkness.max"];
+const behaviorFields: Record<string, string[]> = {
+  teleportToken: ["system.destinations", "system.snap", "system.placement", "system.choice", "system.revealed"],
+  changeLevel: ["system.movementActions"],
+};
 const scopes: Record<DocumentType, Scope> = {
   Scene: { write: ["name", "width", "height", "padding", "navigation", "grid.size", "grid.distance", "grid.units", "tokenVision", "fog.mode",
     "folder", "sort", "fog.colors.explored", "fog.colors.unexplored", "weather", "environment.darknessLevel", "environment.darknessLock",
@@ -80,7 +84,7 @@ const scopes: Record<DocumentType, Scope> = {
   AmbientLight: { parent: "Scene", write: ["name", "x", "y", "levels", "hidden", "rotation", "walls", "vision", "elevation", ...lightFields.map(f => "config." + f)] },
   Region: { parent: "Scene", write: ["name", "color", "levels", "shapes", "elevation.bottom", "elevation.top",
     "elevation.topInclusive", "visibility", "highlightMode", "displayMeasurements", "hidden", "locked"] },
-  RegionBehavior: { parent: "Region", write: ["name", "type", "disabled", "system.destinations", "system.snap", "system.placement", "system.choice", "system.revealed"] },
+  RegionBehavior: { parent: "Region", write: ["name", "type", "disabled", ...Object.values(behaviorFields).flat()] },
   RollTable: { write: ["name", ...editableAssets.RollTable, "description", "formula", "replacement", "displayRoll", "folder", "sort"] },
   TableResult: { parent: "RollTable", write: ["name", "type", "description", ...editableAssets.TableResult, "documentUuid", "weight", "range", "drawn"] },
   Actor: { write: ["name", "type", "folder", "sort", ...editableAssets.Actor] },
@@ -161,7 +165,8 @@ function describe(type: DocumentType) {
     ["enabled", "range"].map(key => "detectionModes." + mode + "." + key)) : [];
   const itemPaths = type === "Item" ? Object.keys(itemAdapter()?.itemFields ?? {}) : [];
   const fields = [...scope.write, ...modePaths, ...itemPaths, ...scope.read ?? []].map(path => {
-    const field = schema.getField(path, { source: type === "RegionBehavior" ? { type: "teleportToken" } : {} });
+    const behavior = type === "RegionBehavior" && Object.keys(behaviorFields).find(key => behaviorFields[key].includes(path));
+    const field = schema.getField(path, { source: behavior ? { type: behavior } : {} });
     return { path, writable: isWritable(type, path), fieldType: field?.constructor.name, required: field?.required };
   });
   return { type, parent: scope.parent ?? null, optionalParent: scope.optionalParent, readOnly: !!scope.readOnly, updateOnly: !!scope.updateOnly, fields };
@@ -183,6 +188,10 @@ function summary(doc: Doc, fields: string[] = []) {
   return result;
 }
 const regionShapeTypes = ["rectangle", "circle", "ellipse", "emanation", "cone", "ring", "line", "polygon"];
+function checkBehavior(value: unknown) {
+  if (typeof value !== "string" || !Object.hasOwn(behaviorFields, value)) throw new Error("Unsupported region behavior.");
+  return value;
+}
 function checkShapes(value: unknown) {
   if (!Array.isArray(value)) throw new Error("Region shapes must be an array.");
   for (const shape of value) {
@@ -201,8 +210,19 @@ function checkShapes(value: unknown) {
   }
 }
 export function checkWrite(type: DocumentType, data: Data, existing?: Doc) {
-  if (type === "RegionBehavior" && ((existing && existing.toObject().type !== "teleportToken") ||
-      (data.type ?? existing?.toObject().type) !== "teleportToken")) throw new Error("Only teleportToken behaviors can be authored.");
+  if (type === "RegionBehavior") {
+    const behavior = checkBehavior(existing ? existing.toObject().type : data.type);
+    if ("type" in data && data.type !== behavior) throw new Error("Cannot change a region behavior's type in place.");
+    for (const key of Object.keys(data)) {
+      if (key.startsWith("system.") && !behaviorFields[behavior].includes(key)) {
+        throw new Error("Unsupported field for " + behavior + ": " + key);
+      }
+    }
+    const actions = data["system.movementActions"];
+    if ("system.movementActions" in data && (!Array.isArray(actions) || !actions.every(a => typeof a === "string" && a.trim()))) {
+      throw new Error("Provide movement actions as an array of action IDs.");
+    }
+  }
 
   if (type === "Note" && ("entryId" in data || "pageId" in data)) {
     const fields = { ...existing?.toObject(), ...data };
@@ -294,8 +314,8 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
   switch (command.action) {
     case "describe_capabilities":
       return { data: { world: game.world.id, bridgeProtocol: protocol, moduleVersion, productVersion: version, buildNumber, bridgeFeatures: [...features, ...activeFeatures()], adapter: selection(), foundryVersion: game.version, system: game.system.id, systemVersion: game.system.version, isGM: game.user.isGM, documentTypes: Object.keys(scopes), fogModes: CONST.FOG_EXPLORATION_MODES, visionModes: Object.keys(CONFIG.Canvas.visionModes),
-        regionShapeTypes, regionBehaviorTypes: ["teleportToken"],
-        assetProtocol: 1, assetInventory: true, actions: ["clone_scene", "inspect_token_selection", "set_token_selection", "combat.end", "create_image_page", "import_dungeon_alchemist_map", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
+        regionShapeTypes, regionBehaviorTypes: Object.keys(behaviorFields),
+        assetProtocol: 1, assetInventory: true, actions: ["clone_scene", "inspect_token_selection", "set_token_selection", "combat.end", "create_image_page", "import_dungeon_alchemist_map", "import_scene_json", "place_actor_token", "inspect_actor", "give_actor_item", "stage_encounter", "check_scene_readiness", "list_chat_recipients",
           "read_chat_history", "post_chat", "roll_dice", ...activeTools(), "use_roll_table", "reset_scene_fog", "combat.roll_initiative", "combat.start", "combat.next_turn", "combat.previous_turn", "search_campaign", "preview_scene_map", "preview_document_updates", "use_update_preview", "inspect_encounter", "set_initiative", "set_condition", "switch_scene", "control_playlist"] } };
     case "describe_document_type":
       return { data: describe(command.type) };
@@ -405,7 +425,7 @@ async function dispatchWorld(command: WorldCommand): Promise<{ data: Data }> {
       if (scopes[doc.documentName].readOnly) throw new Error("Document type is read-only in this tool.");
       if (op.op === "delete") {
         if (scopes[doc.documentName].updateOnly) throw new Error("Only asset updates are supported on this document type.");
-        if (doc.documentName === "RegionBehavior" && doc.toObject().type !== "teleportToken") throw new Error("Only teleportToken behaviors can be removed.");
+        if (doc.documentName === "RegionBehavior") checkBehavior(doc.toObject().type);
         const deleted = summary(doc);
         if (!await doc.delete()) throw new Error("Foundry cancelled deletion.");
         return { data: deleted };

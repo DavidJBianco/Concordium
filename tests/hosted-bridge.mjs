@@ -14,14 +14,14 @@ test("an MCP client can read a journal through the GM's compiled module", { time
     "apply_document_batch", "asset_backup", "asset_library", "asset_references", "browse_assets", "campaign_context", "check_scene_readiness", "clone_scene",
     "control_playlist", "create_asset_folder", "create_image_page", "create_journal_page", "create_markdown_page",
     "describe_capabilities", "describe_document_type", "find_documents", "get_document_ownership", "get_skill",
-    "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "inspect_actor", "inspect_encounter", "inspect_token_selection",
+    "give_actor_item", "import_compendium_entry", "import_dungeon_alchemist_map", "import_scene_json", "inspect_actor", "inspect_encounter", "inspect_token_selection",
     "invoke_action", "invoke_system", "list_campaign_files", "list_chat_recipients", "list_compendiums", "list_handout_recipients", "locate_campaign_file", "migrate_assets",
     "place_actor_token", "post_chat", "preview_document_updates", "preview_scene_map", "query_system", "read_campaign_document", "read_campaign_text", "read_chat_history", "read_document",
     "read_journal_page", "read_journal_title", "read_markdown_page", "reset_scene_fog", "restore_assets",
     "roll_dice", "search_campaign", "search_compendium",
     "set_condition", "set_document_ownership", "set_initiative", "set_token_selection",
     "show_handout", "stage_encounter", "switch_scene", "update_journal_page",
-    "update_markdown_page", "upload_asset", "upload_campaign_asset", "use_roll_table", "use_update_preview", "write_campaign_text"
+    "update_markdown_page", "upload_asset", "upload_campaign_asset", "use_roll_table", "use_update_preview", "validate_scene_json", "write_campaign_text"
   ]);
   let worldContext;
   const readTitle = () => client.callTool({ name: "read_journal_title", arguments: {worldContext} });

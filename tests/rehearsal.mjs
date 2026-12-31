@@ -13,6 +13,19 @@ function fixture() {
   return { actor, token, pos };
 }
 
+test("changeLevel and teleportToken have separate fields and cannot replace another behavior in place", () => {
+  const stairs = { toObject: () => ({ type: "changeLevel" }) };
+  checkWrite("RegionBehavior", { type: "changeLevel", "system.movementActions": ["walk"] });
+  checkWrite("RegionBehavior", { disabled: false }, stairs);
+  checkWrite("RegionBehavior", { type: "teleportToken", "system.destinations": ["..landing"], "system.choice": false });
+  for (const data of [{ type: "executeScript" }, { type: "changeLevel", "system.choice": true },
+    { type: "teleportToken", "system.movementActions": ["walk"] }, { type: "changeLevel", "system.movementActions": [1] }]) {
+    assert.throws(() => checkWrite("RegionBehavior", data), /Unsupported|movement actions/);
+  }
+  assert.throws(() => checkWrite("RegionBehavior", { type: "teleportToken" }, stairs), /in place/);
+  assert.throws(() => checkWrite("RegionBehavior", { disabled: true }, { toObject: () => ({ type: "executeScript" }) }), /Unsupported/);
+});
+
 test("journal folders support manual sorting while entries carry their own position", () => {
   checkWrite("Folder", { name: "Handouts", type: "JournalEntry", sorting: "m" });
   checkWrite("Folder", { sorting: "a" });

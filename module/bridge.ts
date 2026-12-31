@@ -9,6 +9,7 @@ import { connectionHelp, setupPairing } from "./setup.js";
 import { bridgePath, environment, features, handshakeTimeout, mismatch, problems, protocol, version, moduleVersion } from "./build-info.js";
 import { assetIO, clearTransfers, pickerAccess } from "./asset-io.js";
 import { referenceScan, repair, clearRepairs } from "./references.js";
+import { importScene } from "./scene-json.js";
 import { handlePrep } from "./prep.js";
 import { clearHistory, handleCampaign } from "./campaign.js";
 import { handlePlay } from "./play.js";
@@ -509,6 +510,7 @@ async function handle(request: BridgeRequest): Promise<BridgeReply> {
         case "read_journal_title": case "create_journal_page": case "read_journal_page": case "update_journal_page":
           result = await handleRequest(request);
           break;
+        case "import_scene_json": result = await importScene(request); break;
         case "create_image_page": case "import_dungeon_alchemist_map":
           result = await handlePrep(request);
           break;

@@ -143,15 +143,41 @@ test("asset preparation separates selection, version approval and distribution",
   assert.ok(token.sources.every(source => source.id.startsWith("campaign:") && source.version > 0));
 });
 
+test("battlemap design separates creation, import, edition checks and GM reviews", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const { text } = skills.find(s => s.id === "battlemap-design");
+  assert.match(text, /Skip for asset searches.*checklist reminders/);
+  assert.match(text, /notes\/authoring.md.*notes\/assets.json/);
+  assert.match(text, /Wait for approval or revisions.*waived reviews/);
+  assert.match(text, /## Create[\s\S]+1\. Floor plan review[\s\S]+2\. Artwork review[\s\S]+3\. Playable map review/);
+  assert.match(text, /optional secrets closed.*when secrets open/);
+  assert.match(text, /undiscovered entrances.*out of player art/);
+  assert.match(text, /## Import[\s\S]*Image only.*Do not infer or trace/);
+  assert.match(text, /Image plus data.*unsupported fields.*image-only version/);
+  assert.match(text, /aligned stairs.*changeLevel.*shared footprint.*teleportToken.*teleport traps/);
+  assert.match(text, /native Foundry v14 Scene JSON.*source version.*external paths/);
+  assert.match(text, /Standalone.*No Foundry checks are required/);
+  assert.match(text, /Foundry.*inactive.*pending/);
+  assert.match(text, /Approval alone does not authorize installation, publication or player reveal/);
+  assert.match(text, /original key and identical inputs.*placements.*show differences/);
+  for (const id of ["combat", "journal-diagrams", "mechanics-design"]) {
+    assert.ok(!skills.find(s => s.id === id).text.includes("`battlemap-design`"));
+  }
+});
+
 test("scene preparation confirms voluntary travel, protects secret routes and keeps traps automatic", async () => {
   const { loadBundle } = await import("../dist/server/environment.js");
   const { text } = (await loadBundle()).skills.find(s => s.id === "scene-preparation");
+  assert.match(text, /validate_scene_json[\s\S]*move: 10[\s\S]*movement10[\s\S]*import_scene_json.*digest.*stable key/);
   const markers = text.split("## Mark level transitions")[1].split("\n## ")[0];
   assert.match(markers, /Ordinary stairs.*Visible.*Yes, in each direction/);
   assert.match(markers, /Secret passage before discovery.*Hidden.*No prompt.*disabled/);
   assert.match(markers, /Revealed walkable passage.*Walk normally, no teleport prompt/);
   assert.match(markers, /Discovered secret transition.*Visible once public.*Yes/);
-  assert.match(markers, /Default to a walkable secret passage.*closed secret doors.*separate maps, different levels or otherwise disconnected areas/);
+  assert.match(markers, /aligned stairs.*changeLevel.*shared Region.*movementActions.*destination floor name/);
+  assert.match(markers, /teleportToken.*forced travel.*offset landings.*private/);
+  assert.match(markers, /Default to a walkable secret passage.*closed secret doors.*separate maps, offset landings or otherwise disconnected areas/);
   assert.match(markers, /private discovery.*closed and secret.*shortcut disabled.*whisper/);
   assert.match(markers, /non-global Note.*dedicated player-safe JournalEntry.*default None.*Limited only.*Never use an unlinked pin/);
   assert.match(markers, /reveal tile.*centered anchor.*top-left offset/);
@@ -257,6 +283,11 @@ test("primary guides point to bundled specialties without repeating their detail
   // Each example identifies a step owned by the specialty. Actual choice
   // by a client requires the fresh-conversation checks in desktop-checks.
   const routes = [
+    ...["adventure-authoring", "asset-preparation", "content", "delivery", "scene-preparation"]
+      .map(id => [id, "battlemap-design", "Floor plan review"]),
+    ["battlemap-design", "asset-preparation", "transparent exterior"],
+    ["battlemap-design", "scene-preparation", "clone_scene"],
+    ["battlemap-design", "delivery", "PlaylistSound"],
     ...["adventure-authoring", "character-management", "journal-authoring", "delivery", "storage"]
       .map(id => [id, "asset-preparation", "transparent exterior"]),
     ["combat", "mechanics-design", "Meaningful only"],

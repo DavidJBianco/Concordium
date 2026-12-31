@@ -26,6 +26,8 @@ You can follow up with a specific change, inspect it in Foundry, and decide when
 | Rehearse a scene | “Make a private copy of the courtyard and stage the encounter there. Keep the players on their current map.” |
 | [Roll offline](docs/usage.md#roll-dice-offline) (development build) | “Roll 2d20kh1 + 5 three times offline. Show the individual dice and save the seed in your reply.” |
 | [Prepare artwork and tokens](docs/usage.md#prepare-assets) (development build) | “Find the guard’s portrait and show me the match before using it. Then make a framed token for my review.” |
+| [Design or import a battlemap](docs/usage.md#design-or-import-a-battlemap) (development build) | “Plan a two-story mill with a concealed passage. Show me the floor plan before painting it. I want a printable map and a private Foundry scene.” |
+| [Import Foundry V14 Scene JSON](docs/usage.md#import-foundry-scene-json) (development build) | “Check my Dungeon Alchemist export for missing artwork and invalid walls. Show me any repairs before importing it privately.” |
 | [Simulate an adventure](docs/usage.md#simulate-an-adventure) (development build) | “Test how the party can reach the vault if they miss the first clue. Use my [shared rules](docs/usage.md#shared-system-rules) and keep the results private.” |
 | Run a session | “Show the letter only to the investigator who found it. Then tell me whose turn it is.” |
 | Resume play (development build) | “Check [saved chat and rolls](docs/usage.md#read-chat-history) after the interruption. Find the original cards and tell me privately what still needs a decision. Don’t post or roll again.” |

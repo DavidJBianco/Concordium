@@ -214,6 +214,7 @@ export class FoundryBridge {
       throw new DeliveryError("Use this world’s shared bucket in Storage.", "not_started");
     const reason = blockedAction(this.core, command);
     if (reason) throw new DeliveryError(reason, "not_started");
+    if (command.action === "import_scene_json") this.require("scene_json");
     if (command.action.startsWith("asset_")) this.require(command.action as Feature);
     if (command.action === "inspect_encounter" && command.recentActivity) this.require("chat_recovery");
     if (command.action === "read_chat_history") {
@@ -268,7 +269,7 @@ export class FoundryBridge {
     const id = randomUUID();
     const request = { ...command, id, ...(this.supports("game_status") && { gameEpoch: this.gameEpoch }) };
     const interactive = (command.action === "system_operation" && !command.eligibility && lookup(this.operations, command).interactive) || (command.action === "invoke_action" && command.name === "combat.end");
-    const timeoutMs = interactive ? 300_000 : request.action.startsWith("asset_") ? 120_000 : ["clone_scene", "upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
+    const timeoutMs = interactive || request.action === "import_scene_json" ? 300_000 : request.action.startsWith("asset_") ? 120_000 : ["clone_scene", "upload_asset", "import_dungeon_alchemist_map", "stage_encounter", "preview_scene_map", "switch_scene", "use_update_preview"].includes(command.action) ? 60_000 : 10_000;
     let timeout: NodeJS.Timeout | undefined;
     try {
       return await new Promise<Result>((resolve, reject) => {
