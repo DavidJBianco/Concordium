@@ -44,9 +44,9 @@ Use relevant authorized campaign context by default. For a standalone adventure 
 
 Use the GM’s existing conventions. For a new adventure create folders only as needed. On an authorized reorganization, inventory the original tree first.
 
-- Keep the root for `README.md` and complete editions named for the adventure. Publish `<title>.md` alongside requested `<title>.pdf` and `<title>.html`. If a Foundry adventure package is separately published, download or copy the verified ZIP to the root too. A live Foundry publication alone produces no ZIP. Give partial editions a distinct scope and preserve the full edition.
+- Keep the root for `README.md` and complete editions named for the adventure. Publish `<title>.md` alongside requested `<title>.pdf` and `<title>.html`. Keep the verified ZIP and all generated Foundry documents under `dist/foundry/`. Link the ZIP from the README. A live Foundry publication alone produces no ZIP. Give partial editions a distinct scope and preserve the full edition.
 - Write a GM-facing README with a one-paragraph maximum overview, then a short bulleted roadmap of relative links. Lead with the editions present. Link major resources, including individual key character folders, named maps, handouts and the preparation checklist. Keep the file inventory in the notes. Refresh links after changes. Keep the README private.
-- Keep editable pages and diagrams in `journals/`, player props in `handouts/`, each character’s materials in `characters/<name>/`, illustrations in `art/`, playable maps in `maps/<location>/`, supplied sound in `audio/` and reusable Foundry data in `foundry/`.
+- Keep editable pages and diagrams in `journals/`, player props in `handouts/`, each character’s materials in `characters/<name>/`, illustrations in `art/`, playable maps in `maps/<location>/`, supplied sound in `audio/` and editable geometry and build inputs outside `dist/`.
 - Under `notes/` keep decisions and inventory, reusable masters and prompts in `sources/`, reviews and playtests in `reviews/`, private installation records in `publication/` and temporary previews, rejected alternatives, superseded drafts and intermediate renders in `drafts/`. Keep drafts through authoring. Never infer approval or disposability from a filename.
 
 ## Optional campaign connections
@@ -141,7 +141,8 @@ Use the `journal-authoring` layout defaults without an extra approval step. Let 
 | Publish to Foundry | Markdown → Foundry adventure |
 | Publish to Foundry and PDF | Markdown → PDF + Foundry adventure |
 | Publish Foundry Journals and PDF | Markdown → PDF + Foundry Journals |
-| Publish all formats | Markdown → PDF + HTML + Foundry adventure |
+| Publish a Foundry module | Markdown → private Foundry module ZIP |
+| Publish all formats | Markdown → PDF + HTML + Foundry adventure + private Foundry module ZIP |
 
 Offer all approved content, selected pages or no publication. Establish the revision, scope, audience, destinations, dependencies and unresolved links for each selected target, including Markdown. Honor explicit publication instructions within their scope. Obtain any missing approval before publishing. Offer private previews separately. Drafts, proposal exports and previews do not grant publication or player access. Keep handouts separate. Use `delivery` for authorized Foundry sharing.
 
@@ -151,6 +152,7 @@ When revisiting a preview or publication, compare editable sources section by se
 
 - **Publish Markdown first**, even for a single requested format. Follow `journal-authoring` to deliver and verify the approved Markdown source for the selected scope. If it cannot be published or verified, explain the blocker and pause dependent outputs. Use that exact revision for all additional targets already authorized. Recheck the revision before each output and on resume. If it changed, reconcile before continuing and flag earlier outputs that need refreshing.
 - **PDF or HTML.** Use `journal-authoring` to render and verify each requested edition from the published Markdown. For a full adventure PDF, include a separate print companion beside it when printable supporting materials exist, unless the GM opts out. Link both in the README. Local editions require no Foundry connection unless the selected source or a required asset exists only there. An intermediate file is not an additional publication.
+- **Foundry module ZIP.** For a personal installable module, load `foundry-adventure-publication`. Publish the approved Markdown first. Build offline without a destination world. Skip this guide for live publication alone.
 - **Foundry.** For an adventure use the full procedure below. For an explicit journals-only export or private journal preview, perform only the journal checks and resolve included assets and links. For approved previews or publication use `content` and `review`. Confirm the destination with `describe_capabilities`. Check parent and page access before putting private material there. Verify saved editable source, links and privacy. Report uncertain writes as unknown and inspect before retrying.
 - **Mixed requests.** Complete independent targets even if one is unavailable. For “Foundry Journals and PDF” with Foundry offline and approved local material, deliver Markdown then PDF and leave just the journal publication pending. For a full adventure keep the outstanding world setup pending too. Record each target’s source revision, scope, destination path or UUID, verification and outstanding work. Resume only unfinished or changed targets. Keep prior editions until replacement is authorized. Leave unrelated preparation for the GM’s chosen time.
 

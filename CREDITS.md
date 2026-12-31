@@ -13,6 +13,8 @@ The [MIT license](LICENSE) covers the project’s source and original artwork, i
 | macOS companion | The installer includes Node.js and the local server’s libraries, including the Model Context Protocol SDK. | The [macOS packager](scripts/package-macos.mjs) writes `Node-LICENSE.txt` and `Third-party notices.txt` to the app’s `Contents/Resources` folder. |
 | Foundry module | Zod by Colin McDonnell validates data. The tssrp6a library by Benjamin Grosse, Dmitry Bufistov and Denis Kruschinski supports browser pairing. | The [module build](scripts/build.mjs) includes `zod-LICENSE` and `tssrp6a-LICENSE` in the ZIP. |
 
+Personal Foundry module publication uses Foundry Gaming’s [Foundry VTT CLI library](https://github.com/foundryvtt/foundryvtt-cli) to compile and read Adventure packs, [classic-level](https://github.com/Level/classic-level) with LevelDB and Snappy for the database, and [Marked](https://github.com/markedjs/marked) for journal reading views. The Companion includes their notices. Foundry’s [Adventure documents](https://foundryvtt.com/article/adventure/) informed the native import, media and repeat-use guidance.
+
 Concordium includes adapters for D&D 5e, Call of Cthulhu 7th Edition and Dungeon Crawler Carl. Foundry loads the game system installed for your world. The adapters use that system’s rules and data. The game systems and rulebooks are distributed separately.
 
 The D&D adapter and its guides adapt the rules for checks, damage, concentration, spell targets and encounter budgets.

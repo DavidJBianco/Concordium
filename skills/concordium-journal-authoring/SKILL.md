@@ -45,6 +45,8 @@ For adventure publication follow `adventure-authoring` for scope, approval and t
 
 For local adventures keep the editable pages in `journals/`. Assemble the complete approved reading edition at the adventure root as `<title>.md` with linked contents, the page text and usable diagram references. The GM’s `README.md` is a short roadmap. Keep requested PDF and HTML beside the Markdown. Rebase links for each destination and check anchors, handouts and artwork offline. Preserve separate editable diagrams. Keep per-page proofs in `notes/drafts/`. Reconcile changes to either Markdown copy before regenerating.
 
+For a separately requested installable Foundry ZIP, follow `foundry-adventure-publication` after verifying Markdown. Skip for live journals alone.
+
 Build every additional target directly from that verified edition. Preserve the chosen scope and all reveal boundaries. Keep target-specific link transformations out of the source. Use available client export tools for generated files. Never send binary data through `write_campaign_text`. If a renderer is unavailable, report the affected format as outstanding and finish the others.
 
 Identify every adventure edition by title, including the opening GM journal in Foundry. Honor the chosen presentation. Include the optional byline and copyright notice independently where supplied. Collapse missing lines without empty labels or separators. Keep these credits outside in-world props and retain required attributions.

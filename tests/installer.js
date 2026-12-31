@@ -156,7 +156,7 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
   assert.ok((await client.listTools()).tools.some(tool => tool.name === "use_activity"));
   const guide = await client.callTool({ name: "get_skill", arguments: { skill: "dnd5e" } });
   assert.equal(guide.content[0].text, await readFile("systems/dnd5e/guide.md", "utf8"));
-  for (const skill of ["setup", "content", "combat", "delivery", "storage", "review"]) {
+  for (const skill of ["setup", "content", "combat", "delivery", "storage", "review", "foundry-adventure-publication"]) {
     const result = await client.callTool({ name: "get_skill", arguments: { skill } });
     assert.equal(result.content[0].text, await readFile(join(app, "Contents/Resources/skills/concordium-" + skill + "/SKILL.md"), "utf8"));
   }

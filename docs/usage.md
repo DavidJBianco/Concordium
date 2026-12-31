@@ -181,6 +181,7 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Review** | Planning related changes, checking results against your instructions and recovering after an interruption |
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
+| **Foundry Adventure Publication** (development build) | [Build and verify a personal module ZIP](#package-a-personal-foundry-module) from local campaign files |
 | **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity, track preparation and [publish an adventure](#publish-an-adventure) |
 | **Asset Preparation** (development build) | [Select or revise art, prepare tokens, track dependencies and generate credits](#prepare-assets) |
 | **Battlemap Design** (development build) | [Create a tactical map or prepare a supplied image or export for play](#design-or-import-a-battlemap) |
@@ -378,6 +379,7 @@ In the development build, Guided and Adapt keep manuscript approval, preparation
 | Publish the approved adventure as Markdown. | Editable Markdown with local references |
 | Publish the GM journal as a PDF. | Markdown, then a complete PDF with linked titles and printed destinations |
 | Publish the first chapter as HTML. | Markdown for that chapter, then an offline HTML edition with working navigation |
+| Package the adventure as a personal Foundry module. | Markdown, then an offline Adventure compendium and installable module ZIP |
 | Publish the adventure to Foundry. | Markdown, then the adventure and its required world documents and assets |
 | Publish to Foundry Journals and PDF. | Markdown, then the PDF and editable Foundry journals |
 
@@ -389,15 +391,28 @@ Publication keeps new content private. Specify any starting token placements, pl
 
 Your client needs suitable file and rendering tools for local exports. Foundry is only needed for the world edition or material available exclusively there. If the world is offline, your assistant can finish the local editions from approved local files and record the remaining Foundry work as pending. On resumption it checks the source revision before continuing. Publishing HTML saves a local edition. Hosting it online or revealing materials to players requires separate instructions.
 
+### Package a personal Foundry module
+
+Ask “Package this adventure as a Foundry module for my next table. Show me what will be included and flag anything the table will need to install.” For an existing adventure, your assistant can start at publication. The Companion needs the approved files under the selected campaign’s `adventures/<adventure>/`. Building works offline, with no separate CLI, game installation or connected GM tab.
+
+1. Your assistant verifies the approved Markdown and prepares a selection in `notes/publication/foundry.json`. It uses your approved sheets, game system, artwork and map plans. Review source-world differences before carrying edits into the local sources. Unchecked differences should be reported. World changes, such as a door opened during play, stay in the world by default.
+2. Review the inventory, exclusions and changes. Missing essential material and broken references need correction. A reference to a separately installed module raises a warning, even when the module is free. Decide whether to replace it, include permitted local files or accept the dependency. You can override the suggested version and accept nonessential omissions. The first edition defaults to 1.0.0.
+3. After approval, the Companion builds the private module and checks the archive, media hashes and compendium readback. Check the ZIP link in the adventure README. The generated files are in `dist/foundry/`. Keep the editable inputs elsewhere. Update them and rebuild to make corrections. Find the changelog and version fingerprints in `notes/publication/`. If you edited a generated copy, reconcile those changes before replacing it.
+4. To play, follow `INSTALL.txt`. With your test server stopped, extract the ZIP into the specified module folder under `Data/modules/`. Start Foundry, enable the module in a fresh world with the right game system and dependencies, then import the Adventure from its compendium. Keep the module installed for its media. You can play without Concordium. The package includes a GM-only compendium and leaves the new scenes inactive.
+
+**Use a fresh world for each table.** Importing an update into an existing world can overwrite documents with matching IDs. Back up the world and review collisions first. For hosted games, installation may require server administrator assistance.
+
+An offline check cannot confirm what a player sees or how the installed system calculates a roll. Ask separately for an installation test in a disposable world. Record the ZIP hash, versions and checks performed. The Companion does not administer servers or publish files online. Personal packages can contain private material or references that others cannot use.
+
 ### Find your files
 
 Every edition carries the adventure title. You can supply a byline, a copyright notice, both or neither. Required credits for other people’s material are separate. By default the PDF guide gets an illustrated title page and HTML gets an illustrated opening when approved art is available. Markdown and Foundry use a first-page heading. The print companion uses a compact heading on its index. You can change any format independently, including moving optional credits to a quiet footer.
 
 When there are printable materials, a full adventure PDF also comes with a separate print companion by default. Its index groups handouts, illustrations, characters, maps and table references. Each available portrait precedes its character or monster sheet. Identical creatures share a stat block. Single-sheet maps precede the larger tiled sets. Check the printed scale before using miniatures. Trackers appear when useful and token cutouts are opt-in. Keep the full packet private if it contains GM pages. Ask for just the guide to skip the companion.
 
-Open `README.md` in the adventure folder for a short overview and links to the editions, main characters, maps, handouts and preparation notes. The complete Markdown edition sits at the top level with any requested PDF and HTML editions. A separately published Foundry package belongs here too. Publishing into a world does not create a downloadable package.
+Open `README.md` in the adventure folder for a short overview and links to the editions, main characters, maps, handouts and preparation notes. The complete Markdown edition sits at the top level with any requested PDF and HTML editions. The README links to a separately requested module ZIP under `dist/foundry/`. Publishing into a world does not create a downloadable package.
 
-Edit individual pages and diagrams in `journals/`. Look for playable materials in `characters/`, `art/`, `handouts/`, `maps/`, `audio/` and `foundry/` as applicable. Maps use location and floor names. Keep the directory together so relative links work.
+Edit individual pages and diagrams in `journals/`. Look for playable materials in `characters/`, `art/`, `handouts/`, `maps/`, `audio/` and `dist/foundry/` as applicable. Maps use location and floor names. Keep the directory together so relative links work.
 
 Private `notes/` holds authoring decisions, the asset inventory, original materials, reviews, publication records and drafts. After publication you can keep drafts, archive them or approve deletion of specific unneeded files. When reorganizing an existing adventure, the assistant checks references in a staged copy and preserves the original. This leaves your installed world alone.
 

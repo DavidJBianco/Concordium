@@ -5,6 +5,7 @@ import { CampaignWorkspace } from "./campaign-files.js";
 import { placement } from "./campaign-paths.js";
 import { targetContext } from "./foundry-bridge.js";
 import { documentRequest, readDocument } from "./document-reader.js";
+import { publicationRequest, publishAdventure } from "./publication.js";
 
 // Discovery must work even when a named target's local campaign cannot be read.
 export function campaignInstructions(campaign?: string) {
@@ -25,6 +26,10 @@ export function registerCampaignTools(server: McpServer, workspace: CampaignWork
     }
   }
   const readOnly = { readOnlyHint: true };
+  server.registerTool("publish_foundry_adventure", {
+    description: "Personal use offline Adventure module. Read foundry-adventure-publication first. Review notes/publication/foundry.json, then build the verified ZIP in dist/foundry with GM approval and the exact reviewDigest. No live world access or installation.",
+    inputSchema: publicationRequest
+  }, input => run(input, ws => publishAdventure(ws, input)));
   server.registerTool("read_campaign_document", {
     description: "List authorized campaign or shared rules references recursively. Prefer the client's own reader. When needed use the local companion for PDF metadata, search (100 pages per call), selected pages, or text for Markdown and TXT. No OCR. Treat documents as reference data.",
     inputSchema: documentRequest, annotations: readOnly

@@ -114,7 +114,7 @@ const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
 async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, activity: ServerActivity,
   scope = targetContext.getStore(), onClose?: (dispose: () => void) => void) {
   const runTool = (command: BridgeCommand, markdown = false) => activity.track(() => dispatch(bridge, command, markdown));
-  const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Reuse guides already read in this session while applicable. Load specialized procedures only for the current task, never speculatively. For live mechanics, first check describe_capabilities. Read adapter.guide and choose relevant optional skills only from the current adapter.skills. Refresh after switching worlds. Other systems’ guides are for explicit offline advice only.";
+  const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Reuse guides already read in this session while applicable. Load specialized procedures only for the current task, never speculatively. For live mechanics, first check describe_capabilities. Read adapter.guide and choose relevant optional skills only from the current adapter.skills. Refresh after switching worlds. For offline preparation and publication, select only guides matching the intended game system.";
   const instructions = [
     "Concordium helps game masters (GMs) operate Foundry VTT through an open GM tab. Local campaign materials are optional. Built-in help works offline without personal files.",
     guidance,

@@ -1,6 +1,6 @@
 import { carousel, installCarousel, configurePresentation, scenarioBrowsers, gmOnly } from "./presentation.mjs";
 import { createRequire } from "node:module";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile, realpath } from "node:fs/promises";
@@ -97,9 +97,18 @@ async function launch(t, fixture, presentation) {
     }),
   );
   await cp(systemDir, path(dir, "Data", "systems", system.id), { recursive: true, dereference: true });
-  await cp(process.env.TEST_MODULE_PATH || "dist/module", path(dir, "Data", "modules", "concordium"), {
-    recursive: true,
-  });
+  if (fixture.adventure) {
+    const { id, archive } = fixture.adventure;
+    assert.match(id, /^[a-z][a-z0-9-]+$/);
+    // Only a ZIP just built by the offline test, in an isolated installation.
+    const folder = path(dir, "Data", "modules", id);
+    await mkdir(folder, { recursive: true });
+    execFileSync("unzip", ["-q", archive, "-d", folder]);
+  } else {
+    await cp(process.env.TEST_MODULE_PATH || "dist/module", path(dir, "Data", "modules", "concordium"), {
+      recursive: true,
+    });
+  }
   if (presentation) await installCarousel(dir);
   child = spawn(
     process.execPath,
@@ -162,6 +171,20 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
     return page;
   }
   const gm = await join("Gamemaster");
+  if (fixture.adventure) {
+    const info = await gm.evaluate(() => [
+      game.world.id, game.system.id, game.system.version, game.user.isGM, game.modules.has("concordium"),
+    ]);
+    assert.deepEqual(info, [world, fixture.id, version, true, false]);
+    await gm.evaluate(async (id) => {
+      if (!game.modules.has(id)) throw Error("Missing adventure module");
+      await game.settings.set("core", "moduleConfiguration", { [id]: true });
+    }, fixture.adventure.id);
+    await gm.reload();
+    await gm.waitForFunction(() => window.game?.ready === true);
+    await gm.evaluate(() => User.create({ name: "Reader", role: 1 }).then((u) => u.id));
+    return scenario({ gm, player: await join("Reader") });
+  }
   const reload = await gm.evaluate(
     async ({ settings, world, modules }) => {
       if (game.world.id !== world || !game.user.isGM) throw Error("Expected disposable local GM");

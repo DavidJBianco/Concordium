@@ -220,7 +220,8 @@ test("adventure publication examples always start with Markdown and add only req
     "Publish to Foundry": "Markdown → Foundry adventure",
     "Publish to Foundry and PDF": "Markdown → PDF + Foundry adventure",
     "Publish Foundry Journals and PDF": "Markdown → PDF + Foundry Journals",
-    "Publish all formats": "Markdown → PDF + HTML + Foundry adventure",
+    "Publish a Foundry module": "Markdown → private Foundry module ZIP",
+    "Publish all formats": "Markdown → PDF + HTML + Foundry adventure + private Foundry module ZIP",
   });
   assert.match(publication, /cannot be published or verified.*pause dependent outputs/);
   assert.match(publication, /Foundry offline.*Markdown then PDF.*journal publication pending/);

@@ -14,7 +14,7 @@ async function setup(t) {
   const rules = join(root, "System Rules"), campaigns = join(root, "Campaigns");
   await mkdir(root);
   const change = async (...args) => JSON.parse((await promisify(execFile)(process.execPath,
-    [cli, "workspace", ...args, "--profile", profile])).stdout);
+    [cli, "workspace", ...args, "--profile", profile], { env: { ...process.env, HOME: home } })).stdout);
   return { home, root, profile, rules, campaigns, change };
 }
 

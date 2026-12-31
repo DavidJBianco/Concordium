@@ -30,16 +30,26 @@ async function installRuntime(stage, contents) {
   run(node, "-e", 'if (process.version !== "v24.24.0" || process.arch !== "arm64") process.exit(1)');
 }
 
-async function installServer(resources) {
+export async function installServer(resources) {
   const outfile = join(resources, "dist/server/cli.mjs");
+  // The CLI's LevelDB binding must remain a loadable Mach-O outside the JS bundle.
+  const binding = join(resources, "../Frameworks/classic-level.node");
+  await mkdir(dirname(binding), { recursive: true });
+  await copyFile("node_modules/classic-level/prebuilds/darwin-x64+arm64/classic-level.node", binding);
+  run("codesign", "--force", "--sign", "-", "--timestamp=none", binding);
   const { metafile } = await build({
     entryPoints: ["dist/server/cli.js"], bundle: true, platform: "node", format: "esm", target: "node24",
     // The UMD entry wraps require(), hiding its relative imports from esbuild.
     alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
+    plugins: [{ name: "leveldb-binding", setup(builder) {
+      builder.onLoad({filter: /\/classic-level\/binding\.js$/}, () => ({
+        contents: 'module.exports = loadLevelBinding();'
+      }));
+    }}],
     // Use ws's portable implementation without probing for optional native addons.
     define: { CONCORDIUM_INSTALLED: "true", "process.env.WS_NO_BUFFER_UTIL": "true",
       "process.env.WS_NO_UTF_8_VALIDATE": "true" }, metafile: true, outfile,
-    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url); const loadLevelBinding = () => require("../../../Frameworks/classic-level.node");' }
   });
   for (const output of Object.values(metafile.outputs)) {
     for (const item of output.imports) {
@@ -51,7 +61,10 @@ async function installServer(resources) {
     const match = file.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
     if (match) packages.add(match[1]);
   }
-  const notices = [];
+  const notices = [
+    await readFile("node_modules/classic-level/deps/leveldb/leveldb-1.20/LICENSE", "utf8"),
+    await readFile("node_modules/classic-level/deps/snappy/snappy/COPYING", "utf8"),
+  ];
   for (const folder of [...packages].sort()) {
     const { name, version, license } = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
     const files = (await readdir(folder)).filter(f => /^(licen[cs]e|notice|copying)(\.|$)/i.test(f));
