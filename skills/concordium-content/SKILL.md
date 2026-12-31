@@ -7,7 +7,7 @@ description: Import campaigns and compendiums, edit journals, actors, items and 
 
 For advice only, use supplied material and bundled help. For live work, confirm the world and system with `describe_capabilities`. Keep source files intact. The GM and their AI supply content, game statistics and creative choices. Leave gaps visible rather than filling them.
 
-For guided adventure design or adaptation, read `adventure-authoring`. For adventure flowcharts and clue maps use `journal-diagrams`. For drafting, organizing or restyling journal pages, read `journal-authoring`. Skip it for a lookup, typo fix, verbatim import or permission check. Keep the existing layout and editable format for routine edits. Prefer native Markdown for new text unless the GM requests another format.
+For publishing a whole adventure to Foundry, guided adventure design or adaptation, read `adventure-authoring`. For adventure flowcharts and clue maps use `journal-diagrams`. For drafting, organizing or restyling journal pages, read `journal-authoring`. Skip it for a lookup, typo fix, verbatim import or permission check. Keep the existing layout and editable format for routine edits. Prefer native Markdown for new text unless the GM requests another format.
 
 For related edits, exclusions or an interrupted import, use the `review` guide with these content rules.
 

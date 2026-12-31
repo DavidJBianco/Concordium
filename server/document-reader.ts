@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { isLocalSessionSource } from "../shared/session-sources.mjs";
 import { checkout, installed } from "./profile.js";
-import { confined, missing, segment } from "./campaign-paths.js";
+import { confined, missing, referenceFile, segment } from "./campaign-paths.js";
 import type { CampaignWorkspace } from "./campaign-files.js";
 
 export const documentRequest = z.strictObject({
@@ -41,20 +41,6 @@ async function pdf(file: string, request: Request): Promise<Record<string, unkno
 }
 
 const supported = /\.(pdf|md|txt)$/i;
-
-// Read-only references can have punctuation excluded by the campaign writer.
-// Check each path component without interpreting filenames as URLs or globs.
-async function referenceFile(root: string, name: string) {
-  const parts = name.split("/");
-  if (!name || name.length > 4096 || parts.some(p => !p || p.startsWith(".") || /[\\\0]/.test(p)))
-    throw new Error("Choose a relative document path from the list.");
-  let file = root;
-  for (const part of parts) {
-    file = path.join(file, part);
-    if ((await lstat(file)).isSymbolicLink()) throw new Error("Linked documents are outside the reader’s scope.");
-  }
-  return file;
-}
 
 export async function readDocument(workspace: CampaignWorkspace, request: Request): Promise<Record<string, unknown>> {
   const { source, action } = request;

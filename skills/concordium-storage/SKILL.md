@@ -7,6 +7,8 @@ description: Manage campaign files, uploads, collisions, reference repairs, move
 
 For advice only, use bundled help without reading files, connecting to services or running commands. For live work confirm the world with `describe_capabilities`. Use `asset_library` with `operation: "capabilities"` to check the provider, actual root, picker access, limits and deletion support. Keep the GM's local materials, the shared library and Foundry world data distinct. Never upload recordings or transcripts. Never fall back to another library when a shared connection fails.
 
+For local asset selection, inventory or credits use `asset-preparation`. The offline `list_shared` and `copy_shared` operations use the optional workspace Assets folder, independently of the live library.
+
 Use the `review` guide for dependent repairs or an interrupted transfer. Keep the specific backup, overwrite and removal safeguards for each task.
 
 ## File changes

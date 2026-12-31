@@ -60,8 +60,8 @@ async function inventory(root: string, managed = false) {
   async function visit(folder: string) {
     for (const item of await readdir(path.join(root, folder), { withFileTypes: true })) {
       if (managed && !folder) {
-        if (!["Campaigns", "System Rules"].includes(item.name)) continue;
-        if (!item.isDirectory()) throw new Error("Expected real directories for Campaigns and System Rules.");
+        if (!["Campaigns", "System Rules", "Assets"].includes(item.name)) continue;
+        if (!item.isDirectory()) throw new Error("Expected real directories for Campaigns, System Rules and Assets.");
       }
       const name = path.join(folder, item.name);
       if (item.isDirectory()) {

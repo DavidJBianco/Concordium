@@ -116,6 +116,46 @@ test("GM journals distinguish linked titles from printed destinations", async ()
   }
 });
 
+test("journal and diagram guides keep partial evidence playable when stronger proof exists", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guide = id => skills.find(s => s.id === id).text;
+  const clues = guide("journal-authoring").split("## Secrets and clues")[1];
+  assert.match(clues, /partial evidence.*clue map.*AND.*prerequisites.*OR.*alternative routes/);
+  const map = guide("journal-diagrams").split("## Clue map")[1];
+  assert.match(map, /each viable case its own row.*evidence and source → what it establishes → outcome/);
+  assert.match(map, /difficulty.*automatic success.*Never invent thresholds.*strongest clue is missed/);
+});
+
+test("asset preparation separates selection, version approval and distribution", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { text } = (await loadBundle()).skills.find(s => s.id === "asset-preparation");
+  assert.match(text, /current adventure → current campaign → shared Assets.*first promising set/);
+  assert.match(text, /exact filename match.*Wait for GM confirmation/);
+  assert.match(text, /unchanged, confirmed selection for the same subject and purpose/);
+  assert.match(text, /Archive the previous approved file.*affected uses for review/);
+  assert.match(text, /Default to private GM use.*public noncommercial and commercial/);
+  assert.match(text, /general disclosure of actual AI involvement/);
+  const example = JSON.parse(text.split("```json\n")[1].split("```")[0]);
+  const [token] = example.assets;
+  assert.equal(token.approval, "pending");
+  assert.equal(token.rights.redistribution, "unknown");
+  assert.ok(token.sources.every(source => source.id.startsWith("campaign:") && source.version > 0));
+});
+
+test("Foundry adventures organize journals and prepare social NPCs as well as combatants", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const guide = id => skills.find(s => s.id === id).text;
+  const sidebar = guide("journal-authoring").split("## Organize the Foundry journal sidebar")[1].split("\n## ")[0];
+  assert.match(sidebar, /main adventure journal at the top level/);
+  assert.match(sidebar, /Player Handouts.*discovery order/);
+  assert.match(sidebar, /GM Reference.*private/);
+  assert.match(sidebar, /move existing entries in place.*`sorting` to `m`.*page access/);
+  assert.match(guide("adventure-authoring"), /sheet.*prototype token for every key NPC.*without a planned combat/);
+  assert.match(guide("character-management"), /every key NPC, including noncombatants.*let the GM choose/);
+});
+
 test("adventure publication examples always start with Markdown and add only requested targets", async () => {
   const { loadBundle } = await import("../dist/server/environment.js");
   const { skills } = await loadBundle();
@@ -129,15 +169,30 @@ test("adventure publication examples always start with Markdown and add only req
     "Publish Markdown": "Markdown",
     "Publish just the PDF": "Markdown → PDF",
     "Publish HTML": "Markdown → HTML",
-    "Publish to Foundry": "Markdown → Foundry Journals",
+    "Publish to Foundry": "Markdown → Foundry adventure",
+    "Publish to Foundry and PDF": "Markdown → PDF + Foundry adventure",
     "Publish Foundry Journals and PDF": "Markdown → PDF + Foundry Journals",
-    "Publish all formats": "Markdown → PDF + HTML + Foundry Journals",
+    "Publish all formats": "Markdown → PDF + HTML + Foundry adventure",
   });
   assert.match(publication, /cannot be published or verified.*pause dependent outputs/);
   assert.match(publication, /Foundry offline.*Markdown then PDF.*journal publication pending/);
   const journal = guide("journal-authoring");
   assert.match(journal, /Markdown is always the first publication target.*Reopen and compare/);
   assert.match(journal, /HTML\.\*\*.*Open the delivered copy offline/);
+});
+
+test("Foundry adventure publication reconciles playable documents and files before completion", async () => {
+  const { loadBundle } = await import("../dist/server/environment.js");
+  const { skills } = await loadBundle();
+  const publication = skills.find(s => s.id === "adventure-authoring").text
+    .split("### Publish a Foundry adventure")[1];
+  assert.match(publication, /Skip this setup for local exports, previews and journal-only requests/);
+  assert.match(publication, /prior UUIDs.*compendiums.*Reuse verified matches/);
+  assert.match(publication, /Actors and Items.*prototype token.*independent tokens/);
+  assert.match(publication, /Scene.*maps.*lighting.*inactive/);
+  assert.match(publication, /music and other audio.*playlists and tracks.*playback stopped/);
+  assert.match(publication, /journals.*handouts.*private/);
+  assert.match(publication, /incomplete while required components.*without duplicating/);
 });
 
 test("standalone preparation skips unrelated world checks even with a connected tab", async () => {
@@ -180,8 +235,13 @@ test("primary guides point to bundled specialties without repeating their detail
   // Each example identifies a step owned by the specialty. Actual choice
   // by a client requires the fresh-conversation checks in desktop-checks.
   const routes = [
+    ...["adventure-authoring", "character-management", "journal-authoring", "delivery", "storage"]
+      .map(id => [id, "asset-preparation", "transparent exterior"]),
     ["combat", "mechanics-design", "Meaningful only"],
     ["adventure-authoring", "simulated-playthrough", "three fresh runs"],
+    ["adventure-authoring", "character-management", "prototypeToken.texture.src"],
+    ["adventure-authoring", "scene-preparation", "clone_scene"],
+    ["adventure-authoring", "delivery", "PlaylistSound"],
     ["mechanics-design", "local-references", "nextPage"],
     ["dnd5e", "dnd5e.simulated-playthrough", "round ledger"],
     ["adventure-authoring", "mechanics-design", "Meaningful only"],

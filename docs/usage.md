@@ -8,7 +8,7 @@ Use the examples as prompts for your AI client. Start in a test world with a cur
 | --- | --- |
 | Connect | [Quick Start](quick-start.md) · [AI apps](#ai-apps) · [Pair the GM tab](#connect-the-gm-tab) · [Server controls](#manage-the-local-server) |
 | Learn what works in your world | [Game systems](#game-systems-and-switching-worlds) · [CoC7](#call-of-cthulhu-7th-edition) · [Dungeon Crawler Carl](#dungeon-crawler-carl) · [Built-in guides](#built-in-foundry-guides) |
-| Prepare an adventure | [Journals](#journal-pages) · [D&D characters](#build-a-dd-5e-character) · [Scenes](#prepare-a-scene-and-run-an-encounter) · [Lighting](#light-a-multi-level-scene) · [Roll tables](#prepare-and-draw-a-weighted-roll-table) |
+| Prepare an adventure | [Art and tokens](#prepare-assets) · [Journals](#journal-pages) · [D&D characters](#build-a-dd-5e-character) · [Scenes](#prepare-a-scene-and-run-an-encounter) · [Lighting](#light-a-multi-level-scene) · [Roll tables](#prepare-and-draw-a-weighted-roll-table) |
 | Check the players’ experience | [Roster and sight lines](#check-a-scene-or-roster) · [Handouts](#show-a-handout-to-selected-players) · [Scene transitions](#duplicate-or-cue-a-scene) |
 | Run an encounter | [Stage the encounter](#stage-a-playable-encounter) · [Read chat history](#read-chat-history) · [D&D skill challenges](#dd-5e-skill-challenges) · [Move a clue](#find-and-reposition-a-clue) · [Run combat](#run-a-combat-round) |
 | Organize campaign files | [Campaign folders](#manage-campaign-files) · [Named targets](#named-targets) · [Media](#stage-art-handouts-and-maps) · [S3](#use-s3-for-a-campaign) · [Link repairs](#move-assets-and-repair-links) · [Backups](#back-up-and-restore) |
@@ -182,6 +182,7 @@ Your AI app can read shared guides, system guides and specialized procedures bef
 | **Setup** | Starting or adopting a world, pairing a GM browser and assessing existing content |
 | **Content Management** | Imports, journal edits, permissions, links, private notes, actors, items and roll tables |
 | **Adventure Authoring** (development build) | [Develop an idea with Guided](#develop-an-adventure), [adapt an existing adventure](#adapt-an-adventure), check continuity, track preparation and [publish an adventure](#publish-an-adventure) |
+| **Asset Preparation** (development build) | [Select or revise art, prepare tokens, track dependencies and generate credits](#prepare-assets) |
 | **Mechanics Design** (development build) | [Assess checks, encounter difficulty and cumulative risk](#assess-adventure-mechanics) in D&D 5e, CoC7 or Dungeon Crawler Carl |
 | **Journal Diagrams** (development build) | [Adventure flowcharts and investigation clue maps](#adventure-diagrams) for the GM |
 | **Journal Authoring** (development build) | Drafting, organizing and restyling journal pages, read-aloud text, NPC references and clues |
@@ -272,6 +273,22 @@ Your assistant shows new and revised assets for approval unless you waive that r
 
 > Start with the lantern room. Leave the keeper’s cottage in outline until I decide what the keeper knows. After the first scene, pause only at the end of each chapter.
 
+## Prepare assets
+
+In the development build, use **Asset Preparation** with an adventure or on its own. Your AI client supplies the creative tools. You can find existing artwork, review a proposed illustration or inventory a campaign without opening Foundry.
+
+> Find the quay guard’s portrait in Port. Let me confirm it, then prepare a framed token. Use the same brass frame as the rest of the watch.
+
+The assistant checks the current adventure, then the campaign, then your optional shared collection. It stops at likely matches and asks you to confirm even an exact filename. You can specify a source, ask it to keep looking or request a broader search including Foundry. A previously confirmed file can be reused unchanged for the same purpose.
+
+- **Shared collection.** Put reusable files anywhere under `~/Documents/Concordium/Assets/` or your [selected workspace](#change-the-campaign-folder). The folder is optional. No naming scheme or index is required. The companion can search it and copy confirmed files into a campaign. A legacy campaign folder grants no access to adjacent folders.
+- **Style.** Establish art direction when it first matters. The assistant records approved references and recurring features, with adventure and category exceptions. Framed portraits are the token default. Review the composition at full and tabletop size. You can request another style or delegate a batch of portraits without granting permission to share them.
+- **Revisions.** Before replacing an approved portrait, review which tokens and journal pages depend on it. Keep the previous approved version in the archive. Choose which derivatives to refresh. The assistant records outstanding changes for the next session.
+- **Continuity.** The assistant maintains private `notes/authoring.md` and `notes/assets.json` within `campaign/` and each relevant `adventures/<name>/` directory. These describe decisions, approvals, provenance and dependencies. Keep the actual files with your campaign so another client can use them.
+- **Credits.** Ask for a `CREDITS.md` from the inventory. The assistant preserves acknowledgments, records known sources and raises missing permissions when relevant. A private PDF and a public download have different audiences. Tell it if you intend to distribute the adventure to your group, publicly or commercially. Distributed editions default to a general disclosure of AI assistance where applicable. Review rights and credits before distribution.
+
+> Inventory the campaign art. Show me possible duplicates and which assets still need attribution. Leave all artwork in place.
+
 ## Review an adventure proposal
 
 In Guided and Adapt, review the structure and journal plan together before drafting. Your assistant shows the private proposal directly in chat where possible. A text-only chat can use headings, numbered choices and arrows. The same review can include an optional linked HTML copy or a printable PDF when your client supports files.
@@ -342,9 +359,16 @@ In the development build, Guided and Adapt keep manuscript approval, preparation
 | Publish the approved adventure as Markdown. | Editable Markdown with local references |
 | Publish the GM journal as a PDF. | Markdown, then a complete PDF with linked titles and printed destinations |
 | Publish the first chapter as HTML. | Markdown for that chapter, then an offline HTML edition with working navigation |
+| Publish the adventure to Foundry. | Markdown, then the adventure and its required world documents and assets |
 | Publish to Foundry Journals and PDF. | Markdown, then the PDF and editable Foundry journals |
 
-Your client needs suitable file and rendering tools for local exports. Foundry is only needed for the world edition or material available exclusively there. If the world is offline, your assistant can finish the local editions from approved local files and record the journal publication as pending. On resumption it checks the source revision before continuing. Publishing HTML saves a local edition. Hosting it online or revealing materials to players requires separate instructions.
+**Publishing an adventure to Foundry** includes the selected chapters’ journals, handouts, actors, items, scenes, maps, approved artwork, supplied music, other audio and playlists. The assistant checks existing documents and files first, imports or creates what is missing and verifies the result. For example, you can drag a creature from the Actors sidebar even if you prefer to place it yourself. Missing required components stay on the private checklist and keep the Foundry edition incomplete. Ask for just the journals to skip world setup.
+
+The roster includes a sheet and a ready-to-place token for every key NPC, including social characters. A patron who unexpectedly joins an expedition can use the same actor throughout the adventure. If there’s no agreed stat block, choose a template before import.
+
+Publication keeps new content private. Specify any starting token placements, player access, scene activation or playback separately. Supply your own audio and specify whether you want scene autoplay.
+
+Your client needs suitable file and rendering tools for local exports. Foundry is only needed for the world edition or material available exclusively there. If the world is offline, your assistant can finish the local editions from approved local files and record the remaining Foundry work as pending. On resumption it checks the source revision before continuing. Publishing HTML saves a local edition. Hosting it online or revealing materials to players requires separate instructions.
 
 ## Adventure diagrams
 
@@ -353,7 +377,7 @@ In **Guided**, sketch the routes as you develop the adventure. In **Adapt**, cho
 | GM question | View |
 | --- | --- |
 | Where can the party go next? | The **adventure flowchart** shows the opening, linked scenes, branches, deadlines and possible outcomes from top to bottom. |
-| What would establish this conclusion? | The **clue map** follows evidence from left to right. It shows where each clue comes from, which clues must go together (**AND**) and which offer alternative routes (**OR**). Use it for a single investigation or an entire mystery in any system. |
+| What would establish this conclusion? | The **clue map** follows evidence from left to right. It shows where each clue comes from, which clues must go together (**AND**) and which offer alternative routes (**OR**). When stronger evidence changes the outcome, separate rows show what each case proves and what the party can achieve with it. |
 
 > Give me a flowchart for the whole adventure and a separate clue map just for the trial. The confession clears Ed on its own. Without it, the party needs the ledger plus either the oath or the ship’s log.
 
@@ -366,6 +390,10 @@ An adventure overview opens with a short cast list before the backstory. Use the
 In the development build, **Journal Authoring** (`journal-authoring`) can draft pages from supplied notes before you connect Foundry. Try “Turn these notes into a private GM page and show me the draft here.” Your assistant uses **Content Management** (`content`) for permissions and saving. Routine corrections and verbatim imports need only Content Management.
 
 Ask for a proposed outline before importing. Keep a short adventure in one journal, or use a campaign journal to link adventures, phases and major locations. You can mix both approaches. For example, “Group the five village locations together, give the lighthouse its own journal and keep recurring characters on a private Key NPCs page in the campaign journal. Show me the outline first.”
+
+For a dedicated one-shot, keep the main journal at the top level. Foundry lists folders before loose journals. **Player Handouts** groups props and player maps in likely discovery order. **GM Reference** groups private notes, annotated maps and art collections. Moving entries into folders preserves their individual access settings. You still decide when to share each handout.
+
+For a campaign, keep the campaign overview at the top and repeat this arrangement inside each adventure folder. Add chapter, location or NPC folders only when there are several separate journals to organize.
 
 Journal Authoring defaults to **Classic** for new and adapted adventure scenes. Connected prose uses headings and subheadings for navigation in Foundry. Each scene opens with a description and purpose for the GM. Include immediate observations and any entry checks, followed by key information such as motives, triggers and consequences. Optional read-aloud text appears when the characters experience it. Several scenes can share one location description, and a scene can span several locations. You can also request Compact or Hybrid. Routine edits keep the existing layout.
 
@@ -726,11 +754,20 @@ Use [a separate profile](cli.md#profiles-and-settings) for tests that should sta
 
 ### Change the campaign folder
 
-In the development build, stop the server and open **General Settings → Workspace folder**. Use **Choose Workspace** to select the parent of `Campaigns/` and `System Rules/`. The default is `~/Documents/Concordium/`. Concordium creates `Campaigns/` there if needed. A custom campaign folder from an earlier build stays available as **Campaign folder (legacy)** until you choose a workspace. Earlier releases use **Campaign folder → Choose Folder** and expect the campaign collection itself. Restart the server and reconnect your clients.
+In the development build, stop the server and open **General Settings → Workspace folder**. Use **Choose Workspace** to select the parent of `Campaigns/` and the optional `Assets/` and `System Rules/` folders. The default is `~/Documents/Concordium/`. Concordium creates `Campaigns/` there if needed. A custom campaign folder from an earlier build stays available as **Campaign folder (legacy)** until you choose a workspace. Earlier releases use **Campaign folder → Choose Folder** and expect the campaign collection itself. Restart the server and reconnect your clients.
 
-Switching folders leaves the old files in place. **Move Workspace** in the **…** menu moves the campaigns and shared rules together. Other workspace files stay where they are. A legacy move carries only the selected campaign collection. Your registration, credentials, targets, logs and backups stay with the profile. See [campaign folder commands](cli.md#campaign-folders) for scripted changes.
+Switching folders leaves the old files in place. **Move Workspace** in the **…** menu moves the campaigns, shared assets and shared rules together. Other workspace files stay where they are. A legacy move carries only the selected campaign collection. Your registration, credentials, targets, logs and backups stay with the profile. See [campaign folder commands](cli.md#campaign-folders) for scripted changes.
 
 Before a move, back up the collection and pause other edits and sync. The parent folder must exist and the destination must be new. Concordium checks the file list, empty directories and SHA-256 hashes before switching the configuration and removing verified originals. Links and special files block the move. If copying or verification fails, the original stays selected. Inspect any partial destination before retrying.
+
+### Shared assets
+
+The optional `Assets/` folder sits beside `Campaigns/`. See [Prepare assets](#prepare-assets) for selection, approvals and credits. Its contents are available across campaigns in that workspace. Keep private campaign art in its own campaign.
+
+Two `asset_library` operations work offline without a GM tab, world context or remote storage. Supply the selected campaign. Neither operation modifies the shared collection.
+
+1. Use `list_shared` with an optional shared-relative directory in `path` and a case-insensitive substring in `query`. Pass `nextOffset` as `offset` until it returns null. An absent folder or a legacy collection returns `available: false`.
+2. For a supported file, use `copy_shared` with the shared-relative `path` and a new campaign-relative `destination` of the same file type. Review the selection with the GM. Repeat the same request with the returned `review` after confirmation. A changed source requires a new review. Existing destinations are never replaced. Keep local session recordings and transcripts out of the collection.
 
 ### Shared system rules
 

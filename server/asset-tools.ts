@@ -23,6 +23,7 @@ import { publicRoot, matchesLibrary, type SharedLibrary, type StorageConfig } fr
 import type { DependencyScan } from "../shared/assets.js";
 import { foundryAssetPath, parseAssetReference } from "../shared/asset-path.js";
 import { archiveDir, archives, backup, unpack } from "./asset-archives.js";
+import { copyShared, listShared, sharedRoot, sharedSource } from "./shared-assets.js";
 
 const name = z.string().min(1).max(1024);
 const base = z.object({ campaign: name.optional() });
@@ -299,6 +300,8 @@ async function uploadInput(c: Context, i: z.infer<typeof uploadSchema>, dir: str
 }
 const manageSchema = base.extend({
   operation: z.enum([
+    "list_shared",
+    "copy_shared",
     "capabilities",
     "list",
     "stat",
@@ -318,8 +321,22 @@ const manageSchema = base.extend({
   packs: z.array(name).optional(),
 });
 async function manage(c: Context, i: z.infer<typeof manageSchema>, dir: string) {
-  const store = await c.store();
   const op = i.operation;
+  if (op === "list_shared") return listShared(await sharedRoot(c.ws), i);
+  if (op === "copy_shared") {
+    const campaign = required(i.campaign, "Specify the destination campaign.");
+    const source = required(i.path, "Specify the shared asset path.");
+    const destination = required(i.destination, "Specify a new campaign-relative destination.");
+    const { file, size, sha256 } = await sharedSource(await sharedRoot(c.ws), source, destination);
+    const target = await c.local(destination);
+    const details = { campaign, source, destination, size, sha256 };
+    const review = token(op, file, target, details);
+    if (!i.review) return { status: "review", ...details, review };
+    if (i.review !== review) throw new Error("Shared file or destination changed. Review again.");
+    await copyShared(file, await c.local(destination, true), sha256);
+    return { status: "copied", ...details };
+  }
+  const store = await c.store();
   if (op === "move" || op === "rename") {
     await c.connect();
     c.bridge.require?.("asset_scan", "asset_repair");
@@ -821,7 +838,8 @@ export function registerAssetTools(
           const req = ctx?.mcpReq;
           const progressToken = req?._meta?.progressToken;
           const readiness = name === "asset_references" && (i as { operation: string }).operation === "readiness";
-          const withoutLibrary = readiness || (name === "asset_backup" && ["list", "verify"].includes((i as { operation: string }).operation))
+          const shared = name === "asset_library" && ["list_shared", "copy_shared"].includes((i as { operation: string }).operation);
+          const withoutLibrary = shared || readiness || (name === "asset_backup" && ["list", "verify"].includes((i as { operation: string }).operation))
             || (name === "restore_assets" && (i as { scope: string }).scope === "workspace");
           if (!withoutLibrary || readiness) bridge.checkContext?.(worldContext);
           if (!withoutLibrary) bridge.assetScope?.();
@@ -861,7 +879,7 @@ export function registerAssetTools(
   }
   tool(
     "asset_library",
-    "Manage campaign-relative assets. List recursively, hash with stat, download to a new local destination or the GM browser. Move, rename and delete require a reviewed preview. Moves retain originals and return a reference review.",
+    "Offline list_shared searches workspace Assets by path or query. For copy_shared supply campaign, shared path and new campaign-relative destination, then repeat with review after GM confirmation. For the live library list recursively, hash with stat, download to a new local destination or the GM browser. Move, rename and delete require a reviewed preview. Moves retain originals and return a reference review.",
     manageSchema,
     manage,
   );

@@ -7,6 +7,8 @@ description: Stage media, show handouts, reveal scenes, whisper clues or control
 
 For advice only, leave the game and personal files untouched. Before live work use `describe_capabilities` and confirm the intended world. Separate staging from player delivery. Importing a file never authorizes a reveal, activation or playback.
 
+Use `asset-preparation` for sourcing or producing artwork and props. Skip it for staging, showing or playing approved media.
+
 For a coordinated set of repairs or placement changes, use the `review` guide. Keep staging and delivery approvals separate.
 
 ## Stage approved files

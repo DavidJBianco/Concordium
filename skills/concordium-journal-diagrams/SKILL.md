@@ -42,6 +42,8 @@ This example shows two sites in either order and two independent rulings at one 
 
 Read left to right, one question per panel. Work backward from each conclusion. Link each clue to its source scene and give its discovery trigger. Keep flexible leads unassigned. Show intermediate inferences before outcomes. Group prerequisites inside a border and label **AND** for all required, **OR** for alternatives. Use a separate route for direct evidence. Preserve uncertainty, partial results and time limits. A lead may suggest a next step without proving anything.
 
+When evidence has different strengths, give each viable case its own row, from weakest to strongest. Show **evidence and source → what it establishes → outcome**. Label combinations within a row. Include the agreed change in difficulty, consequence or automatic success where applicable. Preserve any rules for choosing a case or retrying. Never invent thresholds or require every row in sequence. Check what remains possible if the strongest clue is missed.
+
 This example isolates the fraud ruling. Either record establishes access. Access and the rubbing together suffice, as does voluntary testimony alone. Repeat the panel for other conclusions, including any that can change independently.
 
 ```html

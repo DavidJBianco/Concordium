@@ -35,6 +35,20 @@ export async function confined(root: string, name: string, createParents = false
   return current;
 }
 
+// Read-only references can have punctuation excluded by the campaign writer.
+// Check each path component without interpreting filenames as URLs or globs.
+export async function referenceFile(root: string, name: string) {
+  const parts = name.split("/");
+  if (!name || name.length > 4096 || parts.some(p => !p || p.startsWith(".") || /[\\\0]/.test(p)))
+    throw new Error("Choose a relative file path from the list.");
+  let file = root;
+  for (const part of parts) {
+    file = path.join(file, part);
+    if ((await lstat(file)).isSymbolicLink()) throw new Error("Linked files are outside the reader’s scope.");
+  }
+  return file;
+}
+
 export const folders = {
   note: "notes", session: "notes/sessions", character: "characters", item: "items", map: "maps",
   recording: "notes/sessions/<subject>/recordings", transcript: "notes/sessions/<subject>/transcripts",

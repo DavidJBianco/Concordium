@@ -13,6 +13,14 @@ function fixture() {
   return { actor, token, pos };
 }
 
+test("journal folders support manual sorting while entries carry their own position", () => {
+  checkWrite("Folder", { name: "Handouts", type: "JournalEntry", sorting: "m" });
+  checkWrite("Folder", { sorting: "a" });
+  checkWrite("JournalEntry", { folder: "handouts", sort: 100000 });
+  assert.throws(() => checkWrite("JournalEntry", { sorting: "m" }), /Unsupported write field/);
+  assert.throws(() => checkWrite("Folder", { ownership: {} }), /Unsupported write field/);
+});
+
 test("partial movement and committed errors return evidence without replaying", async () => {
   const { token, pos } = fixture();
   let calls = 0;

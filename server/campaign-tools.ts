@@ -8,7 +8,7 @@ import { documentRequest, readDocument } from "./document-reader.js";
 
 // Discovery must work even when a named target's local campaign cannot be read.
 export function campaignInstructions(campaign?: string) {
-  const selection = "Only for authorized local campaign work, call campaign_context on selection or switch. Replace prior campaign guidance with the current instructions, subject to the GM’s request. Keep recordings and transcripts local, including excerpts.";
+  const selection = "Only for authorized local campaign work, call campaign_context on selection or switch. Before starting or resuming that work, read applicable campaign and adventure notes (notes/authoring.md and relevant notes/assets.json in each scope). Honor current GM instructions and earlier approvals. Save significant decisions, permissions, revisions and open work in the appropriate private notes for the next client. Replace prior campaign guidance on switch. Keep recordings and transcripts local, including excerpts.";
   return campaign ? "Selected campaign: " + campaign + "\n" + selection : selection;
 }
 

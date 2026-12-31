@@ -96,7 +96,7 @@ const scopes: Record<DocumentType, Scope> = {
   Macro: { updateOnly: true, write: editableAssets.Macro },
   Cards: { updateOnly: true, write: editableAssets.Cards },
   Card: { parent: "Cards", updateOnly: true, write: editableAssets.Card },
-  Folder: { write: ["name", "type", "folder", "sort", "color"] }
+  Folder: { write: ["name", "type", "folder", "sort", "sorting", "color"] }
 };
 export function resolve(uuid: string): Doc {
   const [root, id, ...children] = uuid.split(".");

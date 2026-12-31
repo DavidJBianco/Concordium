@@ -5,7 +5,11 @@ description: Create actors or pregens, grant items, set ownership, update portra
 
 # Prepare actors, inventory and tokens
 
+For finding, creating or revising portraits and token artwork, load `asset-preparation`. Skip it for assigning a confirmed file or updating existing placements.
+
 For authorized local rulebook lookups during character preparation, use `local-references`.
+
+When publishing an adventure to Foundry, verify a usable sheet and prototype token for every key NPC, including noncombatants. Reuse the same world actor across appearances. If no statistics are established, propose an appropriate system template and let the GM choose. For a unique recurring NPC, consider a linked token to carry state between scenes. Check name, image, size, disposition and linkage after import. Keep placements, player control and sharing separate.
 
 For advice stay offline. For live edits check `describe_capabilities`, the actor and current permissions. Confirm supported fields with `describe_document_type`. Use `apply_document_batch` for supported creation. Use the active system’s character procedure for progression. Keep private notes off player-owned documents. Check current values and approved exclusions before edits. After a partial or unknown result reconcile the actual actors, inventory and tokens before continuing.
 

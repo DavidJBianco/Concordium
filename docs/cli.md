@@ -93,7 +93,7 @@ From a development checkout, close clients that might reconnect, then run `node 
 
 | Goal | Command |
 |---|---|
-| Select a workspace containing Campaigns and optional System Rules | `node dist/server/cli.js workspace select "$HOME/Documents/Concordium"` |
+| Select a workspace containing Campaigns and optional System Rules and Assets | `node dist/server/cli.js workspace select "$HOME/Documents/Concordium"` |
 | Move the managed folders into a new workspace | `node dist/server/cli.js workspace relocate "/Volumes/Games/Concordium"` |
 | Use a legacy campaign collection in place | `node dist/server/cli.js workspace use "/Volumes/Games/Campaigns"` |
 | Move just a legacy campaign collection | `node dist/server/cli.js workspace move "/Volumes/Games/Other Campaigns"` |

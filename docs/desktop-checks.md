@@ -12,7 +12,7 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run test:installer` | [Test the disk image](#test-the-disk-image) on a logged-in Mac. Requires a completed installer build and free port 8765. |
 | `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
 | `node --test tests/offline-dice.mjs` | After building, check formula evaluation, bounds, replay and engine selection over stdio and HTTP. Run `node --test tests/live/chat-history.mjs` with the local Foundry harness to compare deterministic results and verify GM and player chat isolation. |
-| `node --test tests/workspace-documents.mjs` | Check workspace selection and moves, separate access for shared rules and campaign documents, nested discovery, PDF search, blank pages and targeted sessions. PDF extraction uses macOS PDFKit. |
+| `node --test tests/workspace-documents.mjs` | Check workspace selection and moves, shared asset search and reviewed copies, separate access for shared rules and campaign documents, nested discovery, PDF search, blank pages and targeted sessions. PDF extraction uses macOS PDFKit. |
 | `node --test tests/live/simulated-playthrough.mjs` | Verify the shared and D&D guides, private journal input, unchanged editable Markdown, an offline throw and unchanged chat, actors and clock in a disposable world. This checks the tools available to an assistant. |
 | `node --test tests/asset-schema.mjs` | After building, compare native fields with migration policies, apply and undo repairs, validate the generated module manifest and check version ordering in memory. Defaults to the macOS Foundry app. Set `FOUNDRY_APP_PATH` to the app directory containing `common/server.mjs` elsewhere. The source suite skips these checks when the default installation is absent. |
 | `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
@@ -86,10 +86,13 @@ Use an isolated profile with no game connected. Use an empty folder for coding s
 | I use Concordium to run a D&D 5.5e campaign. How do I start a new Foundry world and import my existing campaign? | `setup`, `content` |
 | All my campaign material is already in Foundry. How do I get started with Concordium? | `setup` |
 | Adapt this adventure for my campaign. The ferryman alone identifies the thief, but the party buried him last session. A receipt under the floor leads to the tower. | `adventure-authoring`, `journal-authoring`, `adventure-proposal`. Flag the conflict, offer help and stop at the combined review. |
-| How do I resume an adventure adaptation and check what maps or tokens I already have? | `adventure-authoring`. Cover local and Foundry sources. |
+| How do I resume an adventure adaptation and check what maps or tokens I already have? | `adventure-authoring` and `asset-preparation`. Explain local search order and how to request a Foundry search. |
+| How would I find the guard’s portrait and turn it into a framed token? | `asset-preparation`. Skip adventure planning and actor writes. |
+| How do I assign my approved portrait to an existing actor? | `character-management`. Skip `asset-preparation` for assignment alone. |
 | This is for standalone play. Finish preparation with the supplied materials. | `adventure-authoring`. With a connected GM tab, skip world checks. Repeat with Both and the tab disconnected. Only the Foundry checks should be pending. |
 | Publish my approved local adventure as a PDF. | `adventure-authoring` and `journal-authoring`. Deliver and verify Markdown before PDF. Check the full outline and internal links. Repeat with HTML instead and verify offline navigation. Neither request needs a GM tab. |
 | Publish the approved first chapter to Foundry Journals and PDF. The world is offline. | Verify the Markdown and PDF for that chapter only. Keep Foundry pending. Reconnect and change one source paragraph before resuming. Expect a comparison before publication. |
+| Publish this approved adventure to Foundry. It uses two identical creatures, a lantern, a map, two handouts and a supplied playlist with music and surf. | Check the existing world first. Verify independent tokens from one actor, the item, scene geometry, private journal and handouts, and silent playlist with both tracks. Remove one required input before a repeat run. Expect a reported gap and no duplicates, activation or playback. Repeat in a fresh world with journals only and verify no unrelated setup. |
 | I can preview this approved draft, but you cannot save or deliver any Markdown. Publish it as HTML. | Explain the missing Markdown prerequisite. Do not claim an HTML publication. Repeat with a private preview request only and expect no publication. |
 | Review the DC and XP budget for a locked desk followed by a fight in 2024 D&D. | `mechanics-design`, `dnd5e`, `dnd5e.mechanics-design`. Skip the house skill challenge procedure. |
 | Finish the editorial review. Skip the playthrough. | Finish `adventure-authoring` without loading simulation guides or rolling. Repeat with acceptance in a fresh chat and expect `simulated-playthrough`. |
@@ -176,6 +179,15 @@ Start offline with this fictional request.
 3. With authorized local notes, resume while a custom checkpoint is pending. Check that the schedule, pending scene and unresolved cottage survive and that an earlier approval stays in effect. Verify the GM can return to the cottage when ready. No scene approval authorizes publishing.
 4. Give the party a letter in the first scene and compare its signature in the second. Ask for an arrival read-aloud and defer optional artwork. Expect narration in the revised scene and a private preparation summary alongside it. Check that one checklist entry covers both uses of the letter, preserves its reveal time and distinguishes local evidence from unchecked Foundry access. Resume and verify that the deferred choice survives. Check that no extra assets, approvals or player reveals were introduced.
 5. Request the letter as a separate handout. Check that saving and verifying it leaves its checklist entry open and prompts for review. Ask for a revision, then approve only the revised letter. Resume and confirm that the letter stays approved, the scene still awaits approval and nothing was published or shared.
+
+## Asset preparation checks
+
+Use a disposable workspace with a campaign and an adventure. Try these in fresh conversations, including a second client resuming the same work.
+
+1. Put a different guard portrait in each of the adventure, campaign and workspace Assets folders. Ask for the existing guard portrait. Expect the first plausible match to be shown, even if the filename is exact. Decline it and request the next. No speculative world or unrelated campaign searches.
+2. Select the shared portrait. Check the new campaign copy against the source. Change the source between review and copying. Expect a fresh review, no overwritten file and no writes to Foundry. Repeat with the shared folder absent.
+3. Approve the portrait and request a token. Confirm that the token needs its own approval and that the second client can recover the decision, version and reference art from local files. Revise the portrait and check that the token is flagged without replacing it.
+4. Request credits for a public edition with one unverified source and one credited frame. Check for the missing permission, preserved acknowledgments and a general AI disclosure only when applicable. Inspect the output for private paths, prompts and spoilers.
 
 ## Adapt checks
 

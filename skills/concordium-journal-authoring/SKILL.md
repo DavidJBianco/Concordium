@@ -9,6 +9,8 @@ Use this shared guide to shape supplied material into usable journal pages. For 
 
 For routine reads, corrections or verbatim imports use `content`. For authorized Foundry work, first call `describe_capabilities` and confirm the world and system. Use `content` for permission advice, document links, writes and verification. Headings and blockquotes give no access protection. Keep GM notes separate from player material and check the parent and page before writing. A draft never authorizes a write or reveal.
 
+For art direction, illustrated props or credits load `asset-preparation`. Skip it for handout wording or page layout alone.
+
 ## Choose the presentation
 
 Recommend an adapted preview for existing material. Offer edits or import as-is. Preserve format on copies. For new text prefer native Markdown where supported, unless the GM requests another format. Keep reference handouts concise. Preserve the voice and formatting of in-world letters, diaries and similar artifacts.
@@ -24,6 +26,16 @@ For a GM overview of scene connections offer an adventure flowchart. For tracing
 Recommend a grouping during authoring. Explain the tradeoff between fewer windows and easier navigation or side-by-side reference. Let the GM keep, split or regroup any subset before import. A short adventure usually fits in one entry. For multiple adventures or phases, offer a campaign journal with shared context and links to adventure, phase or major location journals. Group related locations even when others stand alone. Separate material with different audiences.
 
 Offer a private **Key NPCs** page when the cast warrants it. Put recurring figures at campaign level and local ones with their adventure or phase. Use a heading per name, roleplaying cues, motives, secrets, what they know versus what they will share and links to relevant scenes. Repeat immediate reactions in the scene. Avoid duplicating biographies.
+
+## Organize the Foundry journal sidebar
+
+Plan the sidebar alongside the outline. Follow the world's existing conventions first. For a dedicated one-shot keep the main adventure journal at the top level. In a campaign keep the campaign overview at the top level and each adventure overview directly inside its adventure folder. Keep a small adventure in one entry when practical.
+
+- **Player Handouts** holds separate player-safe entries in likely discovery order. Keep related props together. Use neutral titles that do not spoil the investigation.
+- **GM Reference** holds separate private notes, annotated maps, charts and artwork collections in likely lookup order. Keep short reference pages in the main journal.
+- For larger collections consider **Chapters**, **Locations** or **NPCs** only when several separate entries warrant them. Skip empty folders and avoid a second copy of an entry. Link shared references from the overview.
+
+Obtain approval for new folders as described in `content`. For authorized changes move existing entries in place. Check `describe_document_type` for Folder and JournalEntry. Set a new ordered JournalEntry folder's `sorting` to `m` (manual) and assign spaced numeric `sort` values to its entries. The entry's `folder` takes the folder ID. Alphabetical sorting ignores entry sort values. Respect an existing manual order and the GM's root sorting preference. If manual order is unavailable, offer an ordered index or approved numeric prefixes. Verify the displayed order where possible, UUIDs, links and parent and page access. Folder membership never grants or protects access.
 
 ## Navigation and complete journal exports
 
@@ -81,3 +93,4 @@ In any system, an investigation can occupy one scene or the whole adventure. Pre
 
 - Distinguish the underlying fact from the evidence characters can find. Put each clue with its source, discovery trigger and any lead it opens. Respect fixed locations, witnesses and checks. Keep flexible secrets available to the GM. Suggest new opportunities only when invited, without moving established evidence or assuming discovery.
 - For several connected leads, offer a GM reference grouped by conclusion. Link back to the scenes that supply evidence. Flag missing or fragile paths for review and keep player theories separate from confirmed discoveries. Use the active system guide for mechanics.
+- When stronger evidence improves an outcome, show what each case establishes and what the party can still achieve with partial evidence. Carry those differences into the clue map. Reserve **AND** for genuine prerequisites within a case and **OR** for alternative routes. Keep the strongest proof optional whenever a weaker case can succeed.

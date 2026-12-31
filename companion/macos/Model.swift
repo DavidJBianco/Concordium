@@ -225,14 +225,14 @@ struct ConnectionStatus: Equatable {
         if move {
             panel = NSSavePanel()
             panel.nameFieldStringValue = "Concordium"
-            panel.message = "Close open files first. Concordium moves Campaigns and any shared System Rules, verifying the copies before removing the originals. Other folders stay in place."
+            panel.message = "Close open files first. Concordium moves Campaigns and any shared System Rules and Assets folders, verifying the copies before removing the originals. Other folders stay in place."
             panel.prompt = "Move Workspace"
         } else {
             let picker = NSOpenPanel()
             picker.canChooseDirectories = true
             picker.canChooseFiles = false
             picker.canCreateDirectories = true
-            picker.message = "Choose the folder containing Campaigns and optional System Rules. Concordium creates Campaigns if missing. Your files stay where they are."
+            picker.message = "Choose the folder containing Campaigns and optional System Rules and Assets folders. Concordium creates Campaigns if missing. Your files stay where they are."
             picker.prompt = "Choose Workspace"
             panel = picker
         }

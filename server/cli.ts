@@ -16,7 +16,7 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   settings                             Show companion preferences and checkout details
   configure [--origin URL] [--http | --no-http]
   workspace show                       Print current and default campaign folders
-  workspace select PATH                Use a workspace with Campaigns and optional System Rules
+  workspace select PATH                Use a workspace with Campaigns with optional System Rules and Assets
   workspace relocate PATH              Move both managed folders to a new workspace
   workspace use PATH                   Switch to an existing folder without moving files
   workspace move PATH                  Move the collection to a new folder after verification

@@ -94,7 +94,7 @@ struct GeneralSettings: View {
                 }
                 Divider()
                 SettingLabel(info.workspaceRoot == nil ? "Campaign folder (legacy)" : "Workspace folder",
-                             "AI apps can edit Campaigns and read System Rules in a workspace. Choosing a workspace leaves your files in place.")
+                             "AI apps can edit Campaigns and read System Rules and Assets in a workspace. Choosing a workspace leaves your files in place.")
                 folder
             }.padding(12)
         }
