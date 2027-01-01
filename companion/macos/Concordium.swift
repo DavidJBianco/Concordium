@@ -65,6 +65,9 @@ enum SectionID: String, CaseIterable, Identifiable {
         .defaultLaunchBehavior(menuOnly ? .suppressed : .presented)
         .commands {
             CommandGroup(replacing: .appInfo) { AboutButton() }
+            CommandGroup(replacing: .appTermination) {
+                Button("Quit Concordium") { MenuControls.quit(model) }.keyboardShortcut("q")
+            }
         }
 
         Window("About Concordium", id: "about") {
@@ -147,8 +150,12 @@ struct MenuControls: View {
     }
 
     static func quit(_ model: Model) {
-        model.release()
-        NSApp.terminate(nil)
+        // Keep the owner alive through pending work. If the cooperative
+        // deadline expires, leave the delay notice visible and allow retry.
+        Task {
+            if model.holding { await model.stop() }
+            if !model.holding { NSApp.terminate(nil) }
+        }
     }
 
     var body: some View {

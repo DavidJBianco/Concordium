@@ -54,7 +54,7 @@ Concordium includes adapters for the following game systems.
 You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 
 1. **Install the companion.** Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) and expand **Assets** for the latest release. Download and open the `.dmg`, drag **Concordium** into **Applications**, then launch it. If macOS blocks the app, follow the [first-launch instructions](docs/quick-start.md#if-macos-blocks-the-first-launch).
-2. **Connect your AI client.** In the companion’s **AI Apps** tab, choose your client, click **Configure**, then quit and reopen the client.
+2. **Connect your AI client.** In the companion’s **AI Apps** tab, [choose your client](docs/usage.md#ai-apps), confirm **Configure** or review **Replace…**, then quit and reopen the client.
 3. **Install the Foundry module.** Under **Assets** on the same release, right-click `module.json` and copy its link address. In Foundry Setup, open **Add-on Modules → Install Module**, paste the link into **Manifest URL**, and click **Install**.
 4. **Pair your GM tab.** Open the world as GM, enable **Concordium** under **Settings → Manage Modules**, and save. Verify the site, world, and GM in the companion, then enter the code shown in Foundry. Keep the companion running and the GM tab open.
 

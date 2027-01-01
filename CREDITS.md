@@ -10,7 +10,7 @@ The [MIT license](LICENSE) covers the project’s source and original artwork, i
 
 | Component | Outside software | Where to find the credits |
 | --- | --- | --- |
-| macOS companion | The installer includes Node.js and the local server’s libraries, including the Model Context Protocol SDK. | The [macOS packager](scripts/package-macos.mjs) writes `Node-LICENSE.txt` and `Third-party notices.txt` to the app’s `Contents/Resources` folder. |
+| macOS companion | The installer includes Node.js and the local server’s libraries, including Artificium Server, Artificium Clients, the JSON and TOML parsers and the Model Context Protocol SDK. | The [macOS packager](scripts/package-macos.mjs) writes `Node-LICENSE.txt` and `Third-party notices.txt` to the app’s `Contents/Resources` folder. |
 | Foundry module | Zod by Colin McDonnell validates data. The tssrp6a library by Benjamin Grosse, Dmitry Bufistov and Denis Kruschinski supports browser pairing. | The [module build](scripts/build.mjs) includes `zod-LICENSE` and `tssrp6a-LICENSE` in the ZIP. |
 
 Personal Foundry module publication uses Foundry Gaming’s [Foundry VTT CLI library](https://github.com/foundryvtt/foundryvtt-cli) to compile and read Adventure packs, [classic-level](https://github.com/Level/classic-level) with LevelDB and Snappy for the database, and [Marked](https://github.com/markedjs/marked) for journal reading views. The Companion includes their notices. Foundry’s [Adventure documents](https://foundryvtt.com/article/adventure/) informed the native import, media and repeat-use guidance.
@@ -24,6 +24,10 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 The Carl adapter’s vehicle calculations, damage review and GM guidance also draw on Renegade Game Studios’ [Dungeon Crawler Carl RPG Core Rulebook](https://dungeoncrawlercarl.renegadegamestudios.com/dungeon-crawler-carl-rpg-core-rulebook/).
 
 ## Build tools
+
+The companion compiles ArtificiumDesktop from the build-only `artificium-desktop` Swift source package. The app includes its MIT notice.
+
+The macOS packager uses Artificium Build and its tar dependency to stage the verified Node executable and license. Both are build-only dependencies.
 
 The [adapter builder](scripts/adapter-sources.mjs) uses [yaml](https://github.com/eemeli/yaml) by Eemeli Aro (ISC) to read skill metadata. This dependency runs only during development and packaging.
 

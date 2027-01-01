@@ -55,8 +55,8 @@ export async function startNative(t, { http = true, args = [], profile, pinned =
   const tokenFile = http ? (await control(address, "status")).tokenFile : undefined;
   const token = http ? (await readFile(tokenFile, "utf8")).trim() : undefined;
   const headers = token ? { Authorization: "Bearer " + token } : {};
-  async function connect(name, transport = "stdio") {
-    const client = new Client({ name, version: "1" });
+  async function connect(name, transport = "stdio", mode) {
+    const client = new Client({ name, version: "1" }, mode && { versionNegotiation: { mode } });
     clients.push(client);
     await client.connect(transport === "stdio"
       ? new StdioClientTransport({ command: node, args: [entry, "stdio", "--profile", profile], cwd: home, env: { HOME: home } })

@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { checkout, installed } from "./profile.js";
 
 // In the app, the resource root is Contents/Resources. Never search PATH,
 // the current working directory or a global skills folder.
-const root = path.resolve(checkout);
+// Foundation can pass a decomposed path while Node was invoked with the
+// original spelling. Use the filesystem's spelling for pins and registration.
+const root = realpathSync.native(checkout);
 export const cli = path.join(root, "dist", "server", installed ? "cli.mjs" : "cli.js");
 async function localFile(file: string) {
   if (await realpath(file) !== file || !(await stat(file)).isFile())
@@ -25,7 +28,8 @@ export async function treeId() {
 
 export async function environmentId(profile: string) {
   const invokedRoot = await realpath(path.resolve(process.argv[1], "../../.."));
-  if (invokedRoot !== root || await realpath(cli) !== cli || await realpath(process.argv[1]) !== cli)
+  if (path.resolve(checkout).normalize() !== root.normalize() || invokedRoot !== root ||
+      await realpath(cli) !== cli || await realpath(process.argv[1]) !== cli)
     throw new Error("Run the CLI directly from its own copy of Concordium.");
   if (installed) {
     if (process.execPath !== path.resolve(root, "../MacOS/node"))

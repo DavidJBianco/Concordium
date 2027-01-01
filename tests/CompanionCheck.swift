@@ -5,7 +5,7 @@ import SwiftUI
         let app = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("Concordium.app")
         let cli = try CLI(CommandLine.arguments[1], bundle: app)
         if CommandLine.arguments.dropFirst(2).first == "--client-settings" {
-            let settings = try JSONEncoder().encode(["chatgpt": cli.toml, "claude": cli.json])
+            let settings = try JSONEncoder().encode(["chatgpt": cli.toml, "claude": cli.json, "claude-code": cli.projectJSON!])
             FileHandle.standardOutput.write(settings)
             return
         }
@@ -13,6 +13,74 @@ import SwiftUI
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = Model(cli, defaults: defaults, serverPort: 0)
+        if CommandLine.arguments.dropFirst(2).first == "--shutdown" {
+            let launch = UUID()
+            var receipt = StopReceipt()
+            precondition(!receipt.receive(Data("sto".utf8), generation: launch, pid: 41))
+            precondition(receipt.receive(Data("p 41\n".utf8), generation: launch, pid: 41))
+            var stale = receipt, wrongPID = receipt
+            precondition(!stale.consume(generation: UUID(), pid: 41))
+            precondition(!wrongPID.consume(generation: launch, pid: 42))
+            precondition(receipt.consume(generation: launch, pid: 41))
+            precondition(!receipt.consume(generation: launch, pid: 41))
+
+            await model.update()
+            let contender = Model(cli, defaults: defaults, serverPort: 0)
+            await contender.update()
+            for reason in ["cli", "unexpected", "signal", "write", "external-write"] {
+                model.start()
+                for _ in 0..<60 {
+                    await model.refresh()
+                    if model.running { break }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                guard let pid = model.status?.pid, model.holding,
+                      model.status?.companionPid == Int(ProcessInfo.processInfo.processIdentifier) else {
+                    preconditionFailure("Missing owned child")
+                }
+                switch reason {
+                case "cli":
+                    contender.start()
+                    for _ in 0..<60 where contender.holding { try await Task.sleep(for: .milliseconds(50)) }
+                    precondition(!contender.holding && contender.failure == Notice.startupFailure(21))
+                    _ = try await cli.run(["stop"])
+                case "unexpected": precondition(kill(Int32(pid), SIGTERM) == 0) // server handles this and exits zero
+                case "signal": precondition(kill(Int32(pid), SIGKILL) == 0)
+                default:
+                    FileHandle.standardOutput.write(Data("\(reason)\n".utf8))
+                    let command = await Task.detached { readLine() }.value
+                    precondition(command == "stop")
+                    if reason == "write" {
+                        await model.stop()
+                        precondition(model.failure.contains("still stopping"))
+                    } else {
+                        // The CLI has already requested shutdown. Let the ordinary
+                        // four-second deadline pass without a second stop request.
+                        try await Task.sleep(for: .milliseconds(4250))
+                        precondition(model.failure.isEmpty, model.failure)
+                    }
+                    precondition(model.holding && !model.canStart)
+                    model.start()
+                    await model.refresh()
+                    precondition(model.status?.pid == pid && model.status?.activity?["operations"] == 1)
+                    FileHandle.standardOutput.write(Data("delayed\n".utf8))
+                }
+                for _ in 0..<100 {
+                    await model.refresh()
+                    if model.canStart { break }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                precondition(!model.holding && model.canStart)
+                if reason == "unexpected" || reason == "signal" {
+                    precondition(model.failure.contains("unexpectedly"), model.failure)
+                } else { precondition(model.failure.isEmpty, model.failure) }
+            }
+            model.start()
+            precondition(model.holding)
+            await model.stop()
+            precondition(model.canStart && model.failure.isEmpty)
+            return
+        }
         if CommandLine.arguments.dropFirst(2).first == "--storage" {
             precondition(ProcessInfo.processInfo.environment["NODE_OPTIONS"]?.hasSuffix("/spaces-connection.mjs") == true)
             var form = BucketConnection(campaign: "Harbor", bucket: "test-harbor", region: "us-east-1",
@@ -139,20 +207,22 @@ import SwiftUI
         precondition(model.canStart && !model.running)
         precondition(cli.toml.contains("--environment") && cli.json.contains(cli.registration.args[5]))
         let chatGPT = AIApps(model: model)
-        let claude = AIApps(model: model, claude: true)
+        let claude = AIApps(model: model, client: .desktop)
         precondition(chatGPT.settingsFile == "~/.codex/config.toml")
         precondition(claude.settingsFile == "~/Library/Application Support/Claude/claude_desktop_config.json")
         // Only run configuration mutations in the disposable companion test home.
         let home = ProcessInfo.processInfo.environment["HOME"]!
         precondition(URL(fileURLWithPath: home).lastPathComponent.hasPrefix("concordium-mac-"))
-        for useClaude in [false, true] {
-            let before = try await cli.clientSettings(.status, claude: useClaude)
+        let project = home + "/Test project"
+        try FileManager.default.createDirectory(atPath: project, withIntermediateDirectories: false)
+        for client in ClientSettings.Client.allCases {
+            let before = try await cli.clientSettings(.status, client: client, project: project)
             precondition(before.state == .missing && !before.changed && before.file.hasPrefix(home + "/"))
-            let installed = try await cli.clientSettings(.configure, claude: useClaude)
+            let installed = try await cli.clientSettings(.configure, client: client, project: project, review: before)
             precondition(installed.state == .configured && installed.changed)
-            let again = try await cli.clientSettings(.configure, claude: useClaude)
+            let again = try await cli.clientSettings(.configure, client: client, project: project, review: installed)
             precondition(again.state == .configured && !again.changed)
-            let removed = try await cli.clientSettings(.remove, claude: useClaude)
+            let removed = try await cli.clientSettings(.remove, client: client, project: project, review: again)
             precondition(removed.state == .missing && removed.changed)
         }
         let profile = model.settings!.profile
@@ -339,6 +409,12 @@ import SwiftUI
         await model.launch()
         precondition(!model.holding && model.editable)
         model.autoStart = true
+        precondition(Notice.startupFailure(21).contains("Another copy"))
+        precondition(Notice.startupFailure(23).contains("Another app"))
+        model.start()
+        model.start()
+        await model.stop()
+        precondition(!model.running && !model.holding)
         for iteration in 1...2 {
             precondition(model.canStart)
             model.start()
@@ -362,7 +438,7 @@ import SwiftUI
                 model.release()
                 for _ in 1...20 {
                     await model.refresh()
-                    if model.status?.running == false { break }
+                    if !model.holding && model.status?.running == false { break }
                     try await Task.sleep(for: .milliseconds(100))
                 }
                 precondition(model.status?.running == false)

@@ -223,16 +223,16 @@ export async function runWorld(t, fixture, scenario, { positionWindow, presentat
   }
   let context;
   const call = async (name, args = {}, expect = false) => {
-    const result = await client.callTool({ name, arguments: { worldContext: context, ...args } });
+    const result = await client.callTool({ name, arguments: name === "describe_capabilities" ? args : { worldContext: context, ...args } });
     if (expect) {
       assert.ok(result.isError);
       return result.content[0].text;
     }
     if (result.isError) throw new Error(name + " " + result.content[0].text);
+    if (name === "describe_capabilities") context = result.structuredContent.worldContext;
     return result.structuredContent;
   };
   const caps = await call("describe_capabilities");
-  context = caps.worldContext;
 
   assert.equal(caps.world, world);
   assert.equal(caps.systemVersion, version);

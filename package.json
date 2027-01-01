@@ -17,10 +17,10 @@
     "test:templates": "npm run build && node --test tests/live/templates.mjs",
     "test:live": "npm run build && node tests/live/watchtower.mjs",
     "test": "npm run build && node --test \"tests/*.mjs\"",
-    "build:companion": "npm run build -- --companion && swift scripts/macos-icons.swift && iconutil -c icns dist/Concordium.iconset -o dist/Concordium.app/Contents/Resources/Concordium.icns && swiftc -parse-as-library companion/macos/*.swift -o dist/Concordium.app/Contents/MacOS/Concordium && touch dist/Concordium.app",
+    "build:companion": "npm run build -- --companion && swift scripts/macos-icons.swift && iconutil -c icns dist/Concordium.iconset -o dist/Concordium.app/Contents/Resources/Concordium.icns && node scripts/build-companion.mjs development dist/Concordium.app/Contents/MacOS/Concordium && touch dist/Concordium.app",
     "companion": "npm run build:companion && node scripts/companion.mjs",
-    "test:companion": "npm run build:companion && swiftc -D COMPANION_TEST -parse-as-library companion/macos/*.swift tests/CompanionCheck.swift -o dist/companion-check && node tests/companion-check.js",
-    "test:menu": "npm run build:companion && swiftc -D COMPANION_MENU_TEST -parse-as-library companion/macos/*.swift tests/MenuCheck.swift -o dist/menu-check && node tests/menu-check.js",
+    "test:companion": "npm run build:companion && node scripts/build-companion.mjs companion dist/companion-check && node tests/companion-check.js",
+    "test:menu": "npm run build:companion && node scripts/build-companion.mjs menu dist/menu-check && node tests/menu-check.js",
     "test:desktop": "npm run test:companion && node --test tests/desktop-clients.js"
   },
   "dependencies": {
@@ -29,8 +29,10 @@
     "@aws-sdk/lib-storage": "^3.1193.0",
     "@decimalturn/toml-patch": "3.3.6",
     "@foundryvtt/foundryvtt-cli": "3.0.5",
-    "@modelcontextprotocol/node": "^2.0.0",
-    "@modelcontextprotocol/server": "^2.0.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "artificium-clients": "https://github.com/DavidJBianco/Artificium/releases/download/0.1.0/artificium-clients-0.1.0.tgz",
+    "artificium-server": "https://github.com/DavidJBianco/Artificium/releases/download/0.1.0/artificium-server-0.1.0.tgz",
     "jsonc-parser": "3.3.1",
     "marked": "17.0.1",
     "mime-types": "^3.0.2",
@@ -38,7 +40,7 @@
     "ws": "^8.18.0",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1",
-    "zod": "^4.0.0"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
@@ -47,6 +49,8 @@
     "@types/ws": "^8.5.0",
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
+    "artificium-build": "https://github.com/DavidJBianco/Artificium/releases/download/0.1.0/artificium-build-0.1.0.tgz",
+    "artificium-desktop": "https://github.com/DavidJBianco/Artificium/releases/download/0.1.0/artificium-desktop-0.1.0.tgz",
     "esbuild": "0.28.2",
     "typescript": "~5.9.0",
     "yaml": "2.9.1"

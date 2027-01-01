@@ -1,3 +1,4 @@
+import ArtificiumDesktop
 import AppKit
 import SwiftUI
 
@@ -38,8 +39,9 @@ struct ConnectionStatus: Equatable {
     @Published var message = ""
     @Published var failure = ""
     @Published var holding = false
-    private var input: FileHandle?
-    private var process: Process?
+    private let child = ServerSupervisor(shutdown: .cooperative(deadline: 4))
+    private var delayed = false
+    private var stopReceipt = StopReceipt()
     private var polling = false
     var running: Bool { status?.running == true }
     var editable: Bool { !running && !holding && !busy && status != nil }
@@ -84,6 +86,22 @@ struct ConnectionStatus: Equatable {
         appearanceKey = "appearance." + pin
         appearance = Appearance(rawValue: defaults.string(forKey: appearanceKey) ?? "") ?? .system
         startInMenuBar = defaults.bool(forKey: launchKey)
+        child.onChange = { [weak self] state in self?.childChanged(state) }
+        child.onShutdownDelay = { [weak self] generation in
+            guard let self, self.child.generation == generation else { return }
+            self.delayed = true
+            self.failure = "The server is still stopping. Wait for it to finish before restarting."
+        }
+        child.onOutput = { [weak self] generation, data in
+            guard let self, self.child.state == .ready, self.child.generation == generation,
+                  let pid = self.child.pid,
+                  self.stopReceipt.receive(data, generation: generation, pid: pid) else { return }
+            // The child waits for this reply so its exit cannot outrun the receipt.
+            self.child.send(Data([1]), generation: generation)
+        }
+        child.confirmsExternalStop = { [weak self] generation, pid in
+            self?.stopReceipt.consume(generation: generation, pid: pid) == true
+        }
     }
 
     // Polling and reopening the window must respect Stop Server.
@@ -111,15 +129,21 @@ struct ConnectionStatus: Equatable {
     }
     func refresh() async {
         if busy || polling { return }
+        let generation = child.generation
         polling = true
         defer { polling = false }
         do {
             let result = try await cli.read(Status.self, "status")
-            guard !busy else { return }
+            guard !busy, child.generation == generation else { return }
             status = result
+            if let generation, let pid = child.pid, result.running, result.pid == Int(pid),
+               result.companionPid == Int(ProcessInfo.processInfo.processIdentifier),
+               let build = settings?.build, result.build == build {
+                child.reportReady(generation: generation)
+            }
             if statusFailed { statusFailed = false; failure = "" }
         } catch {
-            guard !busy else { return }
+            guard !busy, child.generation == generation else { return }
             status = nil
             statusFailed = true
             failure = Notice.failure(error, action: "status")
@@ -151,69 +175,65 @@ struct ConnectionStatus: Equatable {
     func save() async {
         await update(["configure", preferences.http ? "--http" : "--no-http"], success: "Settings saved.")
     }
+    private func childChanged(_ state: ServerSupervisor.State) {
+        holding = child.pid != nil
+        guard !holding else { return }
+        stopReceipt = StopReceipt()
+        statusFailed = false
+        if state == .failed {
+            switch child.failure {
+            case .exited(0), .signalled:
+                failure = "The server stopped unexpectedly. Check any pending changes before retrying."
+            case .exited(let code): failure = Notice.startupFailure(code)
+            default: failure = Notice.startupFailure(28)
+            }
+        } else if delayed {
+            failure = ""
+            message = "Server stopped."
+        }
+        delayed = false
+        Task { await refresh() }
+    }
+
     func start() {
-        guard process == nil, canStart else { return }
+        guard child.pid == nil, canStart else { return }
         message = ""
         failure = ""
         do {
             let owner = String(ProcessInfo.processInfo.processIdentifier)
             let p = try cli.process(["companion-server", "--owner-pid", owner] +
                                     (serverPort.map { ["--port", String($0)] } ?? []))
-            // Only this app owns the write end. Even a force quit signals EOF
-            // to the server, independently of the menu and window lifecycle.
-            let pipe = Pipe(), errors = Pipe()
-            p.standardInput = pipe
-            p.standardOutput = FileHandle.nullDevice
-            p.standardError = errors
-            p.terminationHandler = { [weak self] child in
-                let text = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                Task { @MainActor in
-                    guard let self, self.process === child else { return }
-                    self.release()
-                    if child.terminationStatus != 0 {
-                        self.failure = Notice.failure(CLIError(message: text), action: "companion-server")
-                    }
-                    await self.refresh()
-                }
+            guard let node = p.executableURL, let args = p.arguments, let root = p.currentDirectoryURL else {
+                failure = Notice.startupFailure(28)
+                return
             }
-            try p.run()
-            input = pipe.fileHandleForWriting
-            process = p
-            holding = true
-            // Refresh the menu as soon as the child is ready, including when
-            // the window is closed and regular status polling is less frequent.
+            var environment = p.environment ?? ProcessInfo.processInfo.environment
+            environment["CONCORDIUM_STOP_RECEIPT"] = "1"
+            child.start(executable: node, arguments: args, directory: root, environment: environment,
+                        standardError: .nullDevice)
+            guard let generation = child.generation else { return }
             Task {
-                for _ in 0..<30 {
-                    guard self.process === p, !self.running else { return }
+                while child.generation == generation && child.state == .starting {
                     try? await Task.sleep(for: .milliseconds(150))
-                    guard self.process === p else { return }
-                    await self.refresh()
+                    guard child.generation == generation else { return }
+                    await refresh()
                 }
             }
         } catch { failure = Notice.failure(error, action: "companion-server") }
     }
-    func release() {
-        try? input?.close()
-        input = nil
-        process = nil
-        holding = false
-    }
+    func release() { child.stop() }
+
     func stop() async {
         guard !busy else { return }
-        if let child = process {
-            // Wait for our own server to release the profile lock before a
-            // storage save or restart. Never send a second stop to a new owner.
+        if let generation = child.generation {
+            guard child.state != .stopping && child.state != .failing else { return }
             busy = true
-            release()
-            for _ in 0..<80 {
-                if !child.isRunning { break }
+            child.stop()
+            while child.generation == generation && !delayed {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             busy = false
-            guard !child.isRunning else {
-                failure = "The server is still stopping. Wait for it to finish before restarting."
-                return
-            }
+            guard child.state == .stopped else { return }
             await update(success: "Server stopped.")
         } else if running {
             // A server left over from an older build has no owner pipe.
@@ -238,5 +258,32 @@ struct ConnectionStatus: Equatable {
         }
         guard panel.runModal() == .OK, let path = panel.url?.path else { return }
         Task { await update(["workspace", move ? "relocate" : "select", path], success: "Workspace updated.") }
+    }
+}
+
+// A single frame on the owned child’s private pipe, never a file or a PID
+// observed from another checkout. Ignore malformed or trailing output.
+struct StopReceipt {
+    private var bytes = Data()
+    private var launch: UUID?
+    private var process: Int32?
+    private var invalid = false
+
+    mutating func receive(_ part: Data, generation: UUID, pid: Int32) -> Bool {
+        guard !invalid else { return false }
+        let expected = Data("stop \(pid)\n".utf8)
+        if launch == nil { launch = generation; process = pid }
+        guard launch == generation, process == pid, part.count <= expected.count - bytes.count else {
+            invalid = true
+            return false
+        }
+        bytes.append(part)
+        invalid = !expected.starts(with: bytes)
+        return !invalid && bytes == expected
+    }
+
+    mutating func consume(generation: UUID, pid: Int32) -> Bool {
+        defer { invalid = true }
+        return !invalid && launch == generation && process == pid && bytes == Data("stop \(pid)\n".utf8)
     }
 }

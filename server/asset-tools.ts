@@ -1,5 +1,5 @@
 import type { ServerActivity } from "./activity.js";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { ToolRegistry } from "./tool-catalog.js";
 import { randomUUID, createHash } from "node:crypto";
 import { copyFile, constants, mkdtemp, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -814,7 +814,7 @@ async function archive(c: Context, i: z.infer<typeof backupSchema>, dir: string)
   return gm.transmit(file, "campaign-assets-" + gm.world + "/" + name, true);
 }
 export function registerAssetTools(
-  server: McpServer,
+  server: ToolRegistry,
   bridge: FoundryBridge,
   { backups, activity, workspace: ws }: {
     activity?: ServerActivity;

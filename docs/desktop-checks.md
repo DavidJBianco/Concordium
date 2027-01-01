@@ -2,7 +2,7 @@
 
 ## Build and test
 
-Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout. Install Gitleaks for the [privacy tests](#local-privacy-checks) and rclone for the local S3 fixture. The [roadmap](roadmap.md) tracks pending development and verification.
+Use Node.js 24 and npm from the checkout root. Run `npm ci --ignore-scripts` for a fresh checkout. Install Gitleaks for the [privacy tests](#local-privacy-checks) and rclone for the local S3 fixture. The [roadmap](roadmap.md) tracks pending development and verification.
 
 | Command | What it covers |
 | --- | --- |
@@ -10,7 +10,7 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run package:module` | Build and package `dist/concordium.zip`. |
 | `npm run package:macos` | Build the standalone Apple Silicon DMG, matching module ZIP and SHA-256 checksums under `dist/macos/<version>-<buildNumber>/`. |
 | `npm run test:installer` | [Test the disk image](#test-the-disk-image) on a logged-in Mac. Requires a completed installer build and free port 8765. |
-| `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
+| `npm test` | Build and run the source suite using temporary profiles, loopback ports and a simulated Foundry environment. The stalled-reader check exercises the real 30-second write deadline. Only the disposable S3 fixture needs `rclone` with `serve s3` on the test runner's PATH (`brew install rclone` on macOS). |
 | `node --test tests/offline-dice.mjs` | After building, check formula evaluation, bounds, replay and engine selection over stdio and HTTP. Run `node --test tests/live/chat-history.mjs` with the local Foundry harness to compare deterministic results and verify GM and player chat isolation. |
 | `node --test tests/publication.mjs` | Check personal module review and approval, dependency warnings, source changes, archive and compendium readback, history and recovery safeguards. Set `CONCORDIUM_TEST_APP` to exercise a packaged server. |
 | `node --test tests/live/publication.mjs` | Use the [local Foundry harness](system-adapters/compatibility.md) with D&D and CoC7 installed or `DND5E_PATH` and `COC7_PATH` set. The test builds ZIPs over MCP and imports them into fresh worlds with no Concordium module. Verify private pack and document visibility, readable links, Markdown editing and a hidden token upstairs. |
@@ -20,6 +20,12 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci` for a fresh checkout
 | `npm run test:companion` | Build the macOS companion and test its settings and server lifecycle with a temporary profile. GitHub Actions runs this and the source suite on macOS. |
 | `npm run test:menu` | Run the [menu bar check](#repeat-the-menu-bar-check) in a logged-in Mac desktop session. |
 | `npm run test:desktop` | Run the [desktop runtime check](#repeat-the-desktop-runtime-check) with both desktop coding clients and a simulated game. |
+
+### Native build dependencies
+
+Install development dependencies as well as runtime dependencies. The [native build](../scripts/build-companion.mjs) stages a temporary SwiftPM project for each entry point and compiles ArtificiumDesktop from `node_modules/artificium-desktop`. Keep the installed source tree unchanged. A clean build needs no sibling Swift checkout. The app includes the compiled code and MIT notice.
+
+When updating [Artificium](https://github.com/DavidJBianco/Artificium/releases), use the four named tarball URLs from one release. Keep `artificium-build` and `artificium-desktop` in development dependencies and `artificium-server` and `artificium-clients` in runtime dependencies. Pin the server’s exact MCP and Zod peers. Verify each tarball against its published SHA-256 checksum and the SHA-512 integrity value in `package-lock.json`. Repeat the clean install and packaged checks before adopting the update.
 
 ## Run from a checkout
 
@@ -59,14 +65,20 @@ Use an Apple Silicon Mac with the Xcode command line tools. The build targets ma
 
 Quit any local companion before testing. The test uses a disposable home and opens two temporary copies of the app in succession. It mounts each DMG read-only, copies the app into a temporary Applications folder and ejects the image before launch. It exercises the bundled executable with only system directories on PATH. The harness uses the checkout's test dependencies and compiled helpers. It leaves the GM's registrations and worlds alone.
 
-By default, the test replaces the app with a fresh copy of the same build. To test a version upgrade, supply the earlier output directory containing its DMG, module ZIP and checksums.
+By default, the test replaces the app with a fresh copy of the same build. The [PR workflow](../.github/workflows/source.yml) runs this check on its disposable macOS runner without uploading the packages. The installer test checks the candidate's Node version and architecture, exact executable and license hashes, and absence of build dependencies. When updating Node, refresh all three SHA-256 pins in the packager from the verified archive and its two extracted files.
+
+To test a version upgrade, supply the earlier output directory containing its DMG, module ZIP and checksums.
 
 ```sh
 npm run package:macos
 CONCORDIUM_PREVIOUS_DIR=dist/macos/0.8.0-dev-4 npm run test:installer
 ```
 
-Check that both versions launch without npm, use the installed profile and run their own child server. The test configures both AI clients in the temporary home, connects a stdio MCP client and pairs a simulated GM browser with the module from the ZIP. After replacing both packages it checks the saved pairing ID, campaign folder and files, registrations, all six core guides, the embedded D&D 5e guide, active adapter tools, module version and shutdown. The test uses the real app executable and a simulated Foundry tab. A clean Mac download, Finder launch, first-open prompts, Foundry Setup and a live GM/player walkthrough remain separate [release checks](releases.md#verification).
+Check that both versions launch without npm, use the installed profile and run their own child server. The test configures Codex and Claude Desktop in the temporary home and Claude Code in a disposable project, connects a stdio MCP client and pairs a simulated GM browser with the module from the ZIP. After replacing both packages it checks the saved pairing ID, campaign folder and files, registrations, all six core guides, the embedded D&D 5e guide, active adapter tools, module version and shutdown. The test uses the real app executable and a simulated Foundry tab. It checks two independent stdio clients, rejects stale actor access and repeats the read after a restart with optional HTTP enabled. Both HTTP generations must make a second call without a session ID.
+
+The installer test also runs the offline adventure publication and workspace suites against the copied app after ejecting the image. To repeat those checks separately, set `CONCORDIUM_TEST_APP` to the absolute path of a disposable installed app and run `node --test tests/publication.mjs tests/workspace-documents.mjs`. The harness supplies synthetic files and temporary profiles.
+
+A clean Mac download, Finder launch, first-open prompts, Foundry Setup and a live GM/player walkthrough remain separate [release checks](releases.md#verification).
 
 ## Check coverage
 

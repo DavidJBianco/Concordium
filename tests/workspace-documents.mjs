@@ -7,14 +7,18 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { cli, startNative } from "./helpers/native.mjs";
 
+const app = process.env.CONCORDIUM_TEST_APP;
+
 async function setup(t) {
   const home = await realpath(await mkdtemp(join(tmpdir(), "companion-docs-")));
   t.after(() => rm(home, { recursive: true, force: true }));
   const root = join(home, "Adventure Library"), profile = join(home, "Profile");
   const rules = join(root, "System Rules"), campaigns = join(root, "Campaigns");
   await mkdir(root);
-  const change = async (...args) => JSON.parse((await promisify(execFile)(process.execPath,
-    [cli, "workspace", ...args, "--profile", profile], { env: { ...process.env, HOME: home } })).stdout);
+  const node = app ? join(app, "Contents/MacOS/node") : process.execPath;
+  const entry = app ? join(app, "Contents/Resources/dist/server/cli.mjs") : cli;
+  const change = async (...args) => JSON.parse((await promisify(execFile)(node,
+    [entry, "workspace", ...args, "--profile", profile], { env: { ...process.env, HOME: home } })).stdout);
   return { home, root, profile, rules, campaigns, change };
 }
 
@@ -57,7 +61,7 @@ test("custom campaign paths do not silently authorize their parent, assets or si
   assert.equal(old.workspaceRoot, undefined);
   await mkdir(join(root, "Assets"));
   await writeFile(join(root, "Assets", "crest.svg"), "<svg/>");
-  const native = await startNative(t, {profile});
+  const native = await startNative(t, { profile, app });
   const client = await native.connect("legacy");
   const result = await client.callTool({name:"asset_library", arguments:{campaign:"Port", operation:"list_shared"}});
   assert.equal(result.structuredContent.available, false);
@@ -94,7 +98,7 @@ for (const transport of ["stdio", "/mcp"]) test("read-only campaign and shared r
   const settings = JSON.parse(await readFile(configFile, "utf8"));
   settings.targets.port = {campaign:"Port",origin:"https://foundry.example",world:"port"};
   await writeFile(configFile, JSON.stringify(settings));
-  const { connect } = await startNative(t, {profile});
+  const { connect } = await startNative(t, { profile, app });
   const client = await connect("documents",transport);
   async function read(args, fail = false) {
     const result = await client.callTool({ name:"read_campaign_document", arguments:{source:"rules", ...args} });
@@ -142,7 +146,7 @@ test("offline asset selection, reviewed copy and scoped notes resume from stdio 
   const config = JSON.parse(await readFile(configFile,"utf8"));
   config.targets.port = {campaign:"Port",origin:"https://foundry.example",world:"port"};
   await writeFile(configFile,JSON.stringify(config));
-  const { connect } = await startNative(t, {profile});
+  const { connect } = await startNative(t, { profile, app });
   const campaign = "Port";
   async function open(name, transport) {
     const c = await connect(name, transport);
@@ -212,10 +216,11 @@ test("offline asset selection, reviewed copy and scoped notes resume from stdio 
   assert.equal(adventureIndex.path,"adventures/pier/notes/assets.json");
   const direction = await prepare("write_campaign_text",{kind:"note",filename:"authoring.md",text:"Keep the brass frame."});
   const resume = await open("resume","/mcp/port");
-  assert.equal((await resume("read_campaign_text",direction)).text,"Keep the brass frame.");
-  assert.deepEqual(JSON.parse((await resume("read_campaign_text",campaignIndex)).text).assets,[portrait]);
-  assert.deepEqual(JSON.parse((await resume("read_campaign_text",adventureIndex)).text).assets,[token]);
+  await resume("read_campaign_text",direction,true); // hostPath is output only
+  assert.equal((await resume("read_campaign_text",{path:direction.path})).text,"Keep the brass frame.");
+  assert.deepEqual(JSON.parse((await resume("read_campaign_text",{path:campaignIndex.path})).text).assets,[portrait]);
+  assert.deepEqual(JSON.parse((await resume("read_campaign_text",{path:adventureIndex.path})).text).assets,[token]);
   assert.deepEqual((await resume("asset_library",{...list,query:"guard"})).files,[path]);
   await resume("asset_library",{...copy,campaign:"Other"},true);
-  await resume("read_campaign_text",{...campaignIndex,campaign:"Other"},true);
+  await resume("read_campaign_text",{path:campaignIndex.path,campaign:"Other"},true);
 });

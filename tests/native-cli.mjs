@@ -101,7 +101,7 @@ test("native setup, stdio campaign work, media preview and private backup surviv
   gm.on("message", raw => {
     const { action, id, op } = JSON.parse(raw);
     const data = action === "describe_capabilities" ? { isGM: true, world: "test", assetProtocol: 1 }
-      : action === "browse_assets" ? { entries: [], nextOffset: null }
+      : action === "browse_assets" ? { directory: "", source: "data", entries: [], total: 0, nextOffset: null }
       : action === "asset_io" && op === "list" ? { files: [], dirs: [] } : null;
     assert.ok(data, action);
     gm.send(JSON.stringify({ id, result: { data } }));
