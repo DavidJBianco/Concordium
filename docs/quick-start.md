@@ -27,8 +27,8 @@ Closing the window leaves the companion running. Click the anvil in the Mac menu
 
 ## Step 2. Connect your chat app
 
-1. In Concordium, open the **AI Apps** tab and choose **ChatGPT** or **Claude Desktop**.
-2. Click **Configure** to register Concordium as a local MCP server. This replaces any previous Concordium entry but will not disrupt any other MCP servers you may have configured. Look for the Concordium window to show the **Configured** status for your chat app.
+1. In Concordium, open the **AI Apps** tab and choose **ChatGPT / Codex** or **Claude Desktop**. For project setup in Claude Code, see [AI apps](usage.md#ai-apps).
+2. Check the settings and click **Configure**, then confirm. If you see **Needs updating**, review the existing entry before choosing **Replace…**. This replaces that entry including custom options. Other servers keep their settings. Look for **Configured**.
 3. Quit your chat app with **⌘Q** and reopen it. Start a fresh conversation in **Codex** mode in ChatGPT desktop or **Chats** in Claude Desktop.
 
 Try this prompt to check the MCP connection. It works even before you connect Foundry.

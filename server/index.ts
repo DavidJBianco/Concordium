@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { lookup } from "../shared/systems.js";
 import { installed } from "../shared/installed.js";
 import type { CallToolResult } from "@modelcontextprotocol/server";
@@ -25,9 +24,9 @@ import { offlineRoll } from "./offline-dice.js";
 import { readControl, requestSchema } from "./local.js";
 import type { Bundle } from "./environment.js";
 import type { CampaignWorkspace } from "./campaign-files.js";
-import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from "@modelcontextprotocol/node";
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { toolCatalog, type TargetScope } from "./tool-catalog.js";
+import { createHost, defineTool, registerCatalog } from "artificium-server";
+import { McpServer } from "@modelcontextprotocol/server";
 import { WebSocketServer } from "ws";
 import { FoundryBridge, DeliveryError, targetContext } from "./foundry-bridge.js";
 import { createJournalPage, createPageInput, readPageInput, updateJournalPage, updatePageInput, type BridgeCommand } from "../shared/journal.js";
@@ -110,9 +109,9 @@ async function dispatch(bridge: FoundryBridge, command: BridgeCommand, markdownR
   }
 }
 // Allow one 16 MiB asset after base64 encoding plus its JSON envelope.
-const bodyLimits = { maxRequestBodySize: 23 * 1024 * 1024 };
-async function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, activity: ServerActivity,
-  scope = targetContext.getStore(), onClose?: (dispose: () => void) => void) {
+const maxBytes = 23 * 1024 * 1024;
+function createServerForClient(bridge: FoundryBridge, { workspace, backups, bundle }: Runtime, activity: ServerActivity,
+  scope: TargetScope, instanceSignal?: AbortSignal) {
   const runTool = (command: BridgeCommand, markdown = false) => activity.track(() => dispatch(bridge, command, markdown));
   const guidance = "Call get_skill for each relevant guide before answering or acting, even for advice-only requests. Reuse guides already read in this session while applicable. Load specialized procedures only for the current task, never speculatively. For live mechanics, first check describe_capabilities. Read adapter.guide and choose relevant optional skills only from the current adapter.skills. Refresh after switching worlds. For offline preparation and publication, select only guides matching the intended game system.";
   const instructions = [
@@ -120,29 +119,32 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     guidance,
     ...bundle.skills.map(guideSummary),
     "For advice only, use built-in help and supplied details. Do not open the world, read campaign files or make changes. A campaign can already exist before a world does. For creating a world and importing material, read setup and content.",
-    "For authorized live work, call describe_capabilities first and confirm the world, system and available operations. Supply its worldContext on every live call. Refresh after a disconnect and recheck intent. Read the active adapter guide for game mechanics. Look under extensions keyed by system ID. For system calls inspect delivery, execution.status and result separately. Only use listed operations. Preserve exact targets and the GM’s audience. Use names in routine replies. Keep UUIDs, revisions and operation IDs internal unless requested or needed to distinguish subjects. If a write is unconfirmed, report unknown and inspect before retrying.",
+    "For authorized live work, call describe_capabilities first and confirm the world, system and available operations. Call discovery without arguments, including on refresh. Supply its worldContext on subsequent live operations. Refresh after a disconnect and recheck intent. Read the active adapter guide for game mechanics. Look under extensions keyed by system ID. For system calls inspect delivery, execution.status and result separately. Only use listed operations. Preserve exact targets and the GM’s audience. Use names in routine replies. Keep UUIDs, revisions and operation IDs internal unless requested or needed to distinguish subjects. If a write is unconfirmed, report unknown and inspect before retrying.",
     "If get_skill is unavailable, use resources/read at concordium://skills/concordium-<skill>/SKILL.md with the exact ID, for example concordium://skills/concordium-setup/SKILL.md.",
     "If a guide is unavailable, say so. Do not substitute a skill from a different installation.",
     campaignInstructions(scope?.campaign)
   ].join("\n");
   const server = new McpServer({ name: "concordium", version }, { instructions });
-  server.registerTool("get_skill", {
+  // Public bundled guides stay available offline across adapter changes.
+  const guideContract = (ids: readonly string[], read: (id: string) => string) => defineTool({
+    name: "get_skill",
     description: [
       "Read Concordium’s built-in Foundry VTT help without accessing a game, personal files or the web.",
       guidance, ...bundle.skills.map(guideSummary)
     ].join("\n"),
-    inputSchema: z.strictObject({ skill: z.enum(bundle.skills.map(s => s.id)) }),
-    annotations: { readOnlyHint: true, openWorldHint: false }
-  }, ({ skill }) => {
-    const guide = bundle.skills.find(s => s.id === skill)!;
-    return { content: [{ type: "text" as const, text: guide.text }] };
+    inputSchema: z.strictObject({ skill: z.enum(ids) }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    outputSchema: z.looseObject({ skill: z.string() }),
+    run: ({ skill }) => ({ content: [{ type: "text", text: read(skill) }], structuredContent: { skill } })
   });
-  for (const { name, uri, description, text } of bundle.skills) {
-    server.registerResource(name, uri, { mimeType: "text/markdown", description },
-      uri => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text }] }));
-  }
-  registerCampaignTools(server, workspace, activity);
-  registerAssetTools(server, bridge, { backups, workspace, activity });
+  registerCatalog(server, {
+    tools: [], guideTool: "get_skill", guideContract,
+    guides: bundle.skills.map(({ id, name, uri, description, text }) =>
+      ({ id, name, uri, description, read: () => text }))
+  });
+  const catalog = toolCatalog(server, scope);
+  registerCampaignTools(catalog, workspace, activity);
+  registerAssetTools(catalog, bridge, { backups, workspace, activity });
   const imageSource=z.union([imagePageInput.shape.src,z.string().url().regex(/^https:\/\/.*\.(?:png|webp|jpe?g|gif)$/i)])
     .refine(ref=>(!ref.startsWith("https://") || bridge.storageState === "ready") && allowsImage(workspace.config.storage,ref,bridge.library),"Select a configured campaign image.");
   // Keep cached clients usable across world switches. Every invocation still
@@ -156,41 +158,29 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     }
   }
   function live<S extends z.ZodObject = z.ZodObject>(
-    name: string, options: { description: string; inputSchema?: S; annotations: Record<string, boolean> },
+    name: string, options: { description: string; available?: () => boolean; inputSchema?: S; annotations: Record<string, boolean> },
     execute: (input: z.output<S>, ctx: { mcpReq: { signal: AbortSignal } }) => Promise<CallToolResult>
   ) {
     const schema: z.ZodObject = options.inputSchema ?? z.strictObject({});
-    const tool = server.registerTool(name, { ...options, inputSchema: schema.safeExtend({
+    const available = ["set_condition", "set_initiative", "invoke_action"].includes(name)
+      ? () => !bridge.gameConnected || bridge.core.checks.some(c => c.available &&
+        (name === "invoke_action" ? c.id.startsWith("combat.") : c.id === name))
+      : options.available;
+    catalog.registerTool(name, { ...options, available, inputSchema: schema.safeExtend({
       worldContext: z.string().describe("Required for live work. Copy from the current describe_capabilities result.").optional()
     }) },
       async (args, ctx) => {
         const { worldContext, ...input } = args;
         return contextError(name, worldContext) ?? execute(input as z.output<S>, ctx);
       });
-    if (["set_condition", "set_initiative", "invoke_action"].includes(name)) trackerTools.set(name, tool);
-    return tool;
   }
-  const trackerTools = new Map<string, { enabled: boolean; enable(): void; disable(): void }>();
-  const aliases = new Map<string, ReturnType<typeof live>>();
   for (const adapter of installed) for (const op of adapter.operations) {
     if (!op.tool) continue;
-    aliases.set(op.id, live(op.tool, {
+    live(op.tool, {
+      available: () => bridge.visibleOperations(scope).some(candidate => candidate.id === op.id),
       description: "Only when advertised by " + adapter.id + ". " + op.description,
       inputSchema: op.input, annotations: { readOnlyHint: op.readOnly, idempotentHint: false }
-    }, input => runTool({ action: "system_operation", operation: op.id, revision: op.revision, readOnly: op.readOnly, input })));
-  }
-  function refreshAliases() {
-    for (const [name, tool] of trackerTools) {
-      const enabled = !bridge.gameConnected || bridge.core.checks.some(c => c.available &&
-        (name === "invoke_action" ? c.id.startsWith("combat.") : c.id === name));
-      if (tool.enabled !== enabled) enabled ? tool.enable() : tool.disable();
-    }
-    const visible = new Set(bridge.visibleOperations(scope).map(op => op.id));
-    for (const [id, tool] of aliases) {
-      if (tool.enabled === visible.has(id)) continue;
-      if (visible.has(id)) tool.enable();
-      else tool.disable();
-    }
+    }, input => runTool({ action: "system_operation", operation: op.id, revision: op.revision, readOnly: op.readOnly, input }));
   }
   for (const readOnly of [true, false]) {
     live(readOnly ? "query_system" : "invoke_system", {
@@ -229,7 +219,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     return { isError: true, structuredContent: { status: "not_started" },
       content: [{ type: "text", text: error instanceof Error ? error.message : "Cannot validate this Scene JSON." }] };
   }
-  server.registerTool("validate_scene_json", {
+  catalog.registerTool("validate_scene_json", {
     description: "Review a native Foundry V14 map, including embedded artwork. Offline. Inspect warnings and confirm any wall repairs. Returns a digest for import when ready.",
     inputSchema: sceneReviewInput, annotations: { readOnlyHint: true, openWorldHint: false }
   }, input => activity.track(async (): Promise<CallToolResult> => {
@@ -282,7 +272,8 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     inputSchema: updateJournalPage,
     annotations: { readOnlyHint: false, destructiveHint: true }
   }, (input) => runTool({ ...input, action: "update_journal_page" }));
-  server.registerTool("describe_capabilities", {
+  catalog.registerTool("describe_capabilities", {
+    inputSchema: z.strictObject({}),
     description: "Describe the connected world, game system, active guide and optional skills, supported document types, and native actions.",
     annotations: { readOnlyHint: true }
   }, () => runTool({ action: "describe_capabilities" }));
@@ -394,7 +385,7 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     description: "Post plain text to an explicit public, GM or selected-user whisper audience. Set speakerUuid for in-character dialogue as a token or actor. The GM remains the author. Whispers can reach offline users. With chat_recovery use a fresh operationId for recoverable posts.",
     inputSchema: chatInput, annotations: { readOnlyHint: false }
   }, input => runTool({ action: "post_chat", ...input }));
-  server.registerTool("roll_dice", {
+  catalog.registerTool("roll_dice", {
     description: "Default foundry requires worldContext. Follow combat guidance for live rolls. Only an explicit audience posts to chat. Choose offline for private companion dice without Foundry. Supports arithmetic, kh/kl/dh/dl, r/rr, x/xo, pools and cs/cf with a target. Never switches engines.",
     inputSchema: diceInput.safeExtend({
       engine: z.enum(["foundry", "offline"]).optional(),
@@ -473,8 +464,11 @@ async function createServerForClient(bridge: FoundryBridge, { workspace, backups
     }
     return { isError: stopped, content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { results } };
   }));
-  refreshAliases();
-  if (onClose) onClose(bridge.observeCatalog(refreshAliases));
+  const refresh = catalog.register();
+  if (instanceSignal) {
+    const dispose = bridge.observeCatalog(refresh);
+    instanceSignal.addEventListener("abort", dispose, { once: true });
+  }
   return server;
 }
 
@@ -486,37 +480,41 @@ export async function serve(runtime: Runtime) {
     new Set([validateOrigin(runtime.pinnedOrigin), ...Object.values(settings.targets).map(t => t.origin)]);
   const bridge = new FoundryBridge(runtime.pinnedOrigin);
   const negotiation = new Negotiation(bridge, await treeId(), activity, await pairs(runtime.profile, runtime.environment), workspace.config.storage, runtime.log);
-  const client = () => activity.track(() => createServerForClient(bridge, runtime, activity));
-  const mcpHandler = toNodeHandler(createMcpHandler(client, bodyLimits), bodyLimits);
-  const validateHost = localhostHostValidation();
-  const validateRequestOrigin = localhostOriginValidation();
+  const namedPaths = new Map(Object.keys(settings.targets).map(name => ["/mcp/" + name, name]));
+  const host = createHost({
+    limit: false, requestLimit: false, streamLimit: false,
+    // Match Node's five-minute HTTP upload deadline. An established relay can
+    // wait indefinitely between turns while its companion remains open.
+    maxBytes, handshakeMs: 300_000, stdioIdleMs: false,
+    create({ path }) {
+      const name = namedPaths.get(path);
+      if (!name && path !== "/mcp") throw new Error("Unknown target.");
+      return createServerForClient(bridge, runtime, activity, scopeFor(name));
+    },
+    onError: phase => runtime.log("MCP " + phase + " failed")
+  });
   function scopeFor(name?: string) {
     if (!name)
       return { origin: bridge.defaultOrigin };
     const target = settings.targets[name];
     return target && { ...target, name };
   }
+  let stopping = false;
+  let mcpHandler: ReturnType<typeof host.httpHandler> | undefined;
   const httpServer = createServer((request, response) => {
-    if (!token)
-      return response.writeHead(404).end();
-    if (!validateHost(request, response) || !validateRequestOrigin(request, response))
-      return;
-    if (request.headers.authorization !== "Bearer " + token)
-      return response.writeHead(401, { "WWW-Authenticate": "Bearer" }).end();
-    const name = /^\/mcp\/([A-Za-z0-9_-]+)$/.exec(request.url ?? "")?.[1];
-    const scope = scopeFor(name);
-    if (!scope || (!name && request.url !== "/mcp"))
-      return response.writeHead(404).end();
+    if (stopping) return response.writeHead(503).end();
+    if (!mcpHandler) return response.writeHead(404).end();
     // Stateless HTTP has no session lifetime between exchanges. Count the open
     // response (including streaming) and track tool work independently of aborts.
     const release = activity.hold("http");
     response.once("finish", release);
     response.once("close", release);
-    targetContext.run(scope, () => void mcpHandler(request, response));
+    mcpHandler(request, response);
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
   httpServer.on("upgrade", (request, socket, head) => {
     const address = httpServer.address();
+    if (stopping) return socket.destroy();
     // This admits a handshake only. Bind its identity to the browser-supplied
     // origin, never to a site claimed in the hello message.
     let site: string | undefined;
@@ -549,9 +547,11 @@ export async function serve(runtime: Runtime) {
         return refuse("Another checkout or profile is active. Stop it from its own CLI before switching.");
       if (request.command === "stop") {
         sessions.delete(socket);
-        stop();
-        return socket.end(JSON.stringify({ ok: true, status: { running: false } }) + "\n");
+        void stop(true);
+        const running = activity.status().operations > 0;
+        return socket.end(JSON.stringify({ ok: true, status: { running, ...(running && { stopping: true }) } }) + "\n");
       }
+      if (stopping && request.command !== "status") return refuse("The server is stopping.");
       if (request.command === "pair" || request.command === "forget") {
         if (!request.id) return refuse("Choose a world.");
         if (request.command === "pair") {
@@ -596,45 +596,63 @@ export async function serve(runtime: Runtime) {
       const scope = scopeFor(request.target);
       if (!scope)
         return refuse("Unknown target. Check targets in config.json.");
-      socket.once("close", activity.hold("stdio"));
-      const clientScope = {
-        ...scope, client: randomUUID(),
+      // Negotiation can replace an SDK instance without changing this binding.
+      if (!host.accept(socket, ({ id, instanceSignal }) => createServerForClient(bridge, runtime, activity, {
+        ...scope, client: id,
         get origin() { return request.target ? scope.origin : request.origin ?? bridge.defaultOrigin; }
-      };
-      const transport = new StdioServerTransport(socket, socket, { maxBufferSize: bodyLimits.maxRequestBodySize });
-      const createClient = () => activity.track(() => createServerForClient(bridge, runtime, activity, clientScope,
-        dispose => socket.destroyed ? dispose() : socket.once("close", dispose)));
-      serveStdio(createClient, { transport, onerror: error => runtime.log(error.message) });
-      // Incoming socket events otherwise run in the listener's shared context.
-      const receive = transport.onmessage!;
-      // The tool catalog follows the paired site, but each request keeps its
-      // own origin and client identity even when the GM changes worlds.
-      transport.onmessage = message => targetContext.run({ ...clientScope }, () => receive(message));
-      const close = transport.onclose;
-      transport.onclose = () => {
-        close?.();
-        socket.destroy();
-      };
+      }, instanceSignal))) return;
+      socket.once("close", activity.hold("stdio"));
       socket.write(JSON.stringify({ ok: true }) + "\n");
-      socket.resume();
     }).catch(() => socket.destroy());
   });
   // The owner may have exited during startup, before we could read EOF.
   if (process.ppid !== runtime.companionPid) return;
   await once(httpServer.listen(port, "127.0.0.1"), "listening");
   try {
+    const bound = httpServer.address();
+    if (token && bound && typeof bound !== "string") {
+      mcpHandler = host.httpHandler({
+        token, port: bound.port, localhost: true, legacy: "stateless", modern: true,
+        paths: ["/mcp", ...namedPaths.keys()]
+      });
+    }
     await once(local.listen(socketPath), "listening");
   }
   catch (error) {
     httpServer.close();
+    await host.close();
     throw error;
   }
-  let stopped = false;
-  function stop() {
-    if (stopped) return;
-    stopped = true;
+  async function stop(external = false) {
+    if (stopping) return;
+    stopping = true;
+    // Keep the paired socket and the SQLite lease through actual completion.
+    // A dead owner cannot intervene if a provider hangs. Retain the orphan
+    // deadline in that case, independently of cooperative user shutdown.
+    const orphan = setInterval(() => {
+      if (process.ppid !== runtime.companionPid) {
+        clearInterval(orphan);
+        setTimeout(() => process.exit(0), 1500).unref();
+      }
+    }, 250);
+    const drained = activity.drain();
+    if (external && process.env.CONCORDIUM_STOP_RECEIPT === "1") {
+      // Only an authorized stop on this launch's private control socket gets
+      // a receipt. Wait for the owner to observe it before allowing exit.
+      await new Promise<void>(resolve => {
+        const finish = () => { clearTimeout(timer); resolve(); };
+        const timer = setTimeout(finish, 2000);
+        process.stdin.once("data", finish).once("end", finish);
+        process.stdout.write(`stop ${process.pid}\n`);
+      });
+    }
+    await drained;
+    clearInterval(orphan);
+    // Allow the SDK to enqueue the final result before closing transports.
+    await new Promise<void>(resolve => setImmediate(resolve));
     process.stdin.destroy();
     local.close();
+    void host.close().catch(() => runtime.log("MCP shutdown timed out"));
     httpServer.close();
     for (const socket of sessions)
       socket.destroy();
@@ -645,9 +663,10 @@ export async function serve(runtime: Runtime) {
     // provider or open request must never keep an orphaned server alive.
     setTimeout(() => process.exit(0), 1500).unref();
   }
-  process.stdin.once("end", stop).once("close", stop).once("error", stop).resume();
-  process.once("SIGINT", stop);
-  process.once("SIGTERM", stop);
+  const shutdown = () => { void stop(); };
+  process.stdin.once("end", shutdown).once("close", shutdown).once("error", shutdown).resume();
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
   const address = httpServer.address();
   if (address && typeof address !== "string") {
     const ready = "Concordium ready on 127.0.0.1:" + address.port;

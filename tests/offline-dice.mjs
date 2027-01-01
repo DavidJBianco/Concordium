@@ -94,7 +94,7 @@ for (const transport of ["stdio", "/mcp"]) {
     gm.on("message", raw => {
       const { id, ...command } = JSON.parse(raw);
       commands.push(command);
-      gm.send(JSON.stringify({ id, result: { data: { rolls: [{ total: 17 }] } } }));
+      gm.send(JSON.stringify({ id, result: { data: { rolls: [{ formula: command.formula, total: 17 }] } } }));
     });
     assert.deepEqual((await dice({ ...offline, seed: a.seed })).structuredContent, a);
     for (const input of [

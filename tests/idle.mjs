@@ -38,8 +38,12 @@ test("activity counts release once even if work fails after a disconnect", async
   leave();
   assert.equal(activity.status().stdio, 0);
   assert.equal(activity.status().operations, 1);
+  const draining = activity.drain();
+  await assert.rejects(activity.track(async () => assert.fail("new operation during stop")), /not started/);
+  assert.equal(activity.status().operations, 1);
   operation.reject(new Error("cancelled"));
   await assert.rejects(work, /cancelled/);
+  await draining;
   assert.equal(activity.status().operations, 0);
 });
 

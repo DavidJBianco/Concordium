@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,6 +9,25 @@ import * as browser from "../dist/module/build-info.js";
 import { isModuleVersion, mismatch, protocol } from "../dist/shared/bridge-protocol.js";
 import { control, startNative } from "./helpers/native.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
+import { stageRuntime } from "../scripts/package-macos.mjs";
+
+test("a corrupt runtime archive cannot replace a staged executable or license", {
+  skip: process.platform !== "darwin" || process.arch !== "arm64"
+}, async t => {
+  const stage = await mkdtemp(join(tmpdir(), "runtime-"));
+  t.after(() => rm(stage, { recursive: true, force: true }));
+  const contents = join(stage, "Contents"), archive = join(stage, "node.tar.gz");
+  await mkdir(join(contents, "MacOS"), { recursive: true });
+  await mkdir(join(contents, "Resources"));
+  const node = join(contents, "MacOS/node"), license = join(contents, "Resources/Node-LICENSE.txt");
+  await writeFile(node, "existing binary");
+  await writeFile(license, "existing notice");
+  await writeFile(archive, "truncated download");
+  await assert.rejects(stageRuntime(archive, stage, contents), /digest mismatch/i);
+  assert.equal(await readFile(node, "utf8"), "existing binary");
+  assert.equal(await readFile(license, "utf8"), "existing notice");
+  assert.deepEqual((await readdir(stage)).sort(), ["Contents", "node.tar.gz"]);
+});
 
 test("one product version determines the build across the packaged module, server and MCP", async t => {
   const { version, buildNumber, moduleVersion } = await buildRelease();
@@ -41,6 +60,33 @@ test("the checkout has one version and the lockfile agrees", async () => {
   assert.deepEqual(await buildRelease(null), releaseInfo({ version: pkg.version }));
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[""].version, pkg.version);
+});
+
+test("Artificium dependencies use versioned release assets and the installed server's exact peers", async () => {
+  const readJSON = async file => JSON.parse(await readFile(new URL("../" + file, import.meta.url), "utf8"));
+  const pkg = await readJSON("package.json");
+  const { packages } = await readJSON("package-lock.json");
+  const version = packages["node_modules/artificium-server"].version;
+  const release = "https://github.com/DavidJBianco/Artificium/releases/download/" + version;
+  for (const part of ["build", "desktop", "clients", "server"]) {
+    const name = "artificium-" + part;
+    const dev = part === "build" || part === "desktop";
+    const group = dev ? "devDependencies" : "dependencies";
+    const entry = packages["node_modules/" + name];
+    const asset = release + "/" + name + "-" + version + ".tgz";
+    assert.equal(pkg[group][name], asset);
+    assert.equal(packages[""][group][name], asset);
+    assert.equal(entry.resolved, asset);
+    assert.equal(entry.version, version);
+    assert.equal(entry.dev ?? false, dev);
+    assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/);
+  }
+  const host = await readJSON("node_modules/artificium-server/package.json");
+  assert.deepEqual(packages["node_modules/artificium-server"].engines, host.engines);
+  for (const [name, pin] of Object.entries(host.peerDependencies)) {
+    assert.equal(pkg.dependencies[name], pin);
+    assert.equal(packages["node_modules/" + name].version, pin);
+  }
 });
 
 test("every numbered prerelease has a distinct ordered build within its base", () => {

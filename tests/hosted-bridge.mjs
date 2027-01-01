@@ -178,20 +178,20 @@ test("compendium import requests a new ID and preserves the selected destination
   assert.equal(result.data.sourceUuid, pack.getUuid("frog"));
 });
 
-test("large media traverses MCP HTTP and the GM WebSocket intact", async t => {
+for (const transport of ["/mcp", "stdio"]) test("large media traverses " + transport + " and the GM WebSocket intact", async t => {
   const { address, connect } = await startNative(t);
-  const client = await connect("media-test", "/mcp");
+  const client = await connect("media-test", transport);
   const socket = await connectGM(address);
   t.after(() => socket.terminate());
   const worldContext = await context(client, socket);
   const base64 = Buffer.alloc(14 * 1024 * 1024, 0xab).toString("base64");
   socket.once("message", raw => {
     const cmd = JSON.parse(raw);
-    socket.send(JSON.stringify({ id: cmd.id, result: { data: { intact: cmd.base64 === base64, world: cmd.expectedWorld } } }));
+    socket.send(JSON.stringify({ id: cmd.id, result: { data: { path: cmd.filename, bytes: Buffer.from(cmd.base64, "base64").length, intact: cmd.base64 === base64, world: cmd.expectedWorld } } }));
   });
   const result = await client.callTool({ name: "upload_asset",
     arguments: { worldContext, expectedWorld: "test", directory: "music", filename: "ambient.mp3", base64 } });
-  assert.deepEqual(result.structuredContent, { intact: true, world: "test" });
+  assert.deepEqual(result.structuredContent, { path: "ambient.mp3", bytes: 14 * 1024 * 1024, intact: true, world: "test" });
 });
 
 test("unregistered target endpoints cannot dispatch Foundry calls", async t => {
@@ -199,4 +199,28 @@ test("unregistered target endpoints cannot dispatch Foundry calls", async t => {
   const res = await fetch("http://" + address + "/mcp/nonexistent-target", { method: "POST",
     headers: { ...headers, "content-type":"application/json" }, body:"{}" });
   assert.equal(res.status, 404);
+});
+
+test("an invalid receipt after a GM write reports uncertainty and never replays", async t => {
+  const { address, connect } = await startNative(t);
+  const client = await connect("invalid-receipt");
+  await client.listTools();
+  const gm = await connectGM(address);
+  t.after(() => gm.terminate());
+  const worldContext = await context(client, gm);
+  const committed = [];
+  gm.on("message", raw => {
+    const { id, action, filename } = JSON.parse(raw);
+    assert.equal(action, "upload_asset");
+    committed.push(filename);
+    gm.send(JSON.stringify({ id, result: { data: { path: filename, bytes: "invalid" } } }));
+  });
+  const result = await client.callTool({ name: "upload_asset", arguments: {
+    worldContext, expectedWorld: "test", directory: "music", filename: "once.mp3", base64: "YWJj"
+  } });
+  assert.equal(result.isError, true);
+  assert.deepEqual(result.structuredContent, { status: "unknown", retrySafe: false });
+  assert.match(result.content[0].text, /Inspect/);
+  await client.listTools();
+  assert.deepEqual(committed, ["once.mp3"]);
 });

@@ -248,9 +248,17 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
     {id:"bellkeepers.draw-counter",description:"Draw a tower counter and check who can see its color."},
     {id:"bellkeepers.private-offer",description:"Transfer a private offer between keepers."},
   ];
-  for (const client of [one,two]) {
+  const modern = { pin: "2026-07-28" };
+  const primaryText = await readFile(file("systems/bellkeepers/guide.md"), "utf8");
+  for (const client of [one, two, await connect("three", "stdio", modern), await connect("four", "/mcp", modern)]) {
+    assert.equal(client.getNegotiatedProtocolVersion(), [one, two].includes(client) ? "2025-11-25" : modern.pin);
     await checkAuthoringGuides(client);
     const tool = (await client.listTools()).tools.find(tool => tool.name === "get_skill");
+    const primary = (await client.listResources()).resources.find(r => r.name === "concordium-bellkeepers/SKILL.md");
+    assert.equal(primary.description, "");
+    assert.equal((await client.readResource({ uri: primary.uri })).contents[0].text, primaryText);
+    assert.equal((await readSkill(client, "bellkeepers")).content[0].text, primaryText);
+    assert.deepEqual((await readSkill(client, "bellkeepers")).structuredContent, { skill: "bellkeepers" });
     assert.ok(tool.description.includes("Count shared tokens."));
     assert.equal((await readSkill(client, "draw-counter")).content[0].text, sharedText);
     const sharedUri = "concordium://skills/concordium-draw-counter/SKILL.md";

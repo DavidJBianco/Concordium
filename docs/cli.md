@@ -38,6 +38,8 @@ node dist/server/cli.js workspace show --profile "$sandbox/profile"
 
 Stop the server before `configure`, then restart it from the companion. HTTP is off by default. Use `http://127.0.0.1:8765/mcp` with the `Authorization: Bearer <token>` header. Read the credential locally from the file identified by `tokenFile` in `status`. To rotate it, stop the server, remove only that credential file, start the server again with HTTP enabled and update the client. Older clients using `http.token` need the new credential.
 
+Send the bearer credential on every request and omit `Mcp-Session-Id` for both protocol generations. Use `127.0.0.1` or `localhost` with the actual listener port in the Host header. If the client sends an Origin, it must use HTTP and one of those same loopback addresses and port. The request body limit is 23 MiB.
+
 ## Server and pairing
 
 | Command | Purpose |
@@ -59,7 +61,8 @@ node dist/server/cli.js client-config status claude
 ```
 
 - `client-config` prints a pinned stdio registration. Preserve the absolute command and all arguments. Use `--target NAME` to generate a named registration for manual setup.
-- `client-config status|configure|remove chatgpt|claude` checks, replaces or removes that client’s Concordium entry. Choose one action and one client. Use these actions without connection overrides. Restart the AI client after changes. For a custom ChatGPT settings directory, use the same absolute `CODEX_HOME`.
+- `client-config status|configure|replace|remove chatgpt|claude|claude-code` manages the default stdio entry. Choose one action and one client without connection overrides. Use the same absolute `CODEX_HOME` for custom ChatGPT settings. Claude Code requires `--project PATH` with an absolute path to an existing project. Its `.mcp.json` can be shared through version control.
+- Run `status`, review the destination and pass the returned `revision` as `--revision ID` when changing settings. `configure` adds a missing entry. A different registration requires explicit `replace` with the reviewed revision, which discards custom options on that entry. `remove` only removes an exact match. Refresh after intervening edits and restart the client after saving.
 - `stdio` connects the MCP client to the running companion. Reserve standard output for MCP traffic. Only the companion starts the server. The old `serve` and `keep-alive` commands no longer start it.
 - `stdio` and plain `client-config` accept `--origin URL`, `--port NUMBER`, `--http` and `--target NAME`. Match the running environment. Use `configure` to change saved preferences.
 

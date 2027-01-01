@@ -396,3 +396,31 @@ test("a custom campaign folder belongs to the selecting checkout across launches
   assert.equal(JSON.parse(await a.call("status")).campaignRoot, custom);
   await again.close();
 });
+
+test("owned startup failures use stable exit codes without disclosing paths or settings", async t => {
+  const { startNative, cli } = await import("./helpers/native.mjs");
+  const { createServer } = await import("node:net");
+  const { env, stop } = await startNative(t);
+  const profile = path.join(env.HOME, "private-placeholder");
+  async function failure(expected, ...args) {
+    const child = spawn(process.execPath, [cli, "companion-server", "--profile", profile,
+      "--owner-pid", String(process.pid), ...args], { env });
+    let text = "", stdout = "";
+    child.stdout.on("data", bytes => stdout += bytes);
+    child.stderr.on("data", bytes => text += bytes);
+    assert.equal((await once(child, "close"))[0], expected, text);
+    assert.equal(stdout, "");
+    assert.match(text, /^Concordium: /);
+    assert.doesNotMatch(text, /private-placeholder|fixture-private|\//);
+  }
+  await failure(21, "--port", "0");
+  await stop();
+  await failure(22, "--environment", "other");
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  await failure(23, "--port", String(server.address().port));
+  await writeFile(path.join(profile, "config.json"), '{"fixture-private":', { mode: 0o600 });
+  await failure(27, "--port", "0");
+});

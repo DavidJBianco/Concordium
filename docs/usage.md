@@ -28,7 +28,9 @@ The Mac app includes the server and its runtime. For command-line administration
 
 ### AI apps
 
-Follow the [Quick Start](quick-start.md#step-2-connect-your-chat-app) to connect a client. **Needs updating** means the saved registration differs from the settings shown. **Configure** replaces the complete Concordium entry for that client, even if it points to another checkout or profile. **Remove Configuration** removes only that entry. Neither action stops a running server.
+Follow the [Quick Start](quick-start.md#step-2-connect-your-chat-app) to connect a client. Check the destination file, scope and command. **Configure** adds the local stdio entry. **Needs updating** means a different registration already uses the name. **Replace…** requires confirmation and replaces that entire entry, including custom options. **Remove Configuration** removes only a matching entry. These actions leave the running server alone.
+
+For **Claude Code**, click **Choose Project…** and select the project folder. Its `.mcp.json` can be shared through source control. Keep machine-specific paths private. Automatic setup uses stdio. [Optional HTTP](#optional-streamable-http) requires separate credential setup.
 
 For manual setup, copy **File to edit** and **Settings** from **AI Apps**. Keep the absolute command and all arguments, including `--environment`. After manual edits, use the refresh button to check your settings.
 
@@ -37,7 +39,7 @@ For manual setup, copy **File to edit** and **Settings** from **AI Apps**. Keep 
 
 For scripted setup and custom profiles, see [client registration](cli.md#client-registration).
 
-Concordium checks the entire JSON or TOML file before saving. It leaves matching registrations alone. Before replacing an existing file it keeps a private copy under `client-backups` in the profile shown in **Help & Troubleshooting → Technical details**. Treat these backups as sensitive because they can contain other apps’ credentials. If the settings are invalid or change during the check, review the file and retry.
+Concordium checks the entire JSON or TOML file before saving. It leaves matching registrations alone. Before replacing an existing file it keeps a private copy under `client-backups` in the profile shown in **Help & Troubleshooting → Technical details**. Treat these backups as sensitive because they can contain other apps’ credentials. If the settings are invalid or change during the check, review the file and retry. For an existing empty Claude JSON file, enter `{}` or paste the full settings before refreshing.
 
 The installed app configures the client with absolute paths to its bundled Node and CLI. **Open the companion first.** AI apps share the running server and its GM connection. The active paired GM tab supplies the Foundry site. Concordium creates a private [campaign workspace](#manage-campaign-files) on first startup. Every connected client can use its local files. S3 is optional.
 
@@ -86,8 +88,8 @@ In **AI Apps**, click the copy icon beside **Test question** and paste the quest
 
 **The server runs only while the companion is open.** Closing the window leaves Concordium in the menu bar. Its anvil is solid when the server is running and outlined when stopped. Choose **Show Concordium** to reopen the window.
 
-- **Stop Server** disconnects the GM tab and AI clients. It stays stopped until you choose **Start Server** at the top of any panel or relaunch the companion with automatic startup enabled.
-- **Quit Concordium** also stops the server, even with Foundry, Claude or Codex connected. Finish ongoing work first. The server also shuts down if the app crashes.
+- **Stop Server** waits for active operations before disconnecting the GM tab and AI clients. If shutdown takes longer than four seconds, wait for **Server stopped** before restarting. Check the result of any unconfirmed write before trying again. It stays stopped until you choose **Start Server** at the top of any panel or relaunch the companion with automatic startup enabled.
+- **Quit Concordium** also stops the server, even with Foundry, Claude or Codex connected. Finish ongoing work first. If shutdown is delayed, wait for **Server stopped** and choose **Quit Concordium** again. The server also shuts down if the app crashes.
 - **To reconnect**, open the companion and check for **Server running**. If Foundry’s anvil is outlined, click it. If your AI app missed the connection, reopen it. AI clients cannot start the server.
 
 After upgrading from a version with a background server, stop that server once and choose **Start Server** in the updated companion. Saved profiles and AI registrations still work. The former idle timeout has no effect.
@@ -638,7 +640,7 @@ Both dialogs show the product version and build number. The module also shows th
 
 ## Troubleshoot the connection
 
-Check **Server running** and **Foundry connected** separately. In **AI Apps**, check the registration for your client. If it needs updating, click **Configure**, then quit and reopen the client. For startup errors, use **Help & Troubleshooting → Open Server Log**. For HTTP, check the [HTTP setting and profile credential](#optional-streamable-http).
+Check **Server running** and **Foundry connected** separately. In **AI Apps**, check the registration for your client. If it needs updating, review the existing entry, confirm **Replace…**, then quit and reopen the client. For startup errors, use **Help & Troubleshooting → Open Server Log**. For HTTP, check the [HTTP setting and profile credential](#optional-streamable-http).
 
 If the client lists tools but reports a disconnected GM, check the anvil in Foundry. Click it if it’s outlined without a ring. Each local server accepts one GM tab at a time. If the connection fails, check the exact game origin, browser local-network permission, and the browser console for WebSocket or content-security-policy errors.
 

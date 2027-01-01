@@ -27,6 +27,22 @@ flowchart LR
 
 The companion owns the server process. A stdio client connects through the [local CLI transport](../server/stdio.ts). Closing that client leaves the server available to other clients. The [optional HTTP transport](usage.md#optional-streamable-http) is off by default. A companion profile keeps configuration and credentials separate from campaign content. The [environment checks](../server/environment.ts) distinguish installed and checkout builds.
 
+### Local transport and ownership
+
+Concordium validates the CLI handshake before giving each stdio stream to Artificium. A quiet established stream stays open between turns. The companion owns the loopback listener and GM WebSocket upgrades. Enabling HTTP mounts Artificium’s MCP handler on that listener. Both older and modern HTTP requests are stateless. A named path selects a target but cannot identify a person.
+
+The [tool catalog](../server/tool-catalog.ts) snapshots the selected target at dispatch. The default route follows the paired site. Each stdio stream contributes a distinct identity to its world context. HTTP requests to the same authorized route can reuse the current context. A GM session change invalidates prior contexts. The bridge still checks permissions and tracks dispatched work independently of the client.
+
+The server and cooperating configuration writers share a per-account SQLite lock. Artificium claims the lock in the private run directory. Only the owner may remove a stale socket. Closing the server releases the lock even when the companion window remains open.
+
+Tool arguments reject unknown top-level keys, including on empty discovery calls. [Result schemas](../server/tool-outputs.ts) describe stable fields and allow additions within nested objects and system-specific results. Concordium checks successful replies before SDK validation. A malformed write receipt returns `unknown` and requires inspection before retry. Existing error and partial results retain their evidence.
+
+Artificium registers guides from Concordium’s ordered manifest, preserving empty descriptions for guides without front matter. Concordium supplies the guide text, IDs, discovery prose and fingerprints.
+
+Artificium’s cooperative supervisor owns the child process and private pipes. Concordium checks the server PID, companion PID and build through its profile-specific status poll before reporting readiness. The companion discards child stderr and maps stable startup codes to local messages. Only an authorized CLI stop sends a receipt over the owned child’s private output pipe. The companion checks its launch generation and PID, acknowledges receipt before exit and consumes the evidence once. A clean exit without a stop request is unexpected.
+
+On shutdown the server stops accepting new work and retains the GM socket and SQLite lease while tracked operations finish. After four seconds the companion reports a delay and keeps restart blocked. If the owner dies, the orphan has limited time to exit. A lost write reply always requires inspection before retrying.
+
 ## Follow a request
 
 Consider a Keeper who asks for an investigator’s current Spot Hidden skill and then decides whether to ask for a roll.

@@ -23,7 +23,7 @@ const usage = `Usage: node dist/server/cli.js COMMAND [--profile PATH]
   workspace reset                      Select the default folder without moving files
   stdio [--target NAME]                Connect to the running companion
   client-config [--target NAME]        Print a pinned stdio client registration
-  client-config status|configure|remove chatgpt|claude
+  client-config status|configure|replace|remove chatgpt|claude|claude-code [--project PATH] [--revision ID]
                                        Check or change this app's Concordium entry
   pair | forget                        Read a pending ID and code, or a saved ID, as JSON from stdin
   compatibility                        Recheck the connected GM tab
@@ -52,6 +52,23 @@ async function fallbackOrigin() {
     })).FOUNDRY_ORIGIN;
 }
 
+// Stable child process contract with the native supervisor. Never expose paths,
+// OS diagnostics, account data or configuration values in startup failures.
+const startupProblems = {
+  owner: [20, "Use the Concordium companion to start the server."],
+  duplicate: [21, "Another Concordium server is active. Stop it from its own checkout and profile first."],
+  stale: [22, "Stale registration. Configure the client again in the intended copy of Concordium."],
+  EADDRINUSE: [23, "The local port is in use. Stop the previous server first."],
+  EACCES: [24, "EACCES. Check access to the server folders."],
+  ENOSPC: [25, "ENOSPC. Free disk space and try again."],
+  ENOENT: [26, "ENOENT. Check the campaign folder and installation."],
+  settings: [27, "Check the server settings and private profile."],
+  failed: [28, "Could not start the companion server."]
+} as const;
+class LaunchError extends Error {
+  constructor(readonly kind: keyof typeof startupProblems) { super(startupProblems[kind][1]); }
+}
+let starting = false;
 async function main() {
   const { values, positionals: [command, ...args] } = parseArgs({
     allowPositionals: true,
@@ -59,9 +76,11 @@ async function main() {
       profile: { type: "string" }, root: { type: "string" }, origin: { type: "string" },
       "idle-timeout": { type: "string" }, workspace: { type: "boolean" }, "storage-only": { type: "boolean" },
       "no-http": { type: "boolean" }, port: { type: "string" }, http: { type: "boolean" }, help: { type: "boolean" },
+      project: { type: "string" }, revision: { type: "string" },
       target: { type: "string" }, environment: { type: "string" }, "owner-pid": { type: "string" }
     }
   });
+  starting = command === "companion-server";
   if (values.help || !command) return console.log(usage);
   if (command === "serve" || command === "keep-alive")
     throw new Error("Open the Concordium companion and choose Start Server.");
@@ -71,7 +90,7 @@ async function main() {
   const startup = ["origin", "workspace", "idle-timeout", "http", "port"];
   const valid = new Map([
     ["setup", ["root"]], ["stdio", [...startup, "target"]],
-    ["client-config", [...startup, "target"]], ["companion-server", ["owner-pid", "origin", "port", "http"]], ["storage", []], ["workspace", []],
+    ["client-config", [...startup, "target", "project", "revision"]], ["companion-server", ["owner-pid", "origin", "port", "http"]], ["storage", []], ["workspace", []],
     ["settings", []], ["configure", ["origin", "http", "no-http"]],
     ["pair", []], ["forget", []], ["status", []], ["compatibility", []], ["stop", []]
   ]);
@@ -83,7 +102,7 @@ async function main() {
   const profile = await privateDirectory(path.resolve(values.profile ?? profileDirectory()));
   const environment = await environmentId(profile);
   if (values.environment !== undefined && values.environment !== environment)
-    throw new Error("Stale registration. Configure the client again in the intended copy of Concordium.");
+    throw new LaunchError("stale");
   if (command === "setup") {
     const root = await setup(profile, values.root);
     console.log("Config:", configFile(profile), "\nCampaigns:", root);
@@ -214,11 +233,12 @@ async function main() {
     if (args.length) {
       const [action, client] = args;
       if (args.length !== 2 || launch.length !== 4 || values.workspace ||
-          (action !== "status" && action !== "configure" && action !== "remove") ||
-          (client !== "chatgpt" && client !== "claude")) throw new Error(usage);
+          (action !== "status" && action !== "configure" && action !== "replace" && action !== "remove") ||
+          (client !== "chatgpt" && client !== "claude" && client !== "claude-code")) throw new Error(usage);
       const { clientSettings } = await import("./client-settings.js");
-      return console.log(JSON.stringify(await clientSettings(client, action, registration, profile)));
+      return console.log(JSON.stringify(await clientSettings(client, action, registration, profile, values.revision, values.project)));
     }
+    if (values.revision !== undefined || values.project !== undefined) throw new Error(usage);
     return console.log(JSON.stringify({ mcpServers: { concordium: registration } }, null, 2));
   }
   if (command === "stdio") {
@@ -233,10 +253,10 @@ async function main() {
   const input = fstatSync(0);
   if (command !== "companion-server" || values["owner-pid"] !== String(process.ppid) ||
       !(input.isFIFO() || input.isSocket()))
-    throw new Error("Use the Concordium companion to start the server.");
+    throw new LaunchError("owner");
   const endpoint = await localEndpoint();
   const lock = await claimEndpoint(endpoint);
-  if (!lock) throw new Error("Another Concordium server is active. Stop it from its own checkout and profile first.");
+  if (!lock) throw new LaunchError("duplicate");
   // Keep the OS lock for the entire lifetime of this process.
   process.once("exit", () => lock.close());
   const { settings, root } = await openWorkspace(profile);
@@ -264,6 +284,17 @@ async function main() {
 }
 
 main().catch(error => {
+  if (starting) {
+    const code: unknown = error?.code;
+    const kind: keyof typeof startupProblems = error instanceof LaunchError ? error.kind :
+      code === "EACCES" || code === "EPERM" ? "EACCES" :
+      code === "EADDRINUSE" || code === "ENOSPC" || code === "ENOENT" ? code :
+      error instanceof z.ZodError || error instanceof SyntaxError ? "settings" : "failed";
+    const [status, message] = startupProblems[kind];
+    console.error("Concordium:", message);
+    process.exitCode = status;
+    return;
+  }
   const detail = error instanceof z.ZodError
     ? "Invalid settings or request fields: " + error.issues.map(i => i.path.join(".") || "root").join(", ")
     : error instanceof SyntaxError ? "Invalid settings or request syntax."

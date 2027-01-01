@@ -15,10 +15,11 @@ export async function localEndpoint() {
 export async function claimEndpoint(endpoint: string) {
   // SQLite holds the OS write lock until close or process death, including SIGKILL.
   // Only the lock owner may remove a socket left by a crashed process.
-  const { DatabaseSync } = await import("node:sqlite");
-  const db = new DatabaseSync("server.lock");
+  // Status polls and stdio relays don't need the server SDK.
+  const { claimServerLock } = await import("artificium-server");
+  const lock = await claimServerLock(path.resolve("server.lock"));
+  if (!lock) return undefined;
   try {
-    db.exec("BEGIN IMMEDIATE");
     const file = await lstat(endpoint).catch(error => {
       if (error.code !== "ENOENT") throw error;
     });
@@ -26,10 +27,9 @@ export async function claimEndpoint(endpoint: string) {
       if (!file.isSocket()) throw new Error("Unexpected file at the local endpoint.");
       await unlink(endpoint);
     }
-    return db;
+    return lock;
   } catch (error) {
-    db.close();
-    if ((error as { errcode?: number }).errcode === 5) return undefined; // SQLITE_BUSY
+    lock.close();
     throw error;
   }
 }

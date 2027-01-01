@@ -5,11 +5,18 @@ import { isBuiltin } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { stageNode } from "artificium-build";
 import { skillFiles } from "../dist/shared/installed.js";
 
 // Pin the official standalone archive, independently of the build host's Node.
-const runtime = "node-v24.24.0-darwin-arm64";
-const sha256 = "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14";
+export const nodeRuntime = {
+  version: "24.24.0",
+  sha256: "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
+  binarySHA256: "83f766c7d54f39f0f8f99bf6ae4364c1db505399c2fb270155d3d975d2789c37",
+  licenseSHA256: "0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b"
+};
+const { version, sha256 } = nodeRuntime;
+const runtime = "node-v" + version + "-darwin-arm64";
 const run = (command, ...args) => execFileSync(command, args, { stdio: "inherit" });
 const digest = async file => createHash("sha256").update(await readFile(file)).digest("hex");
 
@@ -18,16 +25,21 @@ async function installRuntime(stage, contents) {
   if (await digest(archive).catch(e => { if (e.code !== "ENOENT") throw e; }) !== sha256) {
     const download = join(stage, "node.tar.gz");
     run("curl", "--fail", "--location", "--proto", "=https", "--show-error", "--silent", "--max-time", "180",
-      "-o", download, "https://nodejs.org/dist/v24.24.0/" + runtime + ".tar.gz");
+      "-o", download, "https://nodejs.org/dist/v" + version + "/" + runtime + ".tar.gz");
     if (await digest(download) !== sha256) throw new Error("Node archive checksum mismatch");
     await rename(download, archive);
   }
-  run("tar", "-xzf", archive, "-C", stage, runtime + "/bin/node", runtime + "/LICENSE");
-  const node = join(contents, "MacOS/node");
-  await copyFile(join(stage, runtime, "bin/node"), node);
-  await copyFile(join(stage, runtime, "LICENSE"), join(contents, "Resources/Node-LICENSE.txt"));
-  run("codesign", "--verify", "--strict", node);
-  run(node, "-e", 'if (process.version !== "v24.24.0" || process.arch !== "arm64") process.exit(1)');
+  await stageRuntime(archive, stage, contents);
+}
+
+export async function stageRuntime(archive, stage, contents) {
+  const executable = "MacOS/node", license = "Resources/Node-LICENSE.txt";
+  const { nodePath, licensePath } = await stageNode({
+    archive, parent: stage, version, platform: "darwin", arch: "arm64", sha256, executable, license
+  });
+  // Contents already has the companion resources. packageMac removes the entire scratch tree.
+  await copyFile(nodePath, join(contents, executable));
+  await copyFile(licensePath, join(contents, license));
 }
 
 export async function installServer(resources) {
@@ -56,7 +68,8 @@ export async function installServer(resources) {
       if (!isBuiltin(item.path)) throw new Error("Unbundled dependency: " + item.path);
     }
   }
-  const packages = new Set();
+  // The native executable also links the SwiftPM library.
+  const packages = new Set(["node_modules/artificium-desktop"]);
   for (const file of Object.keys(metafile.inputs)) {
     const match = file.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
     if (match) packages.add(match[1]);
@@ -105,9 +118,7 @@ export async function packageMac({ version, buildNumber, appResources, moduleZip
     run("codesign", "--force", "--sign", "-", "--timestamp=none", reader);
     run("swift", "scripts/macos-icons.swift", stage);
     run("iconutil", "-c", "icns", join(stage, "Concordium.iconset"), "-o", join(resources, "Concordium.icns"));
-    const sources = (await readdir("companion/macos")).filter(f => f.endsWith(".swift")).sort();
-    run("swiftc", "-parse-as-library", "-O", "-D", "INSTALLED", "-target", "arm64-apple-macosx15.0",
-      ...sources.map(f => join("companion/macos", f)), "-o", join(contents, "MacOS/Concordium"));
+    run(process.execPath, "scripts/build-companion.mjs", "installed", join(contents, "MacOS/Concordium"));
     run("codesign", "--force", "--sign", "-", "--timestamp=none", app);
     run("codesign", "--verify", "--deep", "--strict", app);
     await mkdir(volume);

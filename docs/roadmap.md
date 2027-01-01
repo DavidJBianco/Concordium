@@ -2,6 +2,27 @@
 
 **Next up — review [Alpha 2](#release-preparation) feedback.** Keep working on `dev` until the GM is ready for beta. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
 
+## Migrate to Artificium with functional parity
+
+Adopt Artificium’s shared Swift and TypeScript packages for UI, MCP and server management. Preserve Concordium’s current appearance and behavior during the migration so regressions are easier to isolate.
+
+- [x] **Map responsibilities and capture current behavior.** Compare the [companion and server](architecture.md#what-runs-where) with the available Artificium APIs. Identify what can move into shared packages and what belongs in Concordium, including Foundry permissions, world selection, system adapters and GM workflows. Record existing [connection and recovery issues](#companion-and-local-server) separately from regressions.
+- [x] **Prove one complete workflow.** Start the server from the Mac companion, connect an AI client, pair a GM tab and inspect an actor through MCP. Verify that restarting the companion restores the expected world and access.
+- [x] **Automate the migration regressions.** Check simultaneous writes across MCP generations, interrupted clients, slow readers, tool reply schemas, failed settings backups and external stops during a pending write. The [PR workflow](../.github/workflows/source.yml) builds a disposable DMG and runs the [installer checks](desktop-checks.md#test-the-disk-image), including runtime integrity and offline adventure preparation.
+- [ ] **Migrate the remaining shared functionality.** Verify tool and skill discovery over stdio and optional HTTP, simultaneous clients, offline preparation and recovery after interruptions. Check that both packages build on a fresh CI runner and ship with the required notices.
+- [ ] **Test the packaged upgrade from Alpha 2.** Preserve settings, client registrations, pairings, storage access and campaign files. Verify GM and player visibility in a disposable Foundry world and build a personal adventure module offline.
+- [ ] **Confirm functional parity before starting the redesign.** All [existing tests](desktop-checks.md#build-and-test) must pass on the Artificium-based build. Compare GM workflows with Alpha 2 and resolve any regressions.
+
+Concordium uses [Artificium 0.1.0](https://github.com/DavidJBianco/Artificium/releases/tag/0.1.0) for Node staging, MCP transports, tool and guide registration, client settings edits, SQLite exclusion and cooperative child supervision. Concordium owns the GM bridge, pairing, permissions, targets, write outcomes, setup consent and stop acknowledgements. Shared registration preserves empty guide descriptions. Native checks cover delayed writes, restart protection and unexpected exits. A clean install from the pinned release assets passed the offline suite, companion and menu checks, and both packaging builds on Apple Silicon. The [installed checks](desktop-checks.md#test-the-disk-image) verified synthetic actor reads across restarts, client isolation, saved pairing, Alpha 1 upgrade, same-version Alpha 2 replacement and rollback.
+
+Next confirm both packages on a fresh hosted PR runner and review the [HTTP authority checks](cli.md#profiles-and-settings), upload and slow-reader limits. Automatic HTTP setup still needs a separate way to supply credentials.
+
+**Deferred qualification work**
+
+- [ ] **Cross-version ownership and rollback.** With a newer build, automate upgrade from Alpha 2 and rollback using the same disposable profile. Test competing owners in both orders, rejection of foreign stops, crash recovery and safe takeover.
+- [ ] **Minimum macOS coverage.** Run SwiftPM compilation and native supervision on macOS 15 as well as the current hosted macOS runner.
+- [ ] **Local parity checks.** Repeat the menu and Finder walkthrough, verify [real-client reconnection](#companion-and-local-server), compare the UI with Alpha 2 and check live GM and player visibility, world switching and interrupted-write recovery in disposable worlds.
+
 ## Adventure authoring and journal preparation
 
 - [x] **Keep battlemap corrections in the editable source.** Link each map's scene file directly from the personal publication selection. Verified a clean same-version rebuild and a fresh Foundry 14 import, including the player's stair prompts, both elevations, roof visibility and confirmed transfers between scenes. Checked the repaired world after reload. A same-version rebuild requires unchanged Adventure data, manifest and media. Next check reconciling concurrent GM edits to a map and its live scene.

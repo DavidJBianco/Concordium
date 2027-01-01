@@ -54,7 +54,7 @@ struct Status: Decodable {
     let running: Bool
     let bridge: Bridge?
     let origin, build, tokenFile: String?
-    let port, pid: Int?
+    let port, pid, companionPid: Int?
     let activity: [String: Int]?
     let http: Bool?
 }
@@ -65,7 +65,18 @@ struct CLIError: LocalizedError {
 
 struct ClientSettings: Decodable {
     enum State: String, Decodable { case configured, missing, different }
-    enum Action: String { case status, configure, remove }
+    enum Client: String, CaseIterable {
+        case codex = "chatgpt", desktop = "claude", project = "claude-code"
+        var label: String {
+            switch self {
+            case .codex: return "ChatGPT / Codex"
+            case .desktop: return "Claude Desktop"
+            case .project: return "Claude Code"
+            }
+        }
+    }
+    enum Action: String { case status, configure, replace, remove }
+    let revision: String
     let state: State
     let file: String
     let changed: Bool
@@ -80,6 +91,7 @@ struct CLI: Sendable {
     let registration: Registration
     let json: String
     let toml: String
+    let projectJSON: String?
     let root: URL
     let installed: Bool
 
@@ -91,6 +103,15 @@ struct CLI: Sendable {
         }
         defer { free(path) }
         return URL(fileURLWithPath: String(cString: path))
+    }
+
+    // String equality permits equivalent Unicode spellings. Check the
+    // actual file before keeping the CLI's original bytes for copy and apply.
+    private static func matches(_ path: String, _ expected: URL) -> Bool {
+        guard path == expected.path else { return false }
+        var a = stat(), b = stat()
+        return lstat(path, &a) == 0 && lstat(expected.path, &b) == 0 &&
+            a.st_dev == b.st_dev && a.st_ino == b.st_ino && (a.st_mode & S_IFMT) == S_IFREG
     }
 
     static func bundled() throws -> CLI {
@@ -135,8 +156,8 @@ struct CLI: Sendable {
         let dist = installed ? executable.appendingPathComponent("Contents/Resources/dist") : executable.deletingLastPathComponent()
         let script = dist.appendingPathComponent(installed ? "server/cli.mjs" : "server/cli.js")
         guard let r = decoded["mcpServers"]?["concordium"], r.args.count == 6,
-              r.command.hasPrefix("/"), r.args[0] == script.path,
-              !installed || r.command == executable.appendingPathComponent("Contents/MacOS/node").path,
+              r.command.hasPrefix("/"), Self.matches(r.args[0], script),
+              !installed || Self.matches(r.command, executable.appendingPathComponent("Contents/MacOS/node")),
               r.args[1] == "stdio", r.args[2] == "--profile", r.args[4] == "--environment" else {
             throw CLIError(message: installed ? "Invalid bundled server paths. Reinstall Concordium." :
                            "Launch from this checkout using npm run companion.")
@@ -162,6 +183,10 @@ struct CLI: Sendable {
           \(pairs.joined(separator: ",\n  "))
         ]
         """
+        let projectEntry: [String: Any] = ["type": "stdio", "command": r.command, "args": r.args]
+        projectJSON = ([r.command] + r.args).contains(where: { $0.contains("${") }) ? nil :
+            String(decoding: try JSONSerialization.data(withJSONObject: ["mcpServers": ["concordium": projectEntry]],
+                                                        options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
         self.json = """
         {
           "mcpServers": {
@@ -219,8 +244,17 @@ struct CLI: Sendable {
     func read<T: Decodable>(_ type: T.Type, _ command: String) async throws -> T {
         try JSONDecoder().decode(type, from: await run([command]))
     }
-    func clientSettings(_ action: ClientSettings.Action, claude: Bool) async throws -> ClientSettings {
-        let data = try await run(["client-config", action.rawValue, claude ? "claude" : "chatgpt"])
-        return try JSONDecoder().decode(ClientSettings.self, from: data)
+    func clientSettings(_ action: ClientSettings.Action, client: ClientSettings.Client,
+                        project: String? = nil, review: ClientSettings? = nil) async throws -> ClientSettings {
+        var args = ["client-config", action.rawValue, client.rawValue]
+        if client == .project {
+            guard let project, projectJSON != nil else { throw CLIError(message: "Choose a supported project.") }
+            args += ["--project", project]
+        }
+        if action != .status {
+            guard let review else { throw CLIError(message: "Check the settings again.") }
+            args += ["--revision", review.revision]
+        }
+        return try JSONDecoder().decode(ClientSettings.self, from: await run(args))
     }
 }

@@ -1,5 +1,5 @@
 import type { ServerActivity } from "./activity.js";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { ToolRegistry } from "./tool-catalog.js";
 import { z } from "zod";
 import { CampaignWorkspace } from "./campaign-files.js";
 import { placement } from "./campaign-paths.js";
@@ -13,7 +13,7 @@ export function campaignInstructions(campaign?: string) {
   return campaign ? "Selected campaign: " + campaign + "\n" + selection : selection;
 }
 
-export function registerCampaignTools(server: McpServer, workspace: CampaignWorkspace, activity: ServerActivity) {
+export function registerCampaignTools(server: ToolRegistry, workspace: CampaignWorkspace, activity: ServerActivity) {
   const campaign = z.object({campaign: z.string()});
   async function run(input: {campaign?: string} | "shared-rules", action: (ws: CampaignWorkspace) => Promise<Record<string,unknown>>) {
     try {

@@ -21,6 +21,11 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - uses: ./.github/actions/source
+      - name: Build and exercise the disposable macOS installer
+        if: github.event_name == 'pull_request'
+        run: |
+          npm run package:macos
+          npm run test:installer
       - name: Check qualification before promotion
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         env:
