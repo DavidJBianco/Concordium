@@ -23,6 +23,15 @@ Next confirm both packages on a fresh hosted PR runner and review the [HTTP auth
 - [ ] **Minimum macOS coverage.** Run SwiftPM compilation and native supervision on macOS 15 as well as the current hosted macOS runner.
 - [ ] **Local parity checks.** Repeat the menu and Finder walkthrough, verify [real-client reconnection](#companion-and-local-server), compare the UI with Alpha 2 and check live GM and player visibility, world switching and interrupted-write recovery in disposable worlds.
 
+## Trial the companion family design
+
+- [x] **Restore guide compatibility independently.** Return the complete Markdown from `get_skill` as in Alpha 2. Both desktop coding runtimes read the guides through the shared server. Clients tracking the development-only structured skill name should keep the requested name instead.
+- [x] **Exercise the Forge design locally.** Use the optional ArtificiumUI header, status and review views with Concordium’s sidebar, GM pairing and approval flow. Verified the packaged upgrade, reconnect, native review and cancellation, light and dark settings, menu, and GM-only Foundry license disclosure with Enter and Space.
+- [x] **Align the companion panels.** Share the client picker, manual setup, appearance controls, setting labels and About layout. Keep pairing, server ownership and review-before-write local. Verified keyboard navigation, copy values, stale reviews, cancellation, appearance and HTTP persistence, and the bundled license sheet. The pairing guide reached an isolated opener and rendered offline. The default browser handoff still needs a manual check.
+- [x] **Make automatic setup discoverable.** Use the inspected client entry to offer **Configure Automatically…**, **Review Changes…** or **Review Removal…**. All three open a preview before writing. Verified cancellation and stale-file protection in both appearances. About now summarizes the app below the version.
+- [x] **Match license wrapping across companions.** Use the shared sheet to reflow MIT prose while preserving the bundled file, title and copyright. The installed walkthrough compares all displayed text, scrolls to the final disclaimer and checks Done and Escape in light and dark appearances.
+- [ ] **Qualify the trial before integration.** Pin an approved shared archive containing ArtificiumUI and repeat clean hosted builds. Check the oldest supported Mac, VoiceOver and increased contrast, and repeat the manual desktop walkthrough on an uncontended desktop. Keep the experimental build separate from releases.
+
 ## Adventure authoring and journal preparation
 
 - [x] **Keep battlemap corrections in the editable source.** Link each map's scene file directly from the personal publication selection. Verified a clean same-version rebuild and a fresh Foundry 14 import, including the player's stair prompts, both elevations, roof visibility and confirmed transfers between scenes. Checked the repaired world after reload. A same-version rebuild requires unchanged Adventure data, manifest and media. Next check reconciling concurrent GM edits to a map and its live scene.

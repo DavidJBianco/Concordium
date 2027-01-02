@@ -67,6 +67,12 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
       assert.equal(await readlink(join(mount, "Applications")), "/Applications");
       if (dir === current) {
         assert.equal(execFileSync("GetFileInfo", ["-aC", mount], { encoding: "utf8" }).trim(), "1");
+        execFileSync("uv", ["run", "--cache-dir", "dist/uv-cache", "--locked", "--script",
+          "scripts/installer-layout.py", "check", mount]);
+        const art = execFileSync("tiffutil", ["-info", join(mount, ".background/installer.tiff")],
+          { encoding: "utf8" });
+        assert.match(art, /680.*416/);
+        assert.match(art, /1360.*832/);
         const icon = await readFile(join(mount, ".VolumeIcon.icns"));
         assert.equal(icon.toString("ascii", 0, 4), "icns");
         assert.ok(!icon.equals(await readFile(join(mount, "Concordium.app/Contents/Resources/Concordium.icns"))));
@@ -85,6 +91,10 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
     }
     const resources = join(app, "Contents/Resources");
     const files = await readdir(resources, { recursive: true });
+    if (dir === current) {
+      assert.deepEqual(await readFile(join(resources, "dist/module/setup.html")), await readFile("module/setup.html"));
+      assert.deepEqual(await readFile(join(resources, "LICENSE.txt")), await readFile("LICENSE"));
+    }
     assert.ok(files.includes("Third-party notices.txt") && files.includes("Node-LICENSE.txt"));
     const notices = await readFile(join(resources, "Third-party notices.txt"), "utf8");
     assert.doesNotMatch(notices, /artificium-build/);

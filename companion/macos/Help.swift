@@ -8,22 +8,28 @@ struct HelpView: View {
         Text("Connect Foundry").font(.headline)
         if !model.running {
             if model.changed {
-                FeedbackLabel(.warning, "Save your changes in General Settings first.")
+                FeedbackLabel(.warning, "Save your changes in Settings first.")
             } else {
                 Text("Choose Start Server at the top of any panel, then connect your AI app.")
             }
         }
         Text("Open your world as GM. Check the site, world and GM in the pairing request and enter the code from Foundry. Keep the tab open. On the left toolbar, an orange ring means waiting and a green anvil means connected. Click an outlined anvil to connect.")
         Button("Open Setup & Update Guide") {
-            NSWorkspace.shared.open(model.cli.root.appendingPathComponent("dist/module/setup.html"))
+            model.openGuide()
         }
         Divider()
-        DisclosureGroup("Set up ChatGPT") {
-            Text("Choose AI Apps → ChatGPT → Configure, then quit and reopen ChatGPT. This also sets up Codex. To set up manually, copy the settings shown in AI Apps and add or replace only the Concordium entry in the file shown there.")
+        DisclosureGroup("Set up Codex") {
+            Text("Choose AI Clients → Codex → Configure Automatically… and check the destination. Confirm Configure, then quit and reopen Codex. ChatGPT desktop shares this local configuration by default. To set up manually, copy the settings shown in AI Clients → Manual setup and add or replace only the Concordium entry in the file shown there.")
             Text("If you can’t find the file, use ChatGPT → Settings → MCP servers → Add server. Choose STDIO, name it concordium and enter the command and each argument separately. Restart ChatGPT.")
         }
         DisclosureGroup("Set up Claude Desktop") {
-            Text("Choose AI Apps → Claude Desktop → Configure, then quit and reopen Claude. This covers Chat and local Code sessions. To set up manually, open Claude → Settings → Developer → Edit Config. Paste the settings shown in AI Apps into an empty file. In an existing file, add or replace only concordium under mcpServers.")
+            Text("Choose AI Clients → Claude Desktop → Configure Automatically… and check the destination. Confirm Configure, then quit and reopen Claude. This covers Chat and local Code sessions. To set up manually, open Claude → Settings → Developer → Edit Config. Paste the settings shown in AI Clients → Manual setup into an empty file. In an existing file, add or replace only concordium under mcpServers.")
+        }
+        DisclosureGroup("Set up Claude Code") {
+            Text("In AI Clients, choose Claude Code → Choose Project… and select your folder. Choose Configure Automatically… and check the project’s .mcp.json before confirming Configure. Keep local paths out of source control.")
+        }
+        DisclosureGroup("My AI client won’t connect") {
+            Text("Start the server, select your client in AI Clients and check the settings again. Choose Configure Automatically… to review a missing entry. If you see Needs updating, choose Review Changes… and check the proposed replacement. Review Removal… lets you remove a matching entry after confirmation. After saving, reopen the client and try the test question.")
         }
         DisclosureGroup("Share campaign assets") {
             VStack(alignment: .leading, spacing: 10) {
@@ -42,7 +48,7 @@ struct HelpView: View {
             SpacesHelp(origin: model.connectedOrigin ?? "").padding(.vertical, 8)
         }
         DisclosureGroup("Foundry won’t connect") {
-            Text("If you see Waiting for Foundry, enable the module and open your world as GM. Close any other connected GM tab. Allow local network access in your browser. If the anvil is orange, it will try again. If the module needs an update, follow the setup guide above.")
+            Text("If Foundry is waiting for a world, enable the module and open your world as GM. Close any other connected GM tab. Allow local network access in your browser. If the anvil is orange, it will try again. If the module needs an update, follow the setup guide above.")
         }
         DisclosureGroup("The server stopped") {
             Text("Quitting Concordium stops the server. Close just the window to keep it running in the menu bar. To reconnect, choose Start Server and reopen your AI app if needed.")

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 416" width="680" height="416">
+  <title>Concordium forge at dusk</title>
+  <defs>
+    <linearGradient id="sky" x2="0%" y2="100%">
+      <stop stop-color="#071b39"/><stop offset=".64" stop-color="#095563"/><stop offset="1" stop-color="#12ab9e"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0%" y2="100%">
+      <stop stop-color="#cbefec"/><stop offset="1" stop-color="#f6fcff"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#eab049"/><stop offset=".5" stop-color="#ffe8a3"/><stop offset="1" stop-color="#eab049"/>
+    </linearGradient>
+    <g id="forge">
+      <path fill="#082b42" d="M0 160V91l22-12V45h15v28l6-3 18 8V59h9v23l25 11v19l14-5 35 18 22 20v15Z"/>
+      <path fill="#14465b" d="M0 98l43-21v45H0ZM109 112l27 14v11l-27-6Z"/>
+      <path fill="#ffcb65" d="M12 111v-10a5 5 0 0 1 10 0v10Zm15 0V96a5 5 0 0 1 10 0v15Zm26-8v-9h5v9zm13 3v-8h5v8zm14 3v-6h4v6Z"/>
+      <path fill="#86d8cb" opacity=".5" d="M25 39C20 23 44 28 43 11c10 20-12 17-11 28ZM62 54c-3-9 11-13 9-21 8 11-6 13-5 21Z"/>
+      <path fill="#041f3e" d="M0 109l52 5 71 16 40 20 20 15H0Z"/>
+    </g>
+    <path id="spark" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9" fill="#ffe095"/>
+  </defs>
+  <path fill="url(#steel)" d="M0 0H680V416H0Z"/>
+  <path fill="url(#sky)" d="M0 0H680V156H0Z"/>
+  <path fill="#2c7981" d="M0 99l89-40 69 55 41-16 77 42h156l63-47 46 8 36-43 103 39v59H0Z"/>
+  <path fill="#13435d" d="M0 84l66 18 32-13 52 25 14-4 76 25h204l79-31 19 7 54-36 84 20v63H0Z"/>
+  <use href="#forge"/><use href="#forge" transform="translate(680 0) scale(-1 1)"/>
+  <path fill="#06263e" d="M0 117l140 4 78 8 122 16 133-20 207-8v45H0Z"/>
+  <path fill="url(#steel)" stroke="url(#edge)" stroke-width="2" d="M-3 117Q157 115 340 145Q522 115 683 117V430H-3Z"/>
+  <use href="#spark" x="112" y="31"/><use href="#spark" x="587" y="44"/>
+  <g fill="#ffcc6d">
+    <circle cx="83" cy="26" r="2"/><circle cx="65" cy="18" r="1.5"/><circle cx="144" cy="52" r="1.4"/>
+    <circle cx="550" cy="22" r="1.5"/><circle cx="624" cy="37" r="1.4"/><circle cx="603" cy="14" r="1.5"/>
+  </g>
+  <path fill="#056065" d="M265 220l11-6h107l-15-17 42 23-42 23 15-17H276Z"/>
+  <path fill="#ca8426" d="M245 220l7-9 7 9-7 9Z"/>
+  <path stroke="#6ab0af" d="M76 328H319M361 328H604"/>
+  <path fill="#057370" d="M340 318l9 5v10l-9 5-9-5v-10Z"/>
+  <path stroke="#ddfff7" fill="none" d="M331 323h18l-9 15Z"/>
+</svg>

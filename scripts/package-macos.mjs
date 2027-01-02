@@ -129,6 +129,10 @@ export async function packageMac({ version, buildNumber, appResources, moduleZip
     run("iconutil", "-c", "icns", join(stage, "Concordium-installer.iconset"), "-o", icon);
     // Creating from a folder drops its custom icon flag. Set it on the
     // actual volume before compressing so the icon survives downloads.
+    run("swift", "scripts/installer-art.swift", stage);
+    await mkdir(join(volume, ".background"));
+    run("tiffutil", "-cathidpicheck", join(stage, "installer.png"), join(stage, "installer@2x.png"),
+      "-out", join(volume, ".background/installer.tiff"));
     const writable = join(stage, "writable.dmg");
     const mount = join(stage, "mount");
     run("hdiutil", "create", "-volname", "Concordium", "-format", "UDRW", "-fs", "HFS+",
@@ -137,6 +141,7 @@ export async function packageMac({ version, buildNumber, appResources, moduleZip
     mounted = true;
     try {
       run("SetFile", "-a", "C", mount);
+      run("uv", "run", "--cache-dir", "dist/uv-cache", "--locked", "--script", "scripts/installer-layout.py", "write", mount);
     } finally {
       run("hdiutil", "detach", mount);
       mounted = false;

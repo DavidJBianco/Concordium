@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { buildRelease } from "../../scripts/release.mjs";
 import { dnd5e } from "./dnd5e.mjs";
@@ -27,6 +28,22 @@ test("About Concordium shows the installed module identity to GMs only", { timeo
       assert.ok(text.includes(`Concordium ${version} · Build ${buildNumber}`));
       assert.ok(text.includes(`Module ${moduleVersion} · Bridge protocol ${caps.bridgeProtocol}`));
       if (process.env.CONCORDIUM_ABOUT_PREVIEW) await dialog.screenshot({ path: process.env.CONCORDIUM_ABOUT_PREVIEW });
+      const license = await readFile(new URL("../../LICENSE", import.meta.url), "utf8");
+      assert.ok(text.includes("© " + license.match(/^Copyright \(c\) (.+)$/m)[1]));
+      const summary = dialog.getByText("View MIT License");
+      const paused = await page.evaluate(() => game.paused);
+      await summary.focus();
+      await summary.press("Enter");
+      assert.ok(await dialog.locator("pre").isVisible());
+      assert.equal(await dialog.locator("pre").textContent(), license);
+      await summary.press("Space");
+      assert.equal(await page.evaluate(() => game.paused), paused);
+      await dialog.locator("pre").waitFor({ state: "hidden", timeout: 2000 });
+      await summary.press("Space");
+      assert.equal(await page.evaluate(() => game.paused), paused);
+      await dialog.locator("pre").waitFor({ state: "visible", timeout: 2000 });
+      await summary.press("Enter");
+      await dialog.locator("pre").waitFor({ state: "hidden", timeout: 2000 });
       await dialog.getByRole("button", { name: "Close" }).click();
       await dialog.waitFor({ state: "detached" });
     }

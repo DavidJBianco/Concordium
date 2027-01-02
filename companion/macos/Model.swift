@@ -2,21 +2,66 @@ import ArtificiumDesktop
 import AppKit
 import SwiftUI
 
-struct ConnectionStatus: Equatable {
-    let message: String
-    let kind: FeedbackKind?
+enum ConnectionStatus: String {
+    case unavailable = "Server unavailable", checking = "Checking server…", running = "Server running"
+    case starting = "Starting server…", stopped = "Server stopped", unknown = "Foundry status unknown"
+    case disconnected = "Foundry disconnected", requested = "Pairing requested"
+    case failed = "Foundry connection failed", connected = "Foundry connected", waiting = "Waiting for Foundry"
 
-    init(_ message: String, _ kind: FeedbackKind? = nil) {
-        self.message = message
-        self.kind = kind
+    var message: String { rawValue }
+    var value: String {
+        switch self {
+        case .unavailable: "Unavailable"
+        case .checking: "Checking…"
+        case .running: "Running"
+        case .starting: "Starting…"
+        case .stopped: "Stopped"
+        case .unknown: "Unknown"
+        case .disconnected: "Disconnected"
+        case .requested: "Pairing requested"
+        case .failed: "Connection failed"
+        case .connected: "Connected"
+        case .waiting: "Waiting for a world"
+        }
+    }
+    var kind: FeedbackKind? {
+        switch self {
+        case .unavailable, .failed: .error
+        case .requested: .warning
+        case .running, .connected: .success
+        default: nil
+        }
     }
 }
 
 @MainActor final class Model: ObservableObject {
     let cli: CLI
+    @Published var section = SectionID.overview
+    private let welcomeKey: String
+    @Published var dismissedWelcome: Bool {
+        didSet { defaults.set(dismissedWelcome, forKey: welcomeKey) }
+    }
+    var showWelcome: Bool {
+        waitingForFoundry && !dismissedWelcome && (status?.bridge?.paired ?? []).isEmpty
+            && (status?.activity?["stdio"] ?? 0) == 0
+    }
+
+    private let openDocument: (URL) -> Bool
+
+    func openGuide() {
+        if !openDocument(cli.root.appendingPathComponent("dist/module/setup.html")) {
+            failure = "Couldn’t open the setup guide. See Help for pairing instructions."
+        }
+    }
     var didLaunch = false
     @Published var settings: Settings?
-    @Published var status: Status?
+    @Published var status: Status? {
+        didSet {
+            if !dismissedWelcome, status?.bridge?.connected == true || (status?.activity?["stdio"] ?? 0) > 0 {
+                dismissedWelcome = true
+            }
+        }
+    }
     @Published var preferences = Preferences()
     @Published var startInMenuBar: Bool {
         didSet { defaults.set(startInMenuBar, forKey: launchKey) }
@@ -55,31 +100,32 @@ struct ConnectionStatus: Equatable {
         return bridge.paired?.first { $0.id == bridge.id }?.origin
     }
     var serverStatus: ConnectionStatus {
-        guard let status else {
-            return statusFailed ? ConnectionStatus("Server unavailable", .error) : ConnectionStatus("Checking server…")
-        }
-        if status.running { return ConnectionStatus("Server running", .success) }
-        return ConnectionStatus(holding ? "Starting server…" : "Server stopped")
+        guard let status else { return statusFailed ? .unavailable : .checking }
+        if status.running { return .running }
+        return holding ? .starting : .stopped
     }
     var foundryStatus: ConnectionStatus {
-        guard let status else { return ConnectionStatus("Foundry status unknown") }
-        guard status.running else { return ConnectionStatus("Foundry disconnected") }
-        if status.bridge?.pending != nil { return ConnectionStatus("Pairing requested", .warning) }
-        if status.bridge?.issue != nil { return ConnectionStatus("Foundry connection failed", .error) }
-        if status.bridge?.connected == true { return ConnectionStatus("Foundry connected", .success) }
-        return ConnectionStatus("Waiting for Foundry")
+        guard let status else { return .unknown }
+        guard status.running else { return .disconnected }
+        if status.bridge?.pending != nil { return .requested }
+        if status.bridge?.issue != nil { return .failed }
+        return status.bridge?.connected == true ? .connected : .waiting
     }
     var connectedWorld: String? {
         guard running, let bridge = status?.bridge, bridge.connected, bridge.issue == nil, let world = bridge.world else { return nil }
         return [world, bridge.system].compactMap { $0 }.joined(separator: "  ·  ")
     }
 
-    init(_ cli: CLI, defaults: UserDefaults = .standard, serverPort: Int? = nil) {
+    init(_ cli: CLI, defaults: UserDefaults = .standard, serverPort: Int? = nil,
+         openDocument: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+        self.openDocument = openDocument
         self.serverPort = serverPort
         self.cli = cli
         self.defaults = defaults
         // The registration pin identifies both the checkout and the selected profile.
         let pin = cli.registration.args[5]
+        welcomeKey = "dismissedWelcome." + pin
+        dismissedWelcome = defaults.bool(forKey: welcomeKey)
         autoStartKey = "autoStart." + pin
         autoStart = defaults.object(forKey: autoStartKey) as? Bool ?? true
         launchKey = "startInMenuBar." + pin

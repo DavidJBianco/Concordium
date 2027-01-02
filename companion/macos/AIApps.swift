@@ -1,10 +1,87 @@
 import SwiftUI
+import ArtificiumUI
+
+extension ClientSettings.State {
+    var reviewTitle: String {
+        switch self {
+        case .missing: "Configure Automatically…"
+        case .different: "Review Changes…"
+        case .configured: "Review Removal…"
+        }
+    }
+}
+
+// Keep the destination and revision together even if another app edits the file.
+struct ClientReview: Identifiable {
+    let id = UUID()
+    let client: ClientSettings.Client
+    let project: String?
+    let settings: ClientSettings
+    let snippet: String?
+    var action: ClientSettings.Action {
+        switch settings.state {
+        case .missing: .configure
+        case .configured: .remove
+        case .different: .replace
+        }
+    }
+    var verb: String {
+        switch settings.state {
+        case .missing: "Configure"
+        case .configured: "Remove"
+        case .different: "Replace Existing Entry"
+        }
+    }
+    var change: String {
+        switch settings.state {
+        case .missing: "Add the concordium entry"
+        case .configured: "Remove only the matching concordium entry"
+        case .different: "Replace the concordium entry"
+        }
+    }
+}
+
+struct ClientReviewSheet: View {
+    let review: ClientReview
+    let apply: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ConfirmationPanel(title: "Review AI client settings", icon: "doc.text.magnifyingglass") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ClientReviewSummary(client: review.client.label,
+                        scope: review.client == .project ? "Selected project" : "Current user",
+                        transport: "stdio", destination: review.settings.file, change: review.change,
+                        risk: review.action == .replace ? "Replaces all custom options in this entry." : nil)
+                    if review.client == .project {
+                        FeedbackLabel(.warning, "Project files can expose local paths through source control.")
+                    }
+                    if review.action != .remove {
+                        Text("This client can change campaign files and act as your connected GM.")
+                        if let snippet = review.snippet {
+                            Text(verbatim: snippet).font(.callout.monospaced())
+                                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                        }
+                    }
+                    Text("Other entries stay in place. Concordium backs up an existing settings file before changing it.")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: 310)
+        } actions: {
+            Button(review.verb, role: review.action == .configure ? nil : .destructive) {
+                dismiss()
+                apply()
+            }.disabled(review.action != .remove && review.snippet == nil)
+        }
+    }
+}
 
 struct AIApps: View {
     @ObservedObject var model: Model
     @State var client: ClientSettings.Client = .codex
     @State private var project: String?
-    @State private var confirmation: ClientSettings.Action?
+    @State private var confirmation: ClientReview?
+    var pasteboard: NSPasteboard = .general
     @State private var settings: ClientSettings?
     @State private var busy = false
     @State private var error = ""
@@ -39,17 +116,22 @@ struct AIApps: View {
         if panel.runModal() == .OK, let path = panel.url?.path {
             settings = nil
             project = path
-            Task { await update(.status) }
+            Task { await inspect() }
         }
     }
 
-    @MainActor private func update(_ action: ClientSettings.Action) async {
-        guard !busy, client != .project || project != nil else { return }
+    @MainActor private func update(_ action: ClientSettings.Action, reviewed: ClientReview? = nil) async {
+        guard !busy, client != .project || (project != nil && snippet != nil) else { return }
         busy = true
         error = ""
         defer { busy = false }
         do {
-            settings = try await model.cli.clientSettings(action, client: client, project: project, review: settings)
+            let choice = reviewed?.client ?? client
+            let directory = choice == .project ? (reviewed?.project ?? project) : nil
+            let response = try await model.cli.clientSettings(action, client: choice, project: directory, review: reviewed?.settings)
+            guard choice == client, choice != .project || directory == project else { return }
+            settings = response
+            if action != .status && response.state == .configured { model.dismissedWelcome = true }
         } catch let failure as CLIError where failure.message.hasPrefix("Concordium: ") {
             settings = nil
             error = String(failure.message.dropFirst("Concordium: ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,7 +149,7 @@ struct AIApps: View {
                 switch settings.state {
                 case .configured: FeedbackLabel(.success, "Configured")
                 case .different: FeedbackLabel(.warning, "Needs updating")
-                case .missing: Text("Not configured").foregroundStyle(.secondary)
+                case .missing: Text("Not configured")
                 }
             }
             Spacer()
@@ -77,37 +159,19 @@ struct AIApps: View {
                 Image(systemName: "arrow.clockwise")
             }.help("Check settings again").accessibilityLabel("Check settings again")
             if let settings {
-                if settings.state == .configured {
-                    Button("Remove Configuration") { confirmation = .remove }
-                        .help("Remove only Concordium’s settings from \(appName).")
+                Button(settings.state.reviewTitle) {
+                    confirmation = ClientReview(client: client, project: client == .project ? project : nil,
+                                                settings: settings, snippet: snippet)
                 }
-                if settings.state != .configured {
-                    Button(settings.state == .different ? "Replace…" : "Configure") {
-                        confirmation = settings.state == .different ? .replace : .configure
-                    }
-                        .buttonStyle(.borderedProminent)
-                        .help("Add or replace Concordium’s settings with the ones shown below.")
-                }
+                .buttonStyle(.borderedProminent).tint(forgeAccent)
+                .help("Review the proposed change before confirming.")
             }
         }
         .disabled(busy)
-        .task(id: client) {
-            error = ""
-            settings = nil
-            await update(.status)
-        }
-        .confirmationDialog("Change \(appName) settings?", isPresented: Binding(
-            get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }
-        ), titleVisibility: .visible, presenting: confirmation) { action in
-            Button(action == .remove ? "Remove" : action == .replace ? "Replace Existing Entry" : "Configure",
-                   role: action == .configure ? nil : .destructive) {
-                Task { await update(action) }
+        .sheet(item: $confirmation) { review in
+            ClientReviewSheet(review: review) {
+                Task { await update(review.action, reviewed: review) }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { action in
-            Text("\(scope) · concordium · stdio\n\(settingsFile)\n" +
-                 (action == .replace ? "This replaces a different entry, including its custom options." :
-                    action == .remove ? "Remove only this exact registration." : "Add the command and arguments shown below."))
         }
         if !error.isEmpty {
             FeedbackLabel(.error, error)
@@ -116,36 +180,48 @@ struct AIApps: View {
         }
     }
 
+    private var instructions: String {
+        switch client {
+        case .project: "Use the selected project’s .mcp.json. Preserve other servers and keep local paths out of source control."
+        case .desktop: "In Claude, choose Settings → Developer → Edit Config. Add “concordium” under “mcpServers” and keep your other entries. Save and restart Claude."
+        case .codex: "Add the settings at the end of the file or replace only the existing Concordium entry. Save and restart your client."
+        }
+    }
+
     var body: some View {
-        HStack {
-            SettingLabel("AI app", "Choose the app you want to connect. Each app needs its own copy of these settings.")
-            Spacer()
-            Picker("AI app", selection: $client) {
-                ForEach(ClientSettings.Client.allCases, id: \.self) { Text($0.label).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().disabled(busy)
+        CompanionClientPanel(selection: Binding(get: { client }, set: { next in
+            guard next != client else { return }
+            settings = nil
+            error = ""
+            client = next
+        }), clients: ClientSettings.Client.allCases,
+            label: { $0.label }, busy: busy,
+            hint: client == .codex ? "ChatGPT desktop shares the local Codex configuration by default." : nil,
+            warning: "Only connect apps you trust. They can change your campaign files and act as GM.",
+            scope: "\(scope) · concordium · stdio", question: Self.question, file: settingsFile,
+            instructions: instructions, snippet: snippet,
+            copy: { CopyableText.copy($0, to: pasteboard) }) {
+            if !model.running {
+                FeedbackLabel(.warning, "Choose Start Server before reopening your AI app. Keep Concordium running while you use it.")
+            }
+            if client == .project {
+                if snippet == nil {
+                    FeedbackLabel(.error, "Claude Code would expand a variable in the launch path. Choose a different installation path.")
+                } else {
+                    Button("Choose Project…", action: chooseProject).disabled(busy)
+                    FeedbackLabel(.warning, "Project settings may be shared through source control. Review local paths before sharing.")
+                }
+            }
+            if client != .project || (project != nil && snippet != nil) { configuration }
         }
-        if client == .project {
-            Button("Choose Project…", action: chooseProject).disabled(busy)
-            FeedbackLabel(.warning, "Project settings may be shared through source control. Review local paths before sharing.")
-        }
-        FeedbackLabel(.warning, "Only connect apps you trust. They can change your campaign files and act as GM.")
-        if !model.running {
-            FeedbackLabel(.warning, "Choose Start Server before reopening your AI app. Keep Concordium running while you use it.")
-        }
-        Text("\(scope) · concordium · stdio").font(.callout)
-        if client != .project || project != nil { configuration }
-        CopyableText(title: "File to edit", value: settingsFile,
-                     font: .system(.callout, design: .monospaced),
-                     tip: client == .project ? "Use the selected project’s .mcp.json. Preserve other servers." : client == .desktop
-                        ? "In Claude, choose Settings → Developer → Edit Config. Keep your other settings and add “concordium” under “mcpServers”. Save and restart Claude."
-                        : "ChatGPT and Codex share this file by default. Open this file in a text editor. Add the settings at the end or replace the existing Concordium entry. Save and restart ChatGPT.")
-            .id(settingsFile)
-        if let snippet {
-            CopyableText(title: "Settings", value: snippet, font: .system(.callout, design: .monospaced)).id(client)
-        } else {
-            FeedbackLabel(.error, "Claude Code would expand a variable in the launch path. Choose a different installation path.")
-        }
-        CopyableText(title: "Test question", value: Self.question)
+        .tint(forgeAccent)
+        .task(id: client) { await inspect() }
+    }
+
+    @MainActor private func inspect() async {
+        error = ""
+        settings = nil
+        await update(.status)
     }
 }
 
@@ -153,18 +229,13 @@ struct CopyableText: View {
     let title: String
     let value: String
     var font: Font = .body
-    var tip: String? = nil
     @State private var feedback: BriefFeedback?
 
     var body: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    if let tip {
-                        SettingLabel(title, tip).font(.headline)
-                    } else {
-                        Text(title).font(.headline)
-                    }
+                    Text(title).font(.headline)
                     Spacer()
                     Button {
                         feedback = .copy(Self.copy(value))

@@ -1,4 +1,4 @@
-import { protocol, version, buildNumber, moduleVersion } from "./build-info.js";
+import { licenseText, protocol, version, buildNumber, moduleVersion } from "./build-info.js";
 
 declare const game: {
   user: { isGM: boolean };
@@ -24,7 +24,7 @@ function createDialog(id: string) {
   const dialog = document.createElement("dialog");
   dialog.id = id;
   dialog.setAttribute("aria-labelledby", id + "-heading");
-  dialog.style.cssText = "max-width:min(440px,90vw);padding:24px;border-radius:12px;background:#192830;color:#f7f2e7;border:1px solid #b69d67;line-height:1.5";
+  dialog.style.cssText = "max-width:min(440px,90vw);padding:24px;border-radius:12px;background:linear-gradient(125deg,#101b35,#063b42);color:#f7f8fa;border:1px solid #69cbc2;line-height:1.5";
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   return dialog;
 }
@@ -39,10 +39,28 @@ function about() {
   if (!dialog) return;
   dialog.innerHTML = `
     <form method="dialog">
-      <h2 id="concordium-about-heading" style="color:inherit;margin:0 0 12px">About Concordium</h2>
+      <h2 id="concordium-about-heading" style="color:#ffedbb;margin:0 0 12px">About Concordium</h2>
       <p>${versionDetails}</p>
+      <p class="notice"></p>
+      <details>
+        <summary>View MIT License</summary>
+        <pre></pre>
+      </details>
       <button style="width:100%" autofocus>Close</button>
     </form>`;
+  const notice = licenseText.match(/^Copyright \(c\) (.+)$/m)?.[1];
+  dialog.querySelector(".notice")!.textContent = notice ? "© " + notice : "";
+  dialog.querySelector("pre")!.textContent = licenseText;
+  // Keep Space local to the disclosure. Foundry binds it to pausing the game.
+  const summary = dialog.querySelector("summary")!;
+  for (const type of ["keydown", "keyup"] as const) {
+    summary.addEventListener(type, event => {
+      if (event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (type === "keydown" && !event.repeat) summary.click();
+    });
+  }
   showDialog(dialog);
 }
 

@@ -394,7 +394,7 @@ struct StorageView: View {
                 Text("Choose the campaign that uses this Foundry bucket.")
                 Text(verbatim: shared.form.bucket + (shared.form.prefix.flatMap { $0.isEmpty ? nil : "/" + $0 } ?? ""))
                     .font(.headline).textSelection(.enabled)
-                Button("Choose Campaign…") { load(shared) }.buttonStyle(.borderedProminent)
+                Button("Choose Campaign…") { load(shared) }.buttonStyle(.borderedProminent).tint(forgeAccent)
             }
         } else if model.status?.bridge?.library?.provider == "filepicker" {
             Text("This world uses Foundry files.").font(.headline)
@@ -456,7 +456,7 @@ struct StorageView: View {
                     Text("Match these settings to use shared files. Existing files keep their permissions.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button("Match Foundry Settings") { matchUploads(shared, local) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent).tint(forgeAccent)
                 }
             } else {
                 FeedbackLabel(.warning, "Review the differences before connecting this campaign.").font(.headline)
@@ -623,7 +623,7 @@ struct StorageView: View {
                 Button(saving ? "Saving…" : "Save") {
                     if model.running { restart = true } else { submit(save: true) }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(forgeAccent)
                 .disabled(model.status == nil || !draft.tested || !draft.current(model.status?.bridge))
             }
         }

@@ -46,6 +46,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: brew list --versions uv || brew install uv
       - run: npm ci --ignore-scripts
       - run: npm run package:macos
       - run: node scripts/release/stage.mjs
@@ -71,6 +72,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: brew list --versions uv || brew install uv
       - run: npm ci --ignore-scripts
       - name: Compile only the test harness dependencies
         run: npm run build
