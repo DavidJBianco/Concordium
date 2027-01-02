@@ -16,7 +16,7 @@ See the [current release status](../README.md#quickstart) before downloading.
 
 ### If macOS blocks the first launch
 
-This alpha hasn’t been notarized by Apple. If Apple says it **could not verify that Concordium is free of malware**, follow these steps only if you trust the source. **Stop** if macOS says the app is damaged, contains malware or will damage your computer. See [Apple’s guide to these warnings](https://support.apple.com/en-us/102445).
+This prerelease hasn’t been notarized by Apple. If Apple says it **could not verify that Concordium is free of malware**, follow these steps only if you trust the source. **Stop** if macOS says the app is damaged, contains malware or will damage your computer. See [Apple’s guide to these warnings](https://support.apple.com/en-us/102445).
 
 1. Click **Done**. Confirm you downloaded the disk image from [Concordium’s GitHub releases](https://github.com/DavidJBianco/Concordium/releases). Download `SHA256SUMS.txt` from the same release.
 2. In Terminal, type `shasum -a 256` followed by a space. Drag the downloaded DMG from Finder into Terminal and press **Return**. Compare the result with the long string beside the DMG’s filename in `SHA256SUMS.txt`. Stop if they differ.
@@ -27,7 +27,7 @@ Closing the window leaves the companion running. Click the anvil in the Mac menu
 
 ## Step 2. Connect your chat app
 
-1. In Concordium, open the **AI Clients** tab and choose **Codex** (also used by ChatGPT desktop by default) or **Claude Desktop**. For project setup in Claude Code, see [AI apps](usage.md#ai-apps).
+1. In the Concordium sidebar, select **AI Clients** and choose **Codex** (also used by ChatGPT desktop by default) or **Claude Desktop**. For project setup in Claude Code, see [AI apps](usage.md#ai-apps).
 2. For a new entry, click **Configure Automatically…**, check the destination and command, then confirm **Configure**. If you see **Needs updating**, choose **Review Changes…** and check the proposed replacement before choosing **Replace Existing Entry**. This replaces that entry including custom options. Other servers keep their settings. Look for **Configured**.
 3. Quit your chat app with **⌘Q** and reopen it. Start a fresh conversation in **Codex** mode in ChatGPT desktop or **Chats** in Claude Desktop.
 

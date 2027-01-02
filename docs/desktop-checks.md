@@ -23,7 +23,7 @@ Use Node.js 24 and npm from the checkout root. Run `npm ci --ignore-scripts` for
 
 ### Native build dependencies
 
-Install development dependencies as well as runtime dependencies. The [native build](../scripts/build-companion.mjs) stages a temporary SwiftPM project for each entry point and compiles ArtificiumDesktop from `node_modules/artificium-desktop`. Keep the installed source tree unchanged. A clean build needs no sibling Swift checkout. The app includes the compiled code and MIT notice.
+Install development dependencies as well as runtime dependencies. The [native build](../scripts/build-companion.mjs) stages a temporary SwiftPM project for each entry point and compiles ArtificiumDesktop and ArtificiumUI from `node_modules/artificium-desktop`. Keep the installed source tree unchanged. A clean build needs no sibling Swift checkout. The app includes the compiled code and MIT notice.
 
 When updating [Artificium](https://github.com/DavidJBianco/Artificium/releases), use the four named tarball URLs from one release. Keep `artificium-build` and `artificium-desktop` in development dependencies and `artificium-server` and `artificium-clients` in runtime dependencies. Pin the server’s exact MCP and Zod peers. Verify each tarball against its published SHA-256 checksum and the SHA-512 integrity value in `package-lock.json`. Repeat the clean install and packaged checks before adopting the update.
 

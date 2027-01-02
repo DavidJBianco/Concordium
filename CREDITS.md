@@ -27,7 +27,7 @@ The Carl adapter’s vehicle calculations, damage review and GM guidance also dr
 
 The [Finder layout script](scripts/installer-layout.py) and its lockfile are adapted from [Mysterium](https://github.com/DavidJBianco/Mysterium) under its [MIT license](scripts/Mysterium-LICENSE). The installer follows Mysterium’s window geometry, icon positions and two-step instructions. Only the build and verification tools use uv, ds-store and mac-alias. The application ships without these dependencies.
 
-The companion compiles ArtificiumDesktop from the build-only `artificium-desktop` Swift source package. The app includes its MIT notice.
+The companion compiles ArtificiumDesktop and ArtificiumUI from the build-only `artificium-desktop` Swift source package. The app includes its MIT notice.
 
 The macOS packager uses Artificium Build and its tar dependency to stage the verified Node executable and license. Both are build-only dependencies.
 

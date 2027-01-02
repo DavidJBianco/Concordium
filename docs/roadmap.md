@@ -1,6 +1,6 @@
 # Concordium development roadmap
 
-**Next up — review [Alpha 2](#release-preparation) feedback.** Keep working on `dev` until the GM is ready for beta. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
+**Next up — prepare the [0.8.0 release candidate](#release-preparation).** Verify the shared UI from published dependencies on a clean checkout before integrating the companion changes into `dev`. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
 
 ## Migrate to Artificium with functional parity
 
@@ -13,7 +13,7 @@ Adopt Artificium’s shared Swift and TypeScript packages for UI, MCP and server
 - [ ] **Test the packaged upgrade from Alpha 2.** Preserve settings, client registrations, pairings, storage access and campaign files. Verify GM and player visibility in a disposable Foundry world and build a personal adventure module offline.
 - [ ] **Confirm functional parity before starting the redesign.** All [existing tests](desktop-checks.md#build-and-test) must pass on the Artificium-based build. Compare GM workflows with Alpha 2 and resolve any regressions.
 
-Concordium uses [Artificium 0.1.0](https://github.com/DavidJBianco/Artificium/releases/tag/0.1.0) for Node staging, MCP transports, tool and guide registration, client settings edits, SQLite exclusion and cooperative child supervision. Concordium owns the GM bridge, pairing, permissions, targets, write outcomes, setup consent and stop acknowledgements. Shared registration preserves empty guide descriptions. Native checks cover delayed writes, restart protection and unexpected exits. A clean install from the pinned release assets passed the offline suite, companion and menu checks, and both packaging builds on Apple Silicon. The [installed checks](desktop-checks.md#test-the-disk-image) verified synthetic actor reads across restarts, client isolation, saved pairing, Alpha 1 upgrade, same-version Alpha 2 replacement and rollback.
+The initial migration used [Artificium 0.1.0](https://github.com/DavidJBianco/Artificium/releases/tag/0.1.0) for Node staging, MCP transports, tool and guide registration, client settings edits, SQLite exclusion and cooperative child supervision. Concordium owns the GM bridge, pairing, permissions, targets, write outcomes, setup consent and stop acknowledgements. Shared registration preserves empty guide descriptions. Native checks cover delayed writes, restart protection and unexpected exits. A clean install from the pinned release assets passed the offline suite, companion and menu checks, and both packaging builds on Apple Silicon. The [installed checks](desktop-checks.md#test-the-disk-image) verified synthetic actor reads across restarts, client isolation, saved pairing, Alpha 1 upgrade, same-version Alpha 2 replacement and rollback.
 
 Next confirm both packages on a fresh hosted PR runner and review the [HTTP authority checks](cli.md#profiles-and-settings), upload and slow-reader limits. Automatic HTTP setup still needs a separate way to supply credentials.
 
@@ -30,7 +30,7 @@ Next confirm both packages on a fresh hosted PR runner and review the [HTTP auth
 - [x] **Align the companion panels.** Share the client picker, manual setup, appearance controls, setting labels and About layout. Keep pairing, server ownership and review-before-write local. Verified keyboard navigation, copy values, stale reviews, cancellation, appearance and HTTP persistence, and the bundled license sheet. The pairing guide reached an isolated opener and rendered offline. The default browser handoff still needs a manual check.
 - [x] **Make automatic setup discoverable.** Use the inspected client entry to offer **Configure Automatically…**, **Review Changes…** or **Review Removal…**. All three open a preview before writing. Verified cancellation and stale-file protection in both appearances. About now summarizes the app below the version.
 - [x] **Match license wrapping across companions.** Use the shared sheet to reflow MIT prose while preserving the bundled file, title and copyright. The installed walkthrough compares all displayed text, scrolls to the final disclaimer and checks Done and Escape in light and dark appearances.
-- [ ] **Qualify the trial before integration.** Pin an approved shared archive containing ArtificiumUI and repeat clean hosted builds. Check the oldest supported Mac, VoiceOver and increased contrast, and repeat the manual desktop walkthrough on an uncontended desktop. Keep the experimental build separate from releases.
+- [ ] **Qualify the approved companion design.** Pin all four packages from one Artificium release containing ArtificiumUI. Repeat clean builds, client setup, installer and upgrade checks with those exact dependencies. Check the oldest supported Mac, VoiceOver and increased contrast. Keep trial archives out of distribution.
 
 ## Adventure authoring and journal preparation
 
@@ -98,7 +98,7 @@ The [security policy](../SECURITY.md) covers GitHub-only reporting, response tar
 - [x] **Verify the upgrade from [Alpha 1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1).** Hosted and local installer checks passed. Tested the packaged companion and extracted module with GM and player clients in Foundry 14.371. Verified offline adventure builds and fresh-world imports in D&D 5e and CoC7.
 - [ ] **Complete remaining [installation checks](releases.md#verification).** Check first launch on a clean Mac and exercise installation through Foundry Setup by URL. The stable update path remains untested.
 - [ ] **Refresh the default branch’s download guidance.** The README on `main` still describes Alpha 1 as upcoming. Use a reviewed documentation PR to point readers to the releases page.
-- [ ] **Start beta when ready.** Cut `release/0.8.0` for beta and RC stabilization and carry fixes back to `dev`.
+- [ ] **Prepare RC1.** After integration on `dev`, use [Prepare release](releases.md#run-the-workflows) to open `release/0.8.0` at beta, then prepare RC1 on that branch without publishing a beta. Qualify the exact RC archive and carry fixes back to `dev`.
 - [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
 
 ## System adapters

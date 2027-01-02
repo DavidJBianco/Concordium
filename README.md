@@ -49,7 +49,7 @@ Concordium includes adapters for the following game systems.
 
 ## Quickstart
 
-> **Release status** — Choose a matched companion and module from [GitHub Releases](https://github.com/DavidJBianco/Concordium/releases). Features marked Alpha 2 require `0.8.0-alpha.2` or later. Start with a backed-up test world.
+> **Release status** — Choose a matched companion and module from [GitHub Releases](https://github.com/DavidJBianco/Concordium/releases). The sidebar and automatic setup instructions below apply to the 0.8.0 release candidate. Features marked Alpha 2 require `0.8.0-alpha.2` or later. Start with a backed-up test world.
 
 You’ll need an **Apple Silicon Mac running macOS 15 or later**, GM access to a **Foundry VTT v14** world, and an MCP-compatible AI client.
 
