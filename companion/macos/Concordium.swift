@@ -20,6 +20,8 @@ enum SectionID: String, CaseIterable, Identifiable {
 #if !COMPANION_TEST
 @main struct Companion: App {
     @StateObject private var model: Model
+    @Environment(\.openWindow) private var openWindow
+    private let menu: MenuControls
     private let menuOnly: Bool
 
     init() {
@@ -38,6 +40,7 @@ enum SectionID: String, CaseIterable, Identifiable {
             #endif
             menuOnly = model.startInMenuBar
             _model = StateObject(wrappedValue: model)
+            menu = MenuControls(model: model)
         } catch {
             #if INSTALLED
             let alert = NSAlert()
@@ -83,43 +86,14 @@ enum SectionID: String, CaseIterable, Identifiable {
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
-
-        MenuBarExtra {
-            MenuControls(model: model)
-        } label: {
-            MenuIcon(model: model, menuOnly: menuOnly)
+        .onChange(of: model.serverStatus, initial: true) {
+            menu.launch(openWindow)
+            menu.updateIcon()
         }
-    }
-}
-
-private struct MenuIcon: View {
-    @ObservedObject var model: Model
-    let menuOnly: Bool
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Image(nsImage: model.running ? ForgeMark.running : ForgeMark.stopped)
-            .accessibilityLabel("Concordium, \(model.serverStatus.message), \(model.foundryStatus.message)")
-            .onChange(of: model.status?.bridge?.pending?.id) { _, request in
-                if request != nil { MenuControls.show(openWindow) }
-            }
-            .task {
-                // Launching the executable from npm can skip the macOS open-app event.
-                if !model.didLaunch {
-                    NSApp.appearance = model.appearance.native
-                    if !menuOnly { openWindow(id: "main") }
-                    await model.launch()
-                    #if COMPANION_MENU_TEST
-                    Task { await MenuCheck.run(model, openWindow: openWindow) }
-                    #endif
-                }
-                while !Task.isCancelled {
-                    if !NSApp.windows.contains(where: { $0.title == "Concordium" && $0.isVisible }) {
-                        await model.refresh()
-                    }
-                    try? await Task.sleep(for: .seconds(model.running && model.status?.bridge?.connected == true ? 8 : 2))
-                }
-            }
+        .onChange(of: model.foundryStatus) { menu.updateIcon() }
+        .onChange(of: model.status?.bridge?.pending?.id) { _, request in
+            if request != nil { MenuControls.show(openWindow) }
+        }
     }
 }
 #endif
@@ -155,42 +129,6 @@ struct SettingsButton: View {
             model.section = .general
             MenuControls.show(openWindow)
         }
-    }
-}
-
-struct MenuControls: View {
-    @ObservedObject var model: Model
-    @Environment(\.openWindow) private var openWindow
-
-    static func show(_ openWindow: OpenWindowAction) {
-        openWindow(id: "main")
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    static func quit(_ model: Model) {
-        // Keep the owner alive through pending work. If the cooperative
-        // deadline expires, leave the delay notice visible and allow retry.
-        Task {
-            if model.holding { await model.stop() }
-            if !model.holding { NSApp.terminate(nil) }
-        }
-    }
-
-    var body: some View {
-        StatusLabel(status: model.serverStatus)
-        StatusLabel(status: model.foundryStatus)
-        if let world = model.connectedWorld { Text(world) }
-        if model.running {
-            let activity = ActivitySummary(model.status)
-            Text("AI Clients · " + activity.sessions)
-            if let detail = activity.detail { Text(detail) }
-        }
-        Divider()
-        Button("Show Concordium") { Self.show(openWindow) }
-        SettingsButton(model: model)
-        Divider()
-        AboutButton()
-        Button("Quit Concordium") { Self.quit(model) }
     }
 }
 
@@ -270,7 +208,6 @@ struct Dashboard: View {
     @Environment(\.colorScheme) private var colorScheme
     private var section: SectionID { model.section }
     private var tint: Color { .companionTint(in: colorScheme) }
-    @State private var confirmStop = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -333,12 +270,13 @@ struct Dashboard: View {
             PairingRequest(model: model, request: request)
                 .interactiveDismissDisabled()
         }
-        .sheet(isPresented: $confirmStop) {
+        .onChange(of: model.status?.pid) { model.confirmStop = false }
+        .sheet(isPresented: $model.confirmStop) {
             ConfirmationPanel(title: "Stop the server?", icon: "power") {
                 FeedbackLabel(.warning, "This disconnects Foundry and your AI apps. Wait for any changes to finish saving first.")
             } actions: {
                 Button("Stop Server", role: .destructive) {
-                    confirmStop = false
+                    model.confirmStop = false
                     Task { await model.stop() }
                 }.disabled(model.busy || !model.running)
             }
@@ -352,7 +290,7 @@ struct Dashboard: View {
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 if model.running {
-                    Button("Stop Server") { confirmStop = true }.disabled(model.busy)
+                    Button("Stop Server") { model.confirmStop = true }.disabled(model.busy)
                 } else {
                     Button("Start Server") { model.start() }
                         .disabled(!model.canStart)

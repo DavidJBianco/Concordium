@@ -242,6 +242,8 @@ Repeat offline with a PC background stating that the character has been searchin
 
 In a logged-in Mac desktop session, run `npm run test:menu`. The first launch checks that a pairing request opens the window and that Decline dismisses the sheet without saving a pairing. The next launch opens a window briefly. It uses a private profile and a free port, checks both status images, then quits with its server running. A third launch tests force quit with a connected client. All runs must leave the server stopped. This test needs a desktop session and runs separately from the standard source checks.
 
+Open the anvil while the main window is closed. Verify the server glyph, separate Foundry and stdio values and a single status item after repeated refreshes. Test mouse and keyboard navigation, including Right into Quick Actions, Left and Escape back to the same command, Return, Space, ⌘, and ⌘Q. Click outside the panel to dismiss it. Cancel a stop request and check the same server remains running. Review a pending pairing without accepting it. Check long values, keyboard focus, VoiceOver labels and both appearances.
+
 ## Repeat the desktop runtime check
 
 Use Node.js 24 on a Mac with both desktop apps installed. Set `CHATGPT_CODEX` to the absolute path of ChatGPT’s bundled Codex executable and `CLAUDE_CODE` to the absolute path of the Claude Code executable installed by Claude Desktop. The latter path depends on the app version. Then run `npm run test:desktop` from the checkout.

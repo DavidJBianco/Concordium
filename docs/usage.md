@@ -26,6 +26,10 @@ The Mac app includes the server and its runtime. For command-line administration
 
 Use ⌘1 for **Overview**, ⌘2 for **Settings**, ⌘3 for **AI Clients**, ⌘4 for **Paired Worlds**, ⌘5 for **Storage** and ⌘6 for **Help**. You can also open **Settings** with ⌘, or from the anvil menu. Choose **System Default**, **Light** or **Dark** under **Appearance**. Turn on **Start with the window closed** to launch in the background. Click the menu bar anvil and choose **Show Concordium** to reopen the window. You can also [change the campaign folder](#change-the-campaign-folder).
 
+The anvil menu shows server state, Foundry status and the number of open stdio sessions. Open **Overview** for the connected world, HTTP request counts and operations in progress. **Review Pairing…** opens the pending request. Check the site, world, user and browser before accepting.
+
+Choose **Quick Actions** for **Paired Worlds**, **Storage** and **Start Server** or **Stop Server…**. Stopping requires confirmation in the companion. Use the arrow keys to move, Right to open Quick Actions and Left to return. Return or Space activates the selected command. Escape goes back one level or closes the menu. ⌘, opens Settings and ⌘Q quits Concordium.
+
 **Help** shows the server log and connection fixes. Expand **Technical details** for the CLI, guides, profile, protocol and connections. **About Concordium** shows version, compatibility, copyright and the MIT license.
 
 ### AI apps

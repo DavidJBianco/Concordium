@@ -66,6 +66,8 @@ Try a read-only request in your AI client.
 
 The [Quick Start](docs/quick-start.md) walks through installation and pairing. The [usage guide](docs/usage.md) has worked examples, storage options, player access checks and recovery steps.
 
+Click the Mac menu bar anvil to check the server, Foundry and client sessions. Use [Quick Actions](docs/usage.md#companion-settings) to manage paired worlds, storage or the server.
+
 ## Bridge updates
 
 Use the companion and module from the same build. If the connection fails after an update, follow [Bridge updates](docs/usage.md#bridge-updates) and [connection troubleshooting](docs/usage.md#troubleshoot-the-connection).

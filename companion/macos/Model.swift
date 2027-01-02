@@ -37,6 +37,7 @@ enum ConnectionStatus: String {
 @MainActor final class Model: ObservableObject {
     let cli: CLI
     @Published var section = SectionID.overview
+    @Published var confirmStop = false
     private let welcomeKey: String
     @Published var dismissedWelcome: Bool {
         didSet { defaults.set(dismissedWelcome, forKey: welcomeKey) }
