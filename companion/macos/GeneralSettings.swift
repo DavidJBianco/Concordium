@@ -1,62 +1,5 @@
 import SwiftUI
-
-// Hover for a native tooltip, or open the same text with a click or keyboard.
-struct SettingLabel: View {
-    let title: String
-    let tip: String
-    @State private var showingTip = false
-
-    init(_ title: String, _ tip: String) {
-        self.title = title
-        self.tip = tip
-    }
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Text(title).fontWeight(.medium)
-            Button { showingTip.toggle() } label: {
-                Image(systemName: "info.circle").foregroundStyle(.secondary)
-                    .frame(width: 18, height: 18).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(tip)
-            .accessibilityLabel("About \(title)")
-            .accessibilityHint(tip)
-            .popover(isPresented: $showingTip) {
-                Text(tip).frame(width: 245, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding()
-            }
-        }
-    }
-}
-
-struct AppearancePicker: View {
-    @Binding var selection: Appearance
-
-    var body: some View {
-        // Keep each hit area fixed when macOS changes the selected label's metrics.
-        HStack(spacing: 2) {
-            ForEach(Appearance.allCases, id: \.self) { option in
-                let selected = selection == option
-                Button {
-                    selection = option
-                } label: {
-                    Text(option.label)
-                        .lineLimit(1)
-                        .frame(width: option == .system ? 124 : 78, height: 25)
-                        .background(selected ? Color(nsColor: .controlBackgroundColor) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 6))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Appearance")
-    }
-}
+import ArtificiumUI
 
 struct GeneralSettings: View {
     @ObservedObject var model: Model
@@ -64,43 +7,30 @@ struct GeneralSettings: View {
     @State private var advanced = false
 
     var body: some View {
-        if model.waitingForFoundry {
-            GroupBox {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Open a world as GM", systemImage: "globe").font(.title3.bold())
-                    Text("Enable Concordium in Foundry and keep the game tab open. New browsers show a six-digit code to enter here. Paired browsers reconnect automatically.")
-                        .fixedSize(horizontal: false, vertical: true)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
-            }
-        }
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
+                CompanionAppearanceRow(selection: $model.appearance, system: .system, light: .light, dark: .dark)
+                Divider()
                 HStack {
-                    SettingLabel("Start with the window closed", "To reopen the window, click the Concordium icon and choose Show Concordium.")
+                    CompanionSettingLabel("Start with the window closed", "To reopen the window, click the Concordium icon and choose Show Concordium.")
                     Spacer()
                     Toggle("Start with the window closed", isOn: $model.startInMenuBar).labelsHidden().toggleStyle(.switch)
                 }
                 Divider()
                 HStack {
-                    SettingLabel("Start server automatically", "Start when you open Concordium. Quitting Concordium stops the server. Closing the window keeps it running in the menu bar.")
+                    CompanionSettingLabel("Start server automatically", "Start when you open Concordium. Quitting Concordium stops the server. Closing the window keeps it running in the menu bar.")
                     Spacer()
                     Toggle("Start server automatically", isOn: $model.autoStart).labelsHidden().toggleStyle(.switch)
                 }
                 Divider()
-                HStack {
-                    SettingLabel("Appearance", "System Default follows your computer’s light or dark appearance.")
-                    Spacer()
-                    AppearancePicker(selection: $model.appearance)
-                }
-                Divider()
-                SettingLabel(info.workspaceRoot == nil ? "Campaign folder (legacy)" : "Workspace folder",
+                CompanionSettingLabel(info.workspaceRoot == nil ? "Campaign folder (legacy)" : "Workspace folder",
                              "AI apps can edit Campaigns and read System Rules and Assets in a workspace. Choosing a workspace leaves your files in place.")
                 folder
             }.padding(12)
         }
         DisclosureGroup("Advanced", isExpanded: $advanced) {
             HStack {
-                SettingLabel("Allow local HTTP connections", "Leave this off unless your AI app asks for HTTP. Only apps on this computer with the access key can connect.")
+                CompanionSettingLabel("Allow local HTTP connections", "Leave this off unless your AI app asks for HTTP. Only apps on this computer with the access key can connect.")
                 Spacer()
                 Toggle("Allow local HTTP connections", isOn: $model.preferences.http)
                     .labelsHidden().toggleStyle(.switch).disabled(!model.editable)
@@ -122,7 +52,7 @@ struct GeneralSettings: View {
                 }.disabled(!model.editable)
             }
             Button("Save Changes") { Task { await model.save() } }
-                .buttonStyle(.borderedProminent).disabled(!model.editable || !model.changed)
+                .buttonStyle(.borderedProminent).tint(forgeAccent).disabled(!model.editable || !model.changed)
         }
     }
 

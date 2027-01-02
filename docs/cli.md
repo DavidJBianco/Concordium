@@ -6,7 +6,7 @@ Use the [Quick Start](quick-start.md) for normal installation and the [usage gui
 
 ## Run a command
 
-Examples use the root of a [built checkout](desktop-checks.md#run-from-a-checkout). For an installed app, substitute the absolute Node and CLI paths from **AI Apps → Settings**. Keep the generated `--profile` and `--environment` arguments for that copy. Omit the registration’s `stdio` command when running a different command. Never mix installed and checkout paths.
+Examples use the root of a [built checkout](desktop-checks.md#run-from-a-checkout). For an installed app, substitute the absolute Node and CLI paths from **AI Clients → Manual setup → Settings**. Keep the generated `--profile` and `--environment` arguments for that copy. Omit the registration’s `stdio` command when running a different command. Never mix installed and checkout paths.
 
 ```sh
 node dist/server/cli.js --help

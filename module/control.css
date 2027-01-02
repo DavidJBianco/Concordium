@@ -71,3 +71,14 @@
 #concordium-storage [hidden], #concordium-storage p:empty { display: none; }
 #concordium-storage [role="status"] { color: #ffd282; }
 #concordium-storage summary { cursor: pointer; margin: 10px 0; }
+
+#concordium-about details { margin: 1em 0; }
+#concordium-about summary { cursor: pointer; color: #a2f7ea; text-decoration: underline; }
+#concordium-about pre {
+  color: inherit;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  user-select: text;
+}

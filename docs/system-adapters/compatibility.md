@@ -77,7 +77,7 @@ Run sequentially per system release. The harness starts its own loopback process
 
 ## Compatibility report
 
-Open **Help & Troubleshooting → Technical details → Compatibility report**. **Run compatibility checks** requests fresh read-only discovery from the paired GM tab. If the active profile has changed, reconnect. **Copy report** writes just the report to the clipboard. The same text is returned by MCP as `compatibilityReport` and by local status under `bridge.compatibilityReport`.
+Open **Help → Technical details → Compatibility report**. **Run compatibility checks** requests fresh read-only discovery from the paired GM tab. If the active profile has changed, reconnect. **Copy report** writes just the report to the clipboard. The same text is returned by MCP as `compatibilityReport` and by local status under `bridge.compatibilityReport`.
 
 The [formatter](../../server/compatibility.ts) uses build identifiers, protocol, numeric versions, a locally recognized system ID, an allowlisted rules label, the tested matrix, active operation names, selected active module IDs and versions, and check results. It excludes the world, origin, users, paths, context handles, credentials and game content. Review the report before sharing it. Keep the full discovery and CLI responses private. Concordium submits nothing automatically.
 

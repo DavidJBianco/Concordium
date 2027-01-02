@@ -223,7 +223,7 @@ function setState(next: ConnectionState) {
     scheduleDeadline(game.settings.get("concordium", "retryMinutes"));
     reminder = setTimeout(() => {
       reminder = undefined;
-      if (game.user.isGM) ui.notifications.warn("Still waiting for Concordium. Open the app and check Help & Troubleshooting.");
+      if (game.user.isGM) ui.notifications.warn("Still waiting for Concordium. Open the app and check Help.");
     }, 30000);
   }
 }

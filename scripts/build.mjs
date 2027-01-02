@@ -77,14 +77,14 @@ await copyFile("node_modules/tssrp6a/LICENSE", new URL("tssrp6a-LICENSE", module
 await copyFile(new URL("../shared/asset-path.js", moduleDir), new URL("asset-path.js", moduleDir));
 
 const contract = await readFile(new URL("../shared/bridge-protocol.js", moduleDir), "utf8");
-const moduleInfo = id => contract + metadata + `export const environment = ${JSON.stringify(id)};\n`;
+const license = await readFile(new URL("LICENSE", moduleDir), "utf8");
+const notice = license.match(/^Copyright \(c\) (.+)$/m)?.[1];
+if (!notice) throw new Error("Missing copyright notice in LICENSE.");
+const moduleInfo = id => contract + metadata + "export const licenseText = " + JSON.stringify(license) + ";\n" + `export const environment = ${JSON.stringify(id)};\n`;
 await writeFile(new URL("build-info.js", moduleDir), moduleInfo(await treeId()));
 
 async function appResources(contents, installed) {
   const template = await readFile(new URL("../companion/macos/Info.plist", import.meta.url), "utf8");
-  const license = await readFile(new URL("LICENSE", moduleDir), "utf8");
-  const notice = license.match(/^Copyright \(c\) (.+)$/m)?.[1];
-  if (!notice) throw new Error("Missing copyright notice in LICENSE.");
   const { minimum, maximum } = compatibility;
   const supported = minimum === maximum ? minimum : minimum + "–" + maximum;
   await mkdir(new URL("MacOS/", contents), { recursive: true });

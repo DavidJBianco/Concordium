@@ -1,4 +1,5 @@
 import SwiftUI
+import ArtificiumUI
 
 @main struct CompanionCheck {
     @MainActor static func main() async throws {
@@ -132,7 +133,7 @@ import SwiftUI
             if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
                 _ = NSApplication.shared
                 try await preview(RepairProgress(cli: cli, job: repair), width: 530, height: 300, output: output + ".repair.png")
-                let paired = #"{"running":true,"build":"test","bridge":{"connected":true,"id":"one","world":"harbor","serverVersion":"test","storageState":"missing","library":{"provider":"s3","bucket":"test-harbor","region":"us-east-1","endpoint":"https://nyc3.digitaloceanspaces.com","objectPublicRead":false}}}"#
+                let paired = #"{"running":true,"activity":{"stdio":1,"http":0,"operations":0},"build":"test","bridge":{"connected":true,"id":"one","world":"harbor","serverVersion":"test","storageState":"missing","library":{"provider":"s3","bucket":"test-harbor","region":"us-east-1","endpoint":"https://nyc3.digitaloceanspaces.com","objectPublicRead":false}}}"#
                 model.status = try JSONDecoder().decode(Status.self, from: Data(paired.utf8))
                 try await preview(VStack(alignment: .leading, spacing: 16) {
                     StorageView(model: model, info: model.settings!)
@@ -166,6 +167,36 @@ import SwiftUI
         }
         precondition(!model.startInMenuBar && model.appearance == .system)
         precondition(model.autoStart)
+        precondition(SectionID.allCases == [.overview, .general, .apps, .worlds, .storage, .help])
+        precondition(ClientSettings.Client.allCases.map(\.label) == ["Codex", "Claude Desktop", "Claude Code"])
+        precondition(model.section == .overview && !model.dismissedWelcome)
+        var document: URL?
+        let opener = Model(cli, defaults: defaults, openDocument: { document = $0; return false })
+        opener.openGuide()
+        precondition(document == cli.root.appendingPathComponent("dist/module/setup.html"))
+        precondition(opener.failure.contains("setup guide"))
+        model.dismissedWelcome = true
+        precondition(Model(cli, defaults: defaults).dismissedWelcome)
+        model.dismissedWelcome = false
+        precondition(ConnectionStatus.running.value == "Running" && ConnectionStatus.connected.value == "Connected")
+        precondition(ActivitySummary(nil).sessions == "Unavailable")
+        let missingCounts = try JSONDecoder().decode(Status.self, from: Data(#"{"running":true}"#.utf8))
+        precondition(ActivitySummary(missingCounts).sessions == "Unavailable")
+        let activity = try JSONDecoder().decode(Status.self, from: Data(
+            #"{"running":true,"http":true,"activity":{"stdio":1,"operations":2,"http":3}}"#.utf8))
+        let summary = ActivitySummary(activity)
+        precondition(summary.sessions == "1 stdio session")
+        precondition(summary.detail == "3 open HTTP requests · 2 operations in progress")
+        for (state, action, title, confirmation) in [
+            (ClientSettings.State.missing, ClientSettings.Action.configure, "Configure Automatically…", "Configure"),
+            (.configured, .remove, "Review Removal…", "Remove"),
+            (.different, .replace, "Review Changes…", "Replace Existing Entry")
+        ] {
+            let settings = ClientSettings(revision: "review", state: state, file: "Project/.mcp.json", changed: false)
+            let review = ClientReview(client: .project, project: "Project", settings: settings, snippet: cli.projectJSON)
+            precondition(state.reviewTitle == title && review.verb == confirmation)
+            precondition(review.action == action && review.settings.revision == "review")
+        }
         model.autoStart = false
         precondition(!Model(cli, defaults: defaults).autoStart)
         model.appearance = .dark
@@ -257,7 +288,36 @@ import SwiftUI
         }
         precondition(model.running && model.waitingForFoundry)
         if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
-            try await preview(Dashboard(model: model, bundle: bundle), width: 785, height: 525, output: output + ".setup.png")
+            _ = NSApplication.shared
+            precondition(model.showWelcome)
+            for appearance in [Appearance.light, .dark] {
+                model.appearance = appearance
+                let prefix = output + "." + appearance.rawValue
+                try await preview(Dashboard(model: model, bundle: bundle), width: 785, height: 525, output: prefix + ".welcome.png")
+                model.dismissedWelcome = true
+                precondition(!model.showWelcome)
+                try await preview(Dashboard(model: model, bundle: bundle), width: 865, height: 580, output: prefix + ".returning.png")
+                model.dismissedWelcome = false
+                for section in SectionID.allCases.dropFirst() {
+                    model.section = section
+                    try await preview(Dashboard(model: model, bundle: bundle), width: 865, height: 580,
+                                      output: prefix + "." + section.rawValue + ".png")
+                }
+                model.section = .overview
+                let review = ClientReview(client: .codex, project: nil,
+                    settings: ClientSettings(revision: "sample", state: .different, file: "~/.codex/config.toml", changed: false),
+                    snippet: """
+                    [mcp_servers.concordium]
+                    command = "/Applications/Concordium.app/Contents/MacOS/node"
+                    args = [
+                      "/Applications/Concordium.app/Contents/Resources/dist/server/cli.mjs", "stdio",
+                      "--profile", "/example/Concordium",
+                      "--environment", "sample"
+                    ]
+                    """)
+                try await preview(ClientReviewSheet(review: review) {}, width: 510, height: 460, output: prefix + ".review.png")
+            }
+            model.appearance = .system
         }
         await model.stop()
         model.autoStart = false
@@ -297,18 +357,18 @@ import SwiftUI
         await model.update()
         precondition(model.settings?.libraries.isEmpty == true && model.failure.isEmpty)
         let stopped = model.status
-        precondition(model.serverStatus == ConnectionStatus("Server stopped"))
-        precondition(model.foundryStatus == ConnectionStatus("Foundry disconnected"))
+        precondition(model.serverStatus.message == "Server stopped" && model.serverStatus.kind == nil)
+        precondition(model.foundryStatus.message == "Foundry disconnected" && model.foundryStatus.kind == nil)
         precondition(model.connectedWorld == nil)
         func liveStatus(_ bridge: String) throws -> Status {
-            let json = #"{"running":true,"build":"\#(model.settings!.build)","bridge":{"serverVersion":"0.2.0","features":[],\#(bridge)}}"#
+            let json = #"{"running":true,"activity":{"stdio":1,"http":0,"operations":0},"build":"\#(model.settings!.build)","bridge":{"serverVersion":"0.2.0","features":[],\#(bridge)}}"#
             return try JSONDecoder().decode(Status.self, from: Data(json.utf8))
         }
         model.status = try liveStatus(#""connected":false,"pending":{"id":"browser","origin":"https://foundry.example","name":"GM","world":"harbor"}"#)
-        precondition(model.foundryStatus == ConnectionStatus("Pairing requested", .warning))
+        precondition(model.foundryStatus.message == "Pairing requested" && model.foundryStatus.kind == .warning)
         precondition(model.status?.bridge?.pending?.world == "harbor" && !model.waitingForFoundry)
         if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
-            try await preview(PairingRequest(model: model, request: model.status!.bridge!.pending!), width: 440, height: 375, output: output + ".pair.png")
+            try await preview(PairingRequest(model: model, request: model.status!.bridge!.pending!), width: 440, height: 420, output: output + ".pair.png")
         }
         let checked = try liveStatus(#""connected":true,"world":"harbor","compatibilityReport":"Adapter verified""#)
         let clipboard = NSPasteboard.withUniqueName()
@@ -343,16 +403,21 @@ import SwiftUI
         precondition(pinned.form.endpoint == "https://store.example")
         precondition(pinned.form.secretAccessKey == "test")
         model.status = try liveStatus(#""connected":false,"issue":"module""#)
-        precondition(model.serverStatus == ConnectionStatus("Server running", .success))
-        precondition(model.foundryStatus == ConnectionStatus("Foundry connection failed", .error))
+        precondition(model.serverStatus.message == "Server running" && model.serverStatus.kind == .success)
+        precondition(model.foundryStatus.message == "Foundry connection failed" && model.foundryStatus.kind == .error)
         precondition(model.connectedWorld == nil)
+        if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
+            model.holding = true
+            try await preview(Dashboard(model: model, bundle: bundle), width: 785, height: 525, output: output + ".recovery.png")
+            model.holding = false
+        }
         let connected = try liveStatus(#""connected":true,"world":"the-old-watchtower","system":"dnd5e""#)
         model.status = connected
-        precondition(model.serverStatus == ConnectionStatus("Server running", .success))
-        precondition(model.foundryStatus == ConnectionStatus("Foundry connected", .success))
+        precondition(model.serverStatus.message == "Server running" && model.serverStatus.kind == .success)
+        precondition(model.foundryStatus.message == "Foundry connected" && model.foundryStatus.kind == .success)
         precondition(model.connectedWorld == "the-old-watchtower  ·  dnd5e")
         model.status = nil
-        precondition(model.foundryStatus == ConnectionStatus("Foundry status unknown") && model.connectedWorld == nil)
+        precondition(model.foundryStatus.message == "Foundry status unknown" && model.foundryStatus.kind == nil && model.connectedWorld == nil)
         model.status = stopped
         if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
             _ = NSApplication.shared
@@ -364,9 +429,9 @@ import SwiftUI
                 precondition(clipboard.string(forType: .string) == value)
                 precondition(model.message == message)
             }
-            let picker = NSHostingView(rootView: AppearancePicker(selection: Binding(
+            let picker = NSHostingView(rootView: CompanionAppearanceRow(selection: Binding(
                 get: { model.appearance }, set: { model.appearance = $0 }
-            )))
+            ), system: .system, light: .light, dark: .dark))
             let size = picker.fittingSize
             for appearance in Appearance.allCases {
                 model.appearance = appearance
@@ -377,14 +442,16 @@ import SwiftUI
             precondition(NSApp.appearance?.name == .aqua)
             try await preview(Dashboard(model: model, bundle: bundle), width: 865, height: 580, output: output)
             model.status = connected
+            model.holding = true
             try await preview(Dashboard(model: model, bundle: bundle), width: 785, height: 525, output: output + ".connected.png")
+            model.holding = false
             model.status = stopped
             let menuIcons = HStack(spacing: 20) {
                 Image(nsImage: ForgeMark.stopped)
                 Image(nsImage: ForgeMark.running)
             }
             try await preview(menuIcons, width: 100, height: 32, output: output + ".menu.png")
-            try await preview(AboutView(model: model, bundle: bundle), width: 360, height: 360, output: output + ".about.png")
+            try await preview(AboutView(model: model, bundle: bundle), width: 440, height: 320, output: output + ".about.png")
             try await preview(VStack(alignment: .leading, spacing: 16) { chatGPT }.padding(22), width: 640, height: 580, output: output + ".chatgpt.png")
             try await preview(VStack(alignment: .leading, spacing: 16) { claude }.padding(22), width: 640, height: 580, output: output + ".claude.png")
             try await preview(HelpView(model: model).padding(22), width: 600, height: 500, output: output + ".help.png")
@@ -402,7 +469,7 @@ import SwiftUI
             precondition(NSApp.appearance?.name == .darkAqua)
             try await preview(Dashboard(model: model, bundle: bundle), width: 865, height: 580, output: output + ".dark.png")
             try await preview(menuIcons, width: 100, height: 32, output: output + ".menu-dark.png")
-            try await preview(AboutView(model: model, bundle: bundle), width: 360, height: 360, output: output + ".about-dark.png")
+            try await preview(AboutView(model: model, bundle: bundle), width: 440, height: 320, output: output + ".about-dark.png")
             model.appearance = .system
             precondition(NSApp.appearance == nil)
         }
@@ -427,8 +494,8 @@ import SwiftUI
             precondition(!model.canStart)
             precondition(model.running && model.holding && model.status?.pid != nil, model.failure)
             precondition(model.status?.build == model.settings?.build)
-            precondition(model.serverStatus == ConnectionStatus("Server running", .success))
-            precondition(model.foundryStatus == ConnectionStatus("Waiting for Foundry"))
+            precondition(model.serverStatus.message == "Server running" && model.serverStatus.kind == .success)
+            precondition(model.foundryStatus.message == "Waiting for Foundry" && model.foundryStatus.kind == nil)
             precondition(model.connectedWorld == nil)
             if iteration == 1 {
                 var opened: URL?
@@ -463,6 +530,13 @@ import SwiftUI
             view.layoutSubtreeIfNeeded()
             let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
             view.cacheDisplay(in: view.bounds, to: rep)
+            if path.hasSuffix(".welcome.png") || path.hasSuffix(".Settings.png") {
+                let light = path.hasSuffix(".light.welcome.png") || path.hasSuffix(".light.Settings.png")
+                // Empty sidebar area, below navigation and above the footer.
+                let background = rep.colorAt(x: rep.pixelsWide / 10, y: rep.pixelsHigh * 2 / 3)!
+                precondition((background.usingColorSpace(.sRGB)!.greenComponent > 0.5) == light,
+                             "Appearance and rendered sidebar disagree")
+            }
             try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         }
         try await capture(output)

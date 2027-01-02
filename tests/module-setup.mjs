@@ -23,7 +23,9 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
       const parts = {};
       return {
         style: {}, setAttribute() {},
-        querySelector: selector => parts[selector] ??= {},
+        querySelector: selector => parts[selector] ??= {
+          addEventListener(name, fn) { this[name] = fn; }
+        },
         addEventListener(name, fn) { this[name] = fn; },
         showModal() { assert.equal(this, active); },
         remove() { active = undefined; }
@@ -61,6 +63,17 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
   assert.ok(active.innerHTML.includes(`Concordium ${version} · Build ${buildNumber}`));
   assert.ok(active.innerHTML.includes(`Module ${moduleVersion} · Bridge protocol ${protocol}`));
   assert.doesNotMatch(active.innerHTML, /pair/i);
+  assert.equal(active.querySelector("pre").textContent.trim(),
+    (await readFile(new URL("../LICENSE", import.meta.url), "utf8")).trim());
+  const disclosure = active.querySelector("summary");
+  let toggles = 0, prevented = 0, stopped = 0;
+  disclosure.click = () => toggles++;
+  const space = { key: " ", preventDefault() { prevented++; }, stopPropagation() { stopped++; } };
+  disclosure.keydown(space);
+  disclosure.keydown({ ...space, repeat: true });
+  disclosure.keyup(space);
+  disclosure.keydown({ key: "Enter" }); // native behavior
+  assert.deepEqual({ toggles, prevented, stopped }, { toggles: 1, prevented: 3, stopped: 3 });
   active.close();
   assert.equal(active, undefined);
 
@@ -72,6 +85,7 @@ test("setup help is GM-only and does not compete with automatic pairing", async 
   assert.match(setup, /Connect when I open this world/);
   assert.match(setup, /Keep trying to connect/);
   assert.match(setup, /Module Management/);
+  assert.match(setup, /AI Clients[\s\S]*Configure Automatically…[\s\S]*<strong>Configure<\/strong>[\s\S]*Review Changes…/);
   assert.ok(setup.includes("https://github.com/DavidJBianco/Concordium/releases"));
   assert.match(setup, /module\.json[\s\S]*Manifest URL/);
   assert.doesNotMatch(setup, /concordium\.zip|npm run|Data\/modules/);

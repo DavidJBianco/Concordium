@@ -21,7 +21,6 @@ const system = { delivery: "confirmed", execution: {
   status: "complete", completedSteps: ["roll"], remainingSteps: [], pendingSteps: [], retrySafe: false, future: 1
 }, result: { custom: { dice: [1, 3] } } };
 const examples = {
-  get_skill: { skill: "setup" },
   describe_capabilities: { worldContext: "port", compatibilityReport: "OK", adapter: {
     support: "full", skills: [{ id: "harbor", description: "", future: true }],
     operations: [{ id: "sail", revision: 1, description: "Sail", readOnly: false, audience: "gm",
@@ -81,9 +80,13 @@ test("advertised core outputs agree with the application on known types and exte
   const { connect } = await startNative(t);
   const client = await connect("schemas");
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(tool => tool.name).sort(), Object.keys(examples).sort());
+  assert.deepEqual(tools.map(tool => tool.name).sort(), [...Object.keys(examples), "get_skill"].sort());
   const validator = new AjvJsonSchemaValidator();
   for (const { name, annotations, outputSchema } of tools) {
+    if (name === "get_skill") {
+      assert.equal(outputSchema, undefined, "Guides are Markdown text only");
+      continue;
+    }
     const validate = validator.getValidator(outputSchema);
     const example = examples[name];
     const valid = { ...example, futureField: { value: 7 } };
@@ -91,7 +94,6 @@ test("advertised core outputs agree with the application on known types and exte
     const invalid = { ...example, [field]: null };
     assert.equal(validate(valid).valid, true, name);
     assert.equal(validate(invalid).valid, false, name + "." + field);
-    if (name === "get_skill") continue; // Registered by the shared guide contract.
     const schema = toolOutput(name);
     const readOnly = annotations?.readOnlyHint === true;
     const reply = { content: [], structuredContent: valid };

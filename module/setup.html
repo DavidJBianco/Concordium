@@ -4,22 +4,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Concordium · Setup</title>
 <style>
-  :root{background:#f8f5ee;color:#1d343c;font:17px/1.55 system-ui}
+  :root{background:#f4faf9;color:#142d3d;font:17px/1.55 system-ui;color-scheme:light dark}
   body{max-width:42rem;margin:4rem auto;padding:0 1.3rem 3rem}
   header{color:#92602c;font-weight:700;letter-spacing:.14em;font-size:.78rem}
   h1,h2{font-family:Georgia,serif;line-height:1.1}h1{font-size:2.7rem;margin:.5em 0}
   h2{margin-top:1.7em;border-top:1px solid #d7cebb;padding-top:.9em}
   code{background:#eee8da;padding:.08rem .24rem;border-radius:4px;overflow-wrap:anywhere}
   li{padding:0 0 .8rem .45rem}a{color:#006a68}
+  @media(prefers-color-scheme:dark){
+    :root{background:#0d1e30;color:#edf7ff}header{color:#ffedbb}code{background:#17384a}a{color:#72e3d8}
+  }
 </style>
 <header>CONCORDIUM &nbsp; / &nbsp; SETUP</header>
 <h1>Connect Foundry to Concordium</h1>
 <p>Run the companion on the computer where you open your GM tab. Foundry can be hosted elsewhere.</p>
 <ol>
 <li>Open the companion from Applications. For installation, follow the <a href="https://github.com/DavidJBianco/Concordium/blob/main/docs/quick-start.md" target="_blank" rel="noopener noreferrer">Quick Start</a>. Use the companion and module from the same <a href="https://github.com/DavidJBianco/Concordium/releases" target="_blank" rel="noopener noreferrer">GitHub release</a>.</li>
-<li>The companion starts its server automatically. Look for <strong>Waiting for Foundry</strong>. Only connect apps you trust with these files and your GM permissions.</li>
-<li>In <strong>AI Apps</strong>, select ChatGPT or Claude Desktop and click <strong>Configure</strong>. You can also copy the settings for manual setup. Check for <strong>Server running</strong> in Concordium, then quit and reopen your AI app. Keep Concordium running while you use it.</li>
-<li>Open your world as GM with Concordium enabled. For a new pairing, check the site, world and GM in the companion, then enter the six digits shown in Foundry and choose <strong>Pair &amp; Connect</strong>. The code is private and expires after five minutes. Allow local network access if prompted and keep the tab open. Look for <strong>Server running</strong> and <strong>Foundry connected</strong> in the companion. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
+<li>The companion starts its server automatically. Check for <strong>Running</strong> next to Server in Overview. Only connect apps you trust with these files and your GM permissions.</li>
+<li>In <strong>AI Clients</strong>, select Codex or Claude Desktop and click <strong>Configure Automatically…</strong> for a new entry. Check the destination and confirm <strong>Configure</strong>. If you see <strong>Needs updating</strong>, choose <strong>Review Changes…</strong> to inspect the replacement first. ChatGPT desktop shares the local Codex configuration by default. Expand Manual setup to copy the settings yourself. Check for <strong>Server running</strong> in Concordium, then quit and reopen your AI app. Keep Concordium running while you use it.</li>
+<li>Open your world as GM with Concordium enabled. For a new pairing, check the site, world and GM in the companion, then enter the six digits shown in Foundry and choose <strong>Pair &amp; Connect</strong>. The code is private and expires after five minutes. Allow local network access if prompted and keep the tab open. In Overview, check that Server shows <strong>Running</strong> and Foundry shows <strong>Connected</strong>. Check the world and game system. Ask the client to call <code>describe_capabilities</code> before making changes.</li>
 </ol>
 <h2>Share a world</h2>
 <p>In Game Settings → Concordium, full GMs can enable assistant GMs or revoke browsers under <strong>Access &amp; Permissions</strong>. Players cannot connect. Each GM pairs their browser with their own companion. Choose <strong>Forget</strong> in Paired Worlds to disconnect a saved browser.</p>
@@ -39,7 +42,7 @@
 <ol>
 <li>Quit Concordium, replace the app in Applications and reopen it from the same location to keep your AI client settings.</li>
 <li>For a stable release, use <strong>Setup → Add-on Modules → Update</strong> for Concordium. For a fresh install, copy the link to <code>module.json</code> under <strong>Assets</strong> on the matching GitHub release. Paste it into <strong>Install Module → Manifest URL</strong> and click <strong>Install</strong>.</li>
-<li>Launch the world as GM. Check the module version in Foundry’s <strong>Module Management</strong> window and in the companion under <strong>Help &amp; Troubleshooting → Technical details → Module</strong>. The fourth number is the build number. Reload a stale GM tab and verify the connected world before editing.</li>
+<li>Launch the world as GM. Check the module version in Foundry’s <strong>Module Management</strong> window and in the companion under <strong>Help → Technical details → Module</strong>. The fourth number is the build number. Reload a stale GM tab and verify the connected world before editing.</li>
 </ol>
 <p>See <a href="https://github.com/DavidJBianco/Concordium/blob/main/docs/usage.md#bridge-updates" target="_blank" rel="noopener noreferrer">Bridge updates</a> if the versions disagree.</p>
 </html>

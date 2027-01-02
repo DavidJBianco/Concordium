@@ -71,15 +71,16 @@ struct PairingRequest: View {
                     row("Browser", String((request.browser ?? request.id).prefix(8)))
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
+            Text("Enter the six-digit code from Foundry. It expires after five minutes or one attempt.").font(.callout)
             SecureField("Six-digit code from Foundry", text: $code)
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
                 .onSubmit { submit() }
             HStack {
-                Button("Decline") { Task { await model.respond(to: request) } }
+                Button("Decline") { Task { await model.respond(to: request) } }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Pair & Connect", action: submit)
-                    .buttonStyle(.borderedProminent).disabled(!valid)
+                    .buttonStyle(.borderedProminent).tint(forgeAccent).disabled(!valid)
             }
         }
         .disabled(model.busy)

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
@@ -19,7 +19,7 @@ test("a slow CLI reader can resume, while a stalled reader expires independently
 
   async function checkOther() {
     const guide = await other.callTool({ name: "get_skill", arguments: { skill: "setup" } });
-    assert.equal(guide.structuredContent.skill, "setup");
+    assert.equal(guide.content[0].text, await readFile("skills/concordium-setup/SKILL.md", "utf8"));
   }
   for (const resume of [true, false]) {
     const relay = spawn(process.execPath, [cli, "stdio", "--profile", profile], { env });

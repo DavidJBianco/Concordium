@@ -11,6 +11,12 @@ import { context } from "./helpers/adapter.mjs";
 import { openGMTab } from "./helpers/gm-tab.mjs";
 
 const legacy = "2025-11-25", modern = "2026-07-28";
+const setupGuide = await readFile(new URL("../skills/concordium-setup/SKILL.md", import.meta.url), "utf8");
+function checkGuide(reply) {
+  assert.ok(!reply.isError);
+  assert.equal(reply.structuredContent, undefined);
+  assert.deepEqual(reply.content, [{ type: "text", text: setupGuide }]);
+}
 const call = (client, name, args = {}) => client.callTool({ name, arguments: args });
 
 test("stateless HTTP authenticates every exchange and rejects ambiguous routing", async t => {
@@ -74,7 +80,8 @@ test("mixed MCP generations keep the GM and campaign scoped across default and n
     const { tools } = await client.listTools();
     for (const tool of tools) {
       assert.equal(tool.inputSchema.additionalProperties, false, tool.name);
-      assert.equal(tool.outputSchema?.type, "object", tool.name);
+      if (tool.name === "get_skill") assert.equal(tool.outputSchema, undefined);
+      else assert.equal(tool.outputSchema?.type, "object", tool.name);
     }
     assert.equal(client.getNegotiatedProtocolVersion(), mode === "auto" || mode?.pin ? modern : legacy);
     if (!stdio) assert.equal(transport.sessionId, undefined);
@@ -93,14 +100,14 @@ test("mixed MCP generations keep the GM and campaign scoped across default and n
       assert.equal(init.protocolVersion, protocolVersion);
       const result = await exchange(path, "tools/call", { name: "get_skill", arguments: { skill: "setup" } },
         { "mcp-protocol-version": protocolVersion });
-      assert.ok(result.content[0].text.length > 0 && !result.isError);
+      checkGuide(result);
     }
   }
   await Promise.all(clients.map(async ({ client, target }) => {
     const guide = await call(client, "get_skill", { skill: "setup" });
     const read = await client.readResource({ uri: "concordium://skills/concordium-setup/SKILL.md" });
     assert.equal(guide.content[0].text, read.contents[0].text);
-    assert.deepEqual(guide.structuredContent, { skill: "setup" });
+    checkGuide(guide);
     assert.equal((await call(client, "get_skill", { skill: "setup", typo: true })).isError, true);
     const note = await call(client, "campaign_context", { campaign: "Port" });
     if (target === "hills") assert.equal(note.isError, true);
@@ -114,7 +121,7 @@ test("mixed MCP generations keep the GM and campaign scoped across default and n
     assert.equal(result.structuredContent.world, "test-world");
     const { worldContext } = result.structuredContent;
     const guide = await call(client, "get_skill", { skill: "setup" });
-    assert.deepEqual(guide.structuredContent, { skill: "setup" });
+    checkGuide(guide);
     const read = await call(client, "read_journal_title", { worldContext });
     assert.equal(read.structuredContent.journal.uuid, tab.entry.uuid);
     return worldContext;
@@ -163,7 +170,7 @@ test("synthetic HTTP variable references reach only the opted-in listener and pr
     const client = new Client({ name: "fixture", version: "1" });
     try {
       await client.connect(new StreamableHTTPClientTransport(new URL(entry.url), { requestInit: { headers: { Authorization } } }));
-      assert.equal((await call(client, "get_skill", { skill: "setup" })).structuredContent.skill, "setup");
+      checkGuide(await call(client, "get_skill", { skill: "setup" }));
     } finally { await client.close(); }
     const stdio = { ...setup, connection: { transport: "stdio", command: process.execPath, args: [cli, "stdio"] } };
     assert.throws(() => applyClient(stdio, inspectClient(stdio).revision, "remove", recovery));
@@ -219,7 +226,7 @@ test("concurrent GM writes stay bound to their callers after cancellation and di
   assert.equal(cancelled.status, "rejected");
   assert.equal(disconnected.status, "rejected");
   assert.equal((await control(address, "status")).activity.operations, 0);
-  assert.equal((await call(current, "get_skill", { skill: "setup" })).structuredContent.skill, "setup");
+  checkGuide(await call(current, "get_skill", { skill: "setup" }));
   assert.deepEqual(requests.map(r => r.filename).sort(), ["cancel.mp3", "disconnect.mp3", "keep.mp3"]);
 });
 

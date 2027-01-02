@@ -69,7 +69,7 @@ struct ClientSettings: Decodable {
         case codex = "chatgpt", desktop = "claude", project = "claude-code"
         var label: String {
             switch self {
-            case .codex: return "ChatGPT / Codex"
+            case .codex: return "Codex"
             case .desktop: return "Claude Desktop"
             case .project: return "Claude Code"
             }

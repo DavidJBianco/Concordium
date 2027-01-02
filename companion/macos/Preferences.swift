@@ -34,8 +34,8 @@ enum Notice {
 
     static func connection(_ issue: String?) -> String? {
         switch issue {
-        case "module": "Update the Concordium module in Foundry. See Help & Troubleshooting."
-        case "companion": "Update this app to connect to Foundry. See Help & Troubleshooting."
+        case "module": "Update the Concordium module in Foundry. See Help."
+        case "companion": "Update this app to connect to Foundry. See Help."
         case "environment": "This Foundry module belongs to a different copy of Concordium."
         case "pairing": "In Foundry, choose Pair this browser for a new code."
         case "busy": "Disconnect your other Foundry tab first."
@@ -56,7 +56,7 @@ enum Notice {
         case 25: return "There’s too little disk space. Free up space and try again."
         case 26: return "A file or folder is missing. Check your campaign folder."
         case 27: return "Check the server settings and private profile."
-        default: return "Couldn’t start the server. See Help & Troubleshooting."
+        default: return "Couldn’t start the server. See Help."
         }
     }
 

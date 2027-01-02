@@ -12,23 +12,23 @@ See the [current release status](../README.md#quickstart) before downloading.
 
 1. Open [Concordium releases](https://github.com/DavidJBianco/Concordium/releases) on GitHub. Expand **Assets** under the latest release and download the file ending in `-macos-arm64.dmg`. Keep the release page open for Step 3.
 2. Open the disk image, drag **Concordium** into **Applications**, then eject the disk image. Open Concordium from Applications.
-3. If the app opens, look for **Server running** and **Waiting for Foundry**. Continue to Step 2. If macOS blocks the app, see the first-launch instructions below.
+3. If the app opens, look for **Running** and **Waiting for a world** in Overview. Continue to Step 2. If macOS blocks the app, see the first-launch instructions below.
 
 ### If macOS blocks the first launch
 
-This alpha hasn’t been notarized by Apple. If Apple says it **could not verify that Concordium is free of malware**, follow these steps only if you trust the source. **Stop** if macOS says the app is damaged, contains malware or will damage your computer. See [Apple’s guide to these warnings](https://support.apple.com/en-us/102445).
+This prerelease hasn’t been notarized by Apple. If Apple says it **could not verify that Concordium is free of malware**, follow these steps only if you trust the source. **Stop** if macOS says the app is damaged, contains malware or will damage your computer. See [Apple’s guide to these warnings](https://support.apple.com/en-us/102445).
 
 1. Click **Done**. Confirm you downloaded the disk image from [Concordium’s GitHub releases](https://github.com/DavidJBianco/Concordium/releases). Download `SHA256SUMS.txt` from the same release.
 2. In Terminal, type `shasum -a 256` followed by a space. Drag the downloaded DMG from Finder into Terminal and press **Return**. Compare the result with the long string beside the DMG’s filename in `SHA256SUMS.txt`. Stop if they differ.
 3. Open **Apple menu → System Settings → Privacy & Security**. Scroll down to **Security** and click **Open Anyway** beside the message about Concordium.
-4. Confirm that you want to open Concordium and authenticate if prompted. When the app shows **Server running** and **Waiting for Foundry**, continue to [Step 2](#step-2-connect-your-chat-app).
+4. Confirm that you want to open Concordium and authenticate if prompted. When the app shows **Running** and **Waiting for a world** in Overview, continue to [Step 2](#step-2-connect-your-chat-app).
 
 Closing the window leaves the companion running. Click the anvil in the Mac menu bar and choose **Show Concordium** to reopen the window or **Quit Concordium** to stop the app and its server.
 
 ## Step 2. Connect your chat app
 
-1. In Concordium, open the **AI Apps** tab and choose **ChatGPT / Codex** or **Claude Desktop**. For project setup in Claude Code, see [AI apps](usage.md#ai-apps).
-2. Check the settings and click **Configure**, then confirm. If you see **Needs updating**, review the existing entry before choosing **Replace…**. This replaces that entry including custom options. Other servers keep their settings. Look for **Configured**.
+1. In the Concordium sidebar, select **AI Clients** and choose **Codex** (also used by ChatGPT desktop by default) or **Claude Desktop**. For project setup in Claude Code, see [AI apps](usage.md#ai-apps).
+2. For a new entry, click **Configure Automatically…**, check the destination and command, then confirm **Configure**. If you see **Needs updating**, choose **Review Changes…** and check the proposed replacement before choosing **Replace Existing Entry**. This replaces that entry including custom options. Other servers keep their settings. Look for **Configured**.
 3. Quit your chat app with **⌘Q** and reopen it. Start a fresh conversation in **Codex** mode in ChatGPT desktop or **Chats** in Claude Desktop.
 
 Try this prompt to check the MCP connection. It works even before you connect Foundry.
@@ -49,7 +49,7 @@ The module in your GM browser tab automatically contacts the companion on your M
 
 1. Foundry shows a six-digit code. Check the **site**, **world**, and **GM** in the Mac pairing window against your game.
 2. Enter the code **only in Concordium** and click **Pair & Connect**. The code expires after five minutes or one attempt. Keep it out of chat.
-3. Look for **Foundry connected**. Keep the GM tab open. This browser remembers the pairing for this world and GM.
+3. In Overview, look for **Connected** beside Foundry. Keep the GM tab open. This browser remembers the pairing for this world and GM.
 
 ### Connect or disconnect from Foundry
 
@@ -106,5 +106,5 @@ Open the page in Foundry’s journal editor to check the result.
 - **Module installation failed?** Copy the link directly from the `module.json` asset. The release page address and ZIP download link won’t work in **Manifest URL**.
 - **No code?** If you see **Foundry connected**, you’re already paired. Otherwise, check **Server running**, close other connected GM tabs, and click the outlined anvil in Foundry’s left toolbar.
 - **Pairing failed?** A mistyped or expired code can’t be reused. If Foundry shows **Connection help**, click **Pair this browser**. To start pairing manually, open **Game Settings → Configure Settings → Concordium → Setup and connection help → Pair this browser** in Foundry. Enter the new code in the Mac companion and click **Pair & Connect**.
-- **No Concordium tools?** Check for **Configured** in **AI Apps**. Quit and reopen your chat app while Concordium is running, then retry in a new conversation.
+- **No Concordium tools?** Check for **Configured** in **AI Clients**. Quit and reopen your chat app while Concordium is running, then retry in a new conversation.
 - **Reporting a problem?** Include the step, expected result, actual result, and versions. Omit pairing codes, credentials, and private campaign details. For suspected vulnerabilities, follow the [private reporting instructions](../SECURITY.md#send-a-private-report).

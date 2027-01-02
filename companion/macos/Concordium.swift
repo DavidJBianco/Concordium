@@ -1,10 +1,13 @@
 import SwiftUI
+import ArtificiumUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case general = "General Settings", apps = "AI Apps", worlds = "Paired Worlds", storage = "Storage", help = "Help & Troubleshooting"
+    case overview = "Overview", general = "Settings", apps = "AI Clients"
+    case worlds = "Paired Worlds", storage = "Storage", help = "Help"
     var id: Self { self }
     var icon: String {
         switch self {
+        case .overview: "rectangle.grid.2x2"
         case .general: "gearshape"
         case .apps: "bubble.left.and.bubble.right"
         case .worlds: "link"
@@ -53,7 +56,7 @@ enum SectionID: String, CaseIterable, Identifiable {
                 .frame(minWidth: 785, minHeight: 525)
                 .onAppear { NSApp.activate(ignoringOtherApps: true) }
                 .task {
-                    if model.settings != nil { await model.update() }
+                    if model.settings != nil && !model.changed { await model.update() }
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .seconds(2))
                         if !Task.isCancelled { await model.refresh() }
@@ -65,6 +68,9 @@ enum SectionID: String, CaseIterable, Identifiable {
         .defaultLaunchBehavior(menuOnly ? .suppressed : .presented)
         .commands {
             CommandGroup(replacing: .appInfo) { AboutButton() }
+            CommandGroup(replacing: .appSettings) {
+                SettingsButton(model: model).keyboardShortcut(",")
+            }
             CommandGroup(replacing: .appTermination) {
                 Button("Quit Concordium") { MenuControls.quit(model) }.keyboardShortcut("q")
             }
@@ -135,7 +141,19 @@ private struct StatusLabel: View {
         if let kind = status.kind {
             FeedbackLabel(kind, status.message)
         } else {
-            Label(status.message, systemImage: "circle").foregroundStyle(.secondary)
+            Label(status.message, systemImage: "circle")
+        }
+    }
+}
+
+struct SettingsButton: View {
+    @ObservedObject var model: Model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Settings…") {
+            model.section = .general
+            MenuControls.show(openWindow)
         }
     }
 }
@@ -162,25 +180,29 @@ struct MenuControls: View {
         StatusLabel(status: model.serverStatus)
         StatusLabel(status: model.foundryStatus)
         if let world = model.connectedWorld { Text(world) }
+        if model.running {
+            let activity = ActivitySummary(model.status)
+            Text("AI Clients · " + activity.sessions)
+            if let detail = activity.detail { Text(detail) }
+        }
         Divider()
         Button("Show Concordium") { Self.show(openWindow) }
+        SettingsButton(model: model)
         Divider()
         AboutButton()
         Button("Quit Concordium") { Self.quit(model) }
     }
 }
 
-private let accent = Color(red: 0.02, green: 0.43, blue: 0.45)
+let forgeAccent = Color(red: 0.01, green: 0.38, blue: 0.40)
 
 extension Color {
     static func companionTint(in scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.33, green: 0.84, blue: 0.81) : accent
+        scheme == .dark ? Color(red: 0.33, green: 0.84, blue: 0.81) : forgeAccent
     }
 }
 
-struct ForgeMark: View {
-    let size: CGFloat
-    var bundle: Bundle = .main
+enum ForgeMark {
 
     // macOS tints the template to match the menu bar. At 18 points use
     // fewer facets and keep the anvil outline when the server is stopped.
@@ -203,46 +225,42 @@ struct ForgeMark: View {
         return image
     }
 
-    var body: some View {
-        if let mark = bundle.image(forResource: "Forge.svg") {
-            Image(nsImage: mark)
-                .resizable()
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        }
-    }
 }
 
 struct AboutView: View {
     @ObservedObject var model: Model
     var bundle: Bundle = .main
+    @State private var showingLicense = false
 
     var body: some View {
         let info = bundle.infoDictionary ?? [:]
         let version = info["ConcordiumProductVersion"] as? String ?? "—"
         let build = info["CFBundleVersion"] as? String ?? "—"
         let supported = info["ConcordiumFoundryVersions"] as? String ?? "—"
-        VStack(spacing: 12) {
-            ForgeMark(size: 64, bundle: bundle)
-            VStack(spacing: 4) {
-                Text("Concordium").font(.title.bold())
-                Text("Version \(version) · Build \(build)").foregroundStyle(.secondary)
-            }
-            Text("Connect your AI apps to Foundry to prepare and run your games.")
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Divider()
-            Text("Works with Foundry VTT \(supported)").fontWeight(.medium)
+        let license = bundle.url(forResource: "LICENSE", withExtension: "txt")
+        CompanionAboutPanel(version: version, build: build,
+            copyright: info["NSHumanReadableCopyright"] as? String ?? "",
+            showLicense: license == nil ? nil : { showingLicense = true }) {
+            ForgeHeader(bundle: bundle)
+        } details: {
+            Text("Use AI to plan and run games in Foundry VTT.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Works with Foundry VTT \(supported)")
             if let bridge = model.status?.bridge, bridge.connected, let module = bridge.moduleVersion {
                 FeedbackLabel(.success, "Connected to module \(module)")
             } else {
                 Text("No Foundry module connected").foregroundStyle(.secondary)
             }
-            Divider()
-            Text(info["NSHumanReadableCopyright"] as? String ?? "").foregroundStyle(.secondary)
-            if let license = bundle.url(forResource: "LICENSE", withExtension: "txt") {
-                Button("View MIT License") { NSWorkspace.shared.open(license) }.buttonStyle(.link)
+        }
+        .sheet(isPresented: $showingLicense) {
+            CompanionLicenseSheet(
+                title: "Concordium License",
+                text: license.flatMap { try? String(contentsOf: $0, encoding: .utf8) },
+                unavailable: "Couldn’t read the bundled license. Reinstall Concordium."
+            ) {
+                showingLicense = false
             }
-        }.padding(28).frame(width: 360).textSelection(.enabled)
+        }
     }
 }
 
@@ -250,46 +268,53 @@ struct Dashboard: View {
     @ObservedObject var model: Model
     var bundle: Bundle = .main
     @Environment(\.colorScheme) private var colorScheme
-    @State private var section: SectionID = .general
+    private var section: SectionID { model.section }
     private var tint: Color { .companionTint(in: colorScheme) }
     @State private var confirmStop = false
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    ForgeMark(size: 36, bundle: bundle)
-                    Text("Concordium").font(.title3.bold())
-                }.padding(.horizontal, 16)
-                VStack(spacing: 5) {
-                    ForEach(SectionID.allCases) { item in
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(spacing: 4) {
+                    ForEach(Array(SectionID.allCases.enumerated()), id: \.element) { index, item in
                         Button {
-                            section = item
+                            model.section = item
                             model.message = ""
                         } label: {
-                            HStack(spacing: 7) {
+                            HStack(spacing: 12) {
                                 Image(systemName: item.icon).foregroundStyle(item == section ? Color.white : tint).frame(width: 20)
                                 Text(item.rawValue).fontWeight(item == section ? .semibold : .regular)
                                 Spacer(minLength: 0)
                             }
-                            .padding(9)
+                            .padding(10)
                             .foregroundStyle(item == section ? Color.white : Color.primary)
-                            .background(item == section ? accent : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                            .background(item == section ? forgeAccent : Color.clear, in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityAddTraits(item == section ? .isSelected : [])
+                        }.buttonStyle(.plain).keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                        .accessibilityAddTraits(item == section ? .isSelected : [])
                     }
-                }.padding(.horizontal, 10)
+                }.padding(.horizontal, 12)
                 Spacer()
-                Text("Development").font(.caption).foregroundStyle(.secondary).padding()
-            }.padding(.top, 18).frame(width: 225).background(accent.opacity(0.045))
+                if section == .overview {
+                    Label("Closing the window keeps Concordium in the menu bar.", systemImage: "menubar.rectangle")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
+                } else {
+                    ForgeHeader(bundle: bundle, compact: true).padding(16)
+                }
+                if !model.cli.installed {
+                    Text("Development").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16)
+                }
+            }.padding(.vertical, 16).frame(width: 204).background(.primary.opacity(0.035))
             Divider()
             VStack(alignment: .leading, spacing: 0) {
-                header.padding(22)
-                Divider()
+                if section == .overview { ForgeHeader(bundle: bundle) }
+                header.padding(.horizontal, 24).padding(.vertical, 16)
+                if section != .overview { Divider() }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         notices
                         switch section {
+                        case .overview: Overview(model: model)
                         case .general:
                             if let info = model.settings { GeneralSettings(model: model, info: info) }
                         case .apps: AIApps(model: model)
@@ -298,7 +323,8 @@ struct Dashboard: View {
                             if let info = model.settings { StorageView(model: model, info: info) }
                         case .help: HelpView(model: model)
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 24).padding(.top, section == .overview ? 0 : 16).padding(.bottom, 24)
                 }.id(section)
             }
         }
@@ -322,7 +348,7 @@ struct Dashboard: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(section.rawValue).font(.title.bold())
+                Text(section.rawValue).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 if model.running {
@@ -331,16 +357,18 @@ struct Dashboard: View {
                     Button("Start Server") { model.start() }
                         .disabled(!model.canStart)
                         .help(model.changed
-                              ? "Save your changes in General Settings first."
+                              ? "Save your changes in Settings first."
                               : "Start Concordium and keep it running until you stop it or quit.")
                 }
             }
-            HStack(spacing: 16) {
-                StatusLabel(status: model.serverStatus)
-                StatusLabel(status: model.foundryStatus)
+            if section != .overview {
+                HStack(spacing: 16) {
+                    StatusLabel(status: model.serverStatus)
+                    StatusLabel(status: model.foundryStatus)
+                }
                 if let world = model.connectedWorld {
-                    Text(world).foregroundStyle(.secondary).lineLimit(1)
-                        .truncationMode(.middle).help(world).textSelection(.enabled).layoutPriority(-1)
+                    Text(world).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -357,6 +385,9 @@ struct Dashboard: View {
         }
         if let issue = Notice.connection(model.status?.bridge?.issue) {
             FeedbackLabel(.error, issue)
+            if section != .help {
+                Button("Open Connection Help") { model.section = .help }
+            }
         } else if model.running && !model.holding && !model.busy {
             FeedbackLabel(.warning, "This server was started outside this app. Stop it and choose Start Server here so it quits with this companion.")
         } else if let settings = model.settings, model.running && model.status?.build != settings.build {

@@ -23,7 +23,7 @@ delete env.CODEX_HOME;
 const cli = args => execFileSync(process.execPath, ["dist/server/cli.js", ...args], { env, encoding: "utf8" });
 try {
   const registration = cli(["client-config"]);
-  execFileSync("dist/companion-check", [registration], { env, stdio: "inherit", timeout: 30000 });
+  execFileSync("dist/companion-check", [registration], { env, stdio: "inherit", timeout: env.COMPANION_PREVIEW ? 60000 : 30000 });
   const copy = JSON.parse(execFileSync("dist/companion-check", [registration, "--client-settings"], { env }));
   const expected = JSON.parse(registration).mcpServers.concordium;
   for (const name of ["chatgpt", "claude", "claude-code"]) {

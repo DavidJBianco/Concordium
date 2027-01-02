@@ -8,7 +8,8 @@ let package = Package(
     dependencies: [.package(path: "../../node_modules/artificium-desktop")],
     targets: [
         .executableTarget(name: "Concordium", dependencies: [
-            .product(name: "ArtificiumDesktop", package: "artificium-desktop")
+            .product(name: "ArtificiumDesktop", package: "artificium-desktop"),
+            .product(name: "ArtificiumUI", package: "artificium-desktop")
         ], path: "Sources")
     ]
 )
