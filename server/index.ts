@@ -134,8 +134,9 @@ function createServerForClient(bridge: FoundryBridge, { workspace, backups, bund
     ].join("\n"),
     inputSchema: z.strictObject({ skill: z.enum(ids) }),
     annotations: { readOnlyHint: true, openWorldHint: false },
-    outputSchema: z.looseObject({ skill: z.string() }),
-    run: ({ skill }) => ({ content: [{ type: "text", text: read(skill) }], structuredContent: { skill } })
+    // Claude Code prefers structuredContent over text. Keep the Alpha 2
+    // response so every client receives the complete Markdown guide.
+    run: ({ skill }) => ({ content: [{ type: "text", text: read(skill) }] })
   });
   registerCatalog(server, {
     tools: [], guideTool: "get_skill", guideContract,

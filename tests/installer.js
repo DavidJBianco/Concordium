@@ -204,7 +204,8 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
   assert.ok(tools.some(tool => tool.name === "use_activity"));
   for (const tool of tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, tool.name);
-    assert.equal(tool.outputSchema?.type, "object", tool.name);
+    if (tool.name === "get_skill") assert.equal(tool.outputSchema, undefined);
+    else assert.equal(tool.outputSchema?.type, "object", tool.name);
   }
   const guide = await client.callTool({ name: "get_skill", arguments: { skill: "dnd5e" } });
   assert.equal(guide.content[0].text, await readFile("systems/dnd5e/guide.md", "utf8"));
@@ -213,7 +214,7 @@ test("install, eject, launch, pair, replace and reconnect from the DMG", { timeo
     assert.equal(result.content[0].text, await readFile(join(app, "Contents/Resources/skills/concordium-" + skill + "/SKILL.md"), "utf8"));
   }
   assert.equal(JSON.parse(run("settings")).profile, profile);
-  assert.deepEqual(guide.structuredContent, { skill: "dnd5e" });
+  assert.equal(guide.structuredContent, undefined);
   assert.equal(setup("remove", saved).state, "missing");
   const stale = await inspectActor();
   await replacement.disconnect();

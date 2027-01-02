@@ -37,6 +37,8 @@ The server and cooperating configuration writers share a per-account SQLite lock
 
 Tool arguments reject unknown top-level keys, including on empty discovery calls. [Result schemas](../server/tool-outputs.ts) describe stable fields and allow additions within nested objects and system-specific results. Concordium checks successful replies before SDK validation. A malformed write receipt returns `unknown` and requires inspection before retry. Existing error and partial results retain their evidence.
 
+The `get_skill` tool returns the complete Markdown as text, just like its resource. It omits structured output because some clients forward only the structured fields and lose the instructions.
+
 Artificium registers guides from Concordium’s ordered manifest, preserving empty descriptions for guides without front matter. Concordium supplies the guide text, IDs, discovery prose and fingerprints.
 
 Artificium’s cooperative supervisor owns the child process and private pipes. Concordium checks the server PID, companion PID and build through its profile-specific status poll before reporting readiness. The companion discards child stderr and maps stable startup codes to local messages. Only an authorized CLI stop sends a receipt over the owned child’s private output pipe. The companion checks its launch generation and PID, acknowledges receipt before exit and consumes the evidence once. A clean exit without a stop request is unexpected.

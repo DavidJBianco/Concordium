@@ -258,7 +258,7 @@ test("Bellkeepers loads as a peer through the normal build, MCP and compiled GM 
     assert.equal(primary.description, "");
     assert.equal((await client.readResource({ uri: primary.uri })).contents[0].text, primaryText);
     assert.equal((await readSkill(client, "bellkeepers")).content[0].text, primaryText);
-    assert.deepEqual((await readSkill(client, "bellkeepers")).structuredContent, { skill: "bellkeepers" });
+    assert.equal((await readSkill(client, "bellkeepers")).structuredContent, undefined);
     assert.ok(tool.description.includes("Count shared tokens."));
     assert.equal((await readSkill(client, "draw-counter")).content[0].text, sharedText);
     const sharedUri = "concordium://skills/concordium-draw-counter/SKILL.md";
