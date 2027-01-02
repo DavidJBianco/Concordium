@@ -1,38 +1,26 @@
 # Concordium development roadmap
 
-**Next up — prepare the [0.8.0 release candidate](#release-preparation).** Verify the shared UI from published dependencies on a clean checkout before integrating the companion changes into `dev`. For the next GM preparation work, prioritize adventure revision and republication, then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
+**Next up — review [RC1](#release-preparation) feedback and finish installation checks.** Keep fixes for 0.8.0 on `release/0.8.0` and bring them back to `dev`. Review any regressions in the GM workflows below before stable promotion.
 
-## Migrate to Artificium with functional parity
+## RC1 milestones
 
-Adopt Artificium’s shared Swift and TypeScript packages for UI, MCP and server management. Preserve Concordium’s current appearance and behavior during the migration so regressions are easier to isolate.
+### Migrate to Artificium with functional parity
 
-- [x] **Map responsibilities and capture current behavior.** Compare the [companion and server](architecture.md#what-runs-where) with the available Artificium APIs. Identify what can move into shared packages and what belongs in Concordium, including Foundry permissions, world selection, system adapters and GM workflows. Record existing [connection and recovery issues](#companion-and-local-server) separately from regressions.
-- [x] **Prove one complete workflow.** Start the server from the Mac companion, connect an AI client, pair a GM tab and inspect an actor through MCP. Verify that restarting the companion restores the expected world and access.
-- [x] **Automate the migration regressions.** Check simultaneous writes across MCP generations, interrupted clients, slow readers, tool reply schemas, failed settings backups and external stops during a pending write. The [PR workflow](../.github/workflows/source.yml) builds a disposable DMG and runs the [installer checks](desktop-checks.md#test-the-disk-image), including runtime integrity and offline adventure preparation.
-- [ ] **Migrate the remaining shared functionality.** Verify tool and skill discovery over stdio and optional HTTP, simultaneous clients, offline preparation and recovery after interruptions. Check that both packages build on a fresh CI runner and ship with the required notices.
-- [ ] **Test the packaged upgrade from Alpha 2.** Preserve settings, client registrations, pairings, storage access and campaign files. Verify GM and player visibility in a disposable Foundry world and build a personal adventure module offline.
-- [ ] **Confirm functional parity before starting the redesign.** All [existing tests](desktop-checks.md#build-and-test) must pass on the Artificium-based build. Compare GM workflows with Alpha 2 and resolve any regressions.
+- [x] **Preserve Alpha 2 workflows.** Concordium pins all four [companion and server](architecture.md#what-runs-where) packages from [Artificium 0.2.0-rc.1](https://github.com/DavidJBianco/Artificium/releases/tag/0.2.0-rc.1). Artificium provides the shared UI, Node staging, MCP transports, tool and guide registration, client settings edits, SQLite exclusion and child supervision. Concordium retains the GM bridge, pairing, permissions, world selection, system adapters and write safeguards.
+- [x] **Check the packaged upgrade from Alpha 2.** The [installer checks](desktop-checks.md#test-the-disk-image) verified client registrations, the campaign folder and its files, saved pairing and reconnection without a new approval. The hosted builds checked the companion, module, bundled runtime and notices. The installed checks covered stdio, optional HTTP, simultaneous clients and offline adventure preparation.
+- [x] **Keep guides and recovery behavior compatible.** Both desktop coding runtimes received complete Markdown from `get_skill`. Clients using the development-only structured skill name should retain the requested name instead. Regression tests covered simultaneous writes across MCP generations, interrupted clients, slow readers, failed settings backups and external stops during a pending write.
+- [ ] **Check remaining recovery cases.** Test rollback to Alpha 2 in the same disposable profile, competing owners in both orders, rejection of foreign stops and safe takeover after a crash. Verify [real-client reconnection](#companion-and-local-server), world switching and interrupted writes in disposable worlds.
+- [ ] **Review optional HTTP access.** Check [HTTP authority](cli.md#profiles-and-settings), upload limits and slow readers. Automatic HTTP setup still needs a separate way to supply credentials.
 
-The initial migration used [Artificium 0.1.0](https://github.com/DavidJBianco/Artificium/releases/tag/0.1.0) for Node staging, MCP transports, tool and guide registration, client settings edits, SQLite exclusion and cooperative child supervision. Concordium owns the GM bridge, pairing, permissions, targets, write outcomes, setup consent and stop acknowledgements. Shared registration preserves empty guide descriptions. Native checks cover delayed writes, restart protection and unexpected exits. A clean install from the pinned release assets passed the offline suite, companion and menu checks, and both packaging builds on Apple Silicon. The [installed checks](desktop-checks.md#test-the-disk-image) verified synthetic actor reads across restarts, client isolation, saved pairing, Alpha 1 upgrade, same-version Alpha 2 replacement and rollback.
+### Align the Concordium and Mysterium interfaces
 
-Next confirm both packages on a fresh hosted PR runner and review the [HTTP authority checks](cli.md#profiles-and-settings), upload and slow-reader limits. Automatic HTTP setup still needs a separate way to supply credentials.
+- [x] **Review shared tasks side by side.** Both apps use a sidebar, separate status rows, AI client setup, appearance controls and a shared About layout. Each keeps its own artwork, palette and product-specific controls. Concordium’s anvil menu opens pairing review without accepting it and groups world, storage and server controls under Quick Actions.
+- [x] **Verify setup and recovery.** AI Clients offers **Configure Automatically…**, **Review Changes…** or **Review Removal…** according to the existing settings. Each action opens a preview before writing. Checks covered cancellation, stale files, copying manual settings, appearance and HTTP persistence, and scrolling the bundled license. The installed RC1 menu passed keyboard navigation, accessibility label and dismissal checks in light and dark appearances.
+- [ ] **Finish manual accessibility and launch checks.** Verify spoken VoiceOver output and increased contrast. The pairing guide opened in isolation and rendered offline. Check the default browser handoff. Run SwiftPM compilation and native supervision on macOS 15 as well as the current hosted runner.
 
-**Deferred qualification work**
+## Next GM preparation work
 
-- [ ] **Cross-version ownership and rollback.** With a newer build, automate upgrade from Alpha 2 and rollback using the same disposable profile. Test competing owners in both orders, rejection of foreign stops, crash recovery and safe takeover.
-- [ ] **Minimum macOS coverage.** Run SwiftPM compilation and native supervision on macOS 15 as well as the current hosted macOS runner.
-- [ ] **Local parity checks.** Repeat the menu and Finder walkthrough, verify [real-client reconnection](#companion-and-local-server), compare the UI with Alpha 2 and check live GM and player visibility, world switching and interrupted-write recovery in disposable worlds.
-
-## Trial the companion family design
-
-- [x] **Restore guide compatibility independently.** Return the complete Markdown from `get_skill` as in Alpha 2. Both desktop coding runtimes read the guides through the shared server. Clients tracking the development-only structured skill name should keep the requested name instead.
-- [x] **Exercise the Forge design locally.** Use the optional ArtificiumUI header, status and review views with Concordium’s sidebar, GM pairing and approval flow. Verified the packaged upgrade, reconnect, native review and cancellation, light and dark settings, menu, and GM-only Foundry license disclosure with Enter and Space.
-- [x] **Align the companion panels.** Share the client picker, manual setup, appearance controls, setting labels and About layout. Keep pairing, server ownership and review-before-write local. Verified keyboard navigation, copy values, stale reviews, cancellation, appearance and HTTP persistence, and the bundled license sheet. The pairing guide reached an isolated opener and rendered offline. The default browser handoff still needs a manual check.
-- [x] **Make automatic setup discoverable.** Use the inspected client entry to offer **Configure Automatically…**, **Review Changes…** or **Review Removal…**. All three open a preview before writing. Verified cancellation and stale-file protection in both appearances. About now summarizes the app below the version.
-- [x] **Match license wrapping across companions.** Use the shared sheet to reflow MIT prose while preserving the bundled file, title and copyright. The installed walkthrough compares all displayed text, scrolls to the final disclaimer and checks Done and Escape in light and dark appearances.
-- [x] **Align the menu bar with the companion family.** Keep the anvil, separate service and client status, open pairing review without accepting it and group server, world and storage commands under Quick Actions. Exercise menu-only launch, navigation, dismissal and server ownership with the disposable menu check.
-
-- [ ] **Qualify the approved companion design.** Pin all four packages from one Artificium release containing ArtificiumUI. Repeat clean builds, client setup, installer and upgrade checks with those exact dependencies. Check the oldest supported Mac, VoiceOver and increased contrast. Keep trial archives out of distribution.
+Prioritize [adventure revision and republication](#adventure-authoring-and-journal-preparation), then [map previews and media](#preview-maps-and-deliver-media). Try [Battlemap Design](desktop-checks.md#battlemap-design-checks) in a fresh conversation with a new brief. Resume [adapter workflows](#adapter-priorities) after GM preparation.
 
 ## Adventure authoring and journal preparation
 
@@ -95,13 +83,14 @@ The [security policy](../SECURITY.md) covers GitHub-only reporting, response tar
 
 ## Release preparation
 
-[Concordium 0.8.0-alpha.2](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.2) is the current public prerelease. [Hosted preparation](https://github.com/DavidJBianco/Concordium/actions/runs/53020763689), including `prepared-source`, [qualification](https://github.com/DavidJBianco/Concordium/actions/runs/53020810083) and [publication](https://github.com/DavidJBianco/Concordium/actions/runs/53022627779) passed. All four anonymous downloads matched the approved files.
+[Concordium 0.8.0-rc.1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-rc.1) is the current public prerelease (build 301, Foundry module 0.8.0.301). The manifest is pinned to RC1. There is no stable release yet.
 
 - [x] **Verify the upgrade from [Alpha 1](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.1).** Hosted and local installer checks passed. Tested the packaged companion and extracted module with GM and player clients in Foundry 14.371. Verified offline adventure builds and fresh-world imports in D&D 5e and CoC7.
-- [ ] **Complete remaining [installation checks](releases.md#verification).** Check first launch on a clean Mac and exercise installation through Foundry Setup by URL. The stable update path remains untested.
+- [x] **Prepare the release branch.** After [Alpha 2](https://github.com/DavidJBianco/Concordium/releases/tag/v0.8.0-alpha.2), [Prepare release](releases.md#run-the-workflows) opened `release/0.8.0` at beta, then prepared RC1 on that branch. No beta was published. The menu fix also landed on `dev`.
+- [x] **Qualify and publish RC1.** [Hosted qualification](https://github.com/DavidJBianco/Concordium/actions/runs/53230782242) and local verification passed on the approved archive. GM and player sessions in Foundry 14.371 with D&D 5e 6.1.2 verified GM-only About and license access, journal editing, scenes, combat and damage. After [publication](https://github.com/DavidJBianco/Concordium/actions/runs/53238059099), all four anonymous downloads matched the approved files. Stable routing was unchanged.
+- [ ] **Complete remaining [installation checks](releases.md#verification).** Check first launch on a clean Mac. The live tests used the extracted module ZIP. Exercise installation and upgrade by URL in Foundry Setup. The stable update path remains untested.
 - [ ] **Refresh the default branch’s download guidance.** The README on `main` still describes Alpha 1 as upcoming. Use a reviewed documentation PR to point readers to the releases page.
-- [ ] **Prepare RC1.** After integration on `dev`, use [Prepare release](releases.md#run-the-workflows) to open `release/0.8.0` at beta, then prepare RC1 on that branch without publishing a beta. Qualify the exact RC archive and carry fixes back to `dev`.
-- [ ] **Release 0.8.0.** Review the tested candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`. Revisit system adapters with the GM.
+- [ ] **Release 0.8.0.** Review RC feedback, the tested stable candidate and known limitations with the GM. Follow [stable promotion](releases.md#stable-promotion), verify downloads and the stable update path, then return fixes to `dev`.
 
 ## System adapters
 
@@ -231,12 +220,12 @@ Use existing responses, saved references, native cards, sheets and journals firs
 
 ### Companion and local server
 
-- [ ] **After Alpha 1**, align the Foundry module and Mac companion About dialogs. Show the same product version, build, copyright notice and **View MIT License** link in both. Use the bundled [license](../LICENSE) as the source for the notice and license text. Verify both dialogs against the packaged files and retain the module version and bridge protocol in Foundry.
+- [x] **Align the About dialogs.** The Mac companion and GM-only Foundry dialog show the product version, build, copyright and bundled [MIT license](../LICENSE). Foundry also shows the module version and bridge protocol.
 - [x] Verify recovery after reloading the paired GM tab. The same ChatGPT session confirmed Alpha 1 build 101 and read the same world and journal.
 - [x] Verify recovery after a brief Foundry socket interruption through the original MCP client. The [multi-GM check](desktop-checks.md#run-from-a-checkout) also covers player and assistant access, single-browser revocation, shared local S3 storage and private backup recovery. SwiftUI previews cover the storage form across a simulated world change.
 - [x] Verify the same world and journal through the original ChatGPT session after a full local Foundry server restart. The installed companion detected shutdown and the paired browser reconnected after GM login.
-- [ ] **After Alpha 1**, investigate ChatGPT recovery after restarting the companion. Foundry reconnects automatically, but the existing ChatGPT session reported a closed connection until ChatGPT was restarted. Determine whether Concordium can restore the connection and test reading the same world and journal in the original session.
-- [ ] **After Alpha 1**, give the downloaded Mac disk image a custom Finder icon. Check the downloaded `.dmg` before mounting it, independently of the mounted volume and installed app icons.
+- [ ] Investigate ChatGPT recovery after restarting the companion. Foundry reconnects automatically, but the existing ChatGPT session reported a closed connection until ChatGPT was restarted. Determine whether Concordium can restore the connection and test reading the same world and journal in the original session.
+- [ ] Give the downloaded Mac disk image a custom Finder icon. Check the downloaded `.dmg` before mounting it, independently of the mounted volume and installed app icons.
 - [ ] Complete the deferred manual checks for Claude Desktop, simultaneous clients and the retry timeout. The automated timeout check uses a simulated clock.
 
 ### Verify guide selection
