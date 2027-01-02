@@ -14,6 +14,33 @@ import ArtificiumUI
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = Model(cli, defaults: defaults, serverPort: 0)
+        if let directory = ProcessInfo.processInfo.environment["COMPANION_MENU_PREVIEW"] {
+            _ = NSApplication.shared
+            let icon = NSImage(contentsOf: app.appendingPathComponent("Contents/Resources/Forge.svg"))!
+            let cases = [
+                ("ready", #"{"running":true,"activity":{"stdio":1},"bridge":{"connected":true,"serverVersion":"test"}}"#),
+                ("attention", #"{"running":true,"activity":{"stdio":0},"bridge":{"connected":false,"serverVersion":"test","pending":{"id":"test","world":"fixture","origin":"https://example.org","name":"GM"}}}"#),
+                ("quick", #"{"running":true}"#),
+                ("stopped", #"{"running":false}"#)
+            ]
+            for (state, json) in cases {
+                model.status = try JSONDecoder().decode(Status.self, from: Data(json.utf8))
+                for scheme in [ColorScheme.light, .dark] {
+                    let navigation = MenuNavigation()
+                    navigation.quick = state == "quick"
+                    let view = StatusMenu(model: model, icon: icon, navigation: navigation) { _ in }
+                        .environment(\.colorScheme, scheme)
+                    let renderer = ImageRenderer(content: view)
+                    renderer.scale = 2
+                    let image = NSBitmapImageRep(cgImage: renderer.cgImage!)
+                    precondition(image.pixelsWide == 568)
+                    let file = state + (scheme == .dark ? "-dark.png" : "-light.png")
+                    try image.representation(using: .png, properties: [:])!.write(
+                        to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+                }
+            }
+            return
+        }
         if CommandLine.arguments.dropFirst(2).first == "--shutdown" {
             let launch = UUID()
             var receipt = StopReceipt()
@@ -365,6 +392,13 @@ import ArtificiumUI
             return try JSONDecoder().decode(Status.self, from: Data(json.utf8))
         }
         model.status = try liveStatus(#""connected":false,"pending":{"id":"browser","origin":"https://foundry.example","name":"GM","world":"harbor"}"#)
+        let menu = MenuNavigation()
+        precondition(menu.commands(model) == [.pairing, .show, .settings, .clients, .quick, .help, .about, .quit])
+        precondition(model.menuAttention == .pairing && !model.menuEnabled(.stop))
+        menu.quick = true
+        precondition(menu.commands(model) == [.back, .worlds, .storage, .stop])
+        menu.move(-1, model: model)
+        precondition(menu.selection == .storage)
         precondition(model.foundryStatus.message == "Pairing requested" && model.foundryStatus.kind == .warning)
         precondition(model.status?.bridge?.pending?.world == "harbor" && !model.waitingForFoundry)
         if let output = ProcessInfo.processInfo.environment["COMPANION_PREVIEW"] {
@@ -403,6 +437,7 @@ import ArtificiumUI
         precondition(pinned.form.endpoint == "https://store.example")
         precondition(pinned.form.secretAccessKey == "test")
         model.status = try liveStatus(#""connected":false,"issue":"module""#)
+        precondition(model.menuAttention == .connection && !model.menuEnabled(.pairing))
         precondition(model.serverStatus.message == "Server running" && model.serverStatus.kind == .success)
         precondition(model.foundryStatus.message == "Foundry connection failed" && model.foundryStatus.kind == .error)
         precondition(model.connectedWorld == nil)
@@ -413,6 +448,13 @@ import ArtificiumUI
         }
         let connected = try liveStatus(#""connected":true,"world":"the-old-watchtower","system":"dnd5e""#)
         model.status = connected
+        precondition(model.menuAttention == nil && !model.menuEnabled(.start) && model.menuEnabled(.stop))
+        model.busy = true
+        precondition(!model.menuEnabled(.stop))
+        model.busy = false
+        model.failure = "Connection error"
+        precondition(model.menuAttention == .issue)
+        model.failure = ""
         precondition(model.serverStatus.message == "Server running" && model.serverStatus.kind == .success)
         precondition(model.foundryStatus.message == "Foundry connected" && model.foundryStatus.kind == .success)
         precondition(model.connectedWorld == "the-old-watchtower  ·  dnd5e")
